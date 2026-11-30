@@ -1163,12 +1163,18 @@ void rdpcore_mouse_button(RDPCore *core, int button, bool down, int x, int y) {
 
 void rdpcore_scroll(RDPCore *core, int steps, int x, int y) {
     rdpInput *in = coreInput(core); if (!in) return;
-    int delta = steps * 120;
-    UINT16 flags = PTR_FLAGS_WHEEL;
-    if (delta < 0) { flags |= PTR_FLAGS_WHEEL_NEGATIVE; delta = -delta; }
-    if (delta > 0xFF) delta = 0xFF;
-    flags |= (UINT16)(delta & 0xFF);
-    freerdp_input_send_mouse_event(in, flags, (UINT16)x, (UINT16)y);
+    // MS-RDPBCGR TS_POINTER_EVENT: the low nine bits (WheelRotationMask) are a signed
+    // two's-complement rotation, and PTR_FLAGS_WHEEL_NEGATIVE (0x0100) is that value's
+    // sign bit, not a separate direction flag. One notch is 120, and nine bits hold
+    // -256..255, so a fast spin goes out as several events of at most two notches each
+    // (issue #18).
+    int remaining = steps * 120;
+    while (remaining != 0) {
+        int chunk = remaining > 240 ? 240 : (remaining < -240 ? -240 : remaining);
+        UINT16 flags = PTR_FLAGS_WHEEL | (UINT16)(chunk & WheelRotationMask);
+        freerdp_input_send_mouse_event(in, flags, (UINT16)x, (UINT16)y);
+        remaining -= chunk;
+    }
 }
 
 void rdpcore_set_keyboard_layout(RDPCore *core, uint32_t klid) {
