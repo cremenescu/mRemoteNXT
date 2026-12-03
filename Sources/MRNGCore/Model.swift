@@ -197,6 +197,10 @@ public final class MRNGNode: Identifiable, Hashable {
     public var redirectDiskDrivesCustom: String {
         resolved("RedirectDiskDrivesCustom", inheritKey: "InheritRedirectDiskDrivesCustom") ?? ""
     }
+    /// mRemoteNG's RDPSounds: BringToThisComputer, LeaveAtRemoteComputer or DoNotPlay.
+    public var redirectSound: String {
+        resolved("RedirectSound", inheritKey: "InheritRedirectSound") ?? "DoNotPlay"
+    }
     /// mRemoteNG's RDPResolutions: FitToWindow, Fullscreen, SmartSize or Res<W>x<H>.
     public var resolution: String {
         resolved("Resolution", inheritKey: "InheritResolution") ?? "FitToWindow"

@@ -159,6 +159,10 @@
 "Editor.JumpHostChain" = "Rota: %@";
 "Editor.Field.Panel" = "Painel";
 "Editor.Field.RedirectDiskDrives" = "Compartilhar pasta (redirecionamento de disco)";
+"Editor.Field.RedirectSound" = "Som";
+"Editor.Sound.BringToThisComputer" = "Reproduzir neste Mac";
+"Editor.Sound.LeaveAtRemoteComputer" = "Deixar no computador remoto";
+"Editor.Sound.DoNotPlay" = "Não reproduzir";
 "Editor.Field.SharedFolder" = "Pasta";
 "Editor.RedirectDiskDrivesFallback" = "Nenhuma pasta nesta conexão — usa %@ definido nos Ajustes.";
 "Editor.RedirectDiskDrivesFolder" = "Compartilha %@ com esta conexão, como uma unidade em \\\\tsclient.";

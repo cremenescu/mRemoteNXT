@@ -159,6 +159,10 @@
 "Editor.JumpHostChain" = "Trasa: %@";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Udostępnij folder (przekierowanie dysku)";
+"Editor.Field.RedirectSound" = "Dźwięk";
+"Editor.Sound.BringToThisComputer" = "Odtwarzaj na tym Macu";
+"Editor.Sound.LeaveAtRemoteComputer" = "Pozostaw na komputerze zdalnym";
+"Editor.Sound.DoNotPlay" = "Nie odtwarzaj";
 "Editor.Field.SharedFolder" = "Folder";
 "Editor.RedirectDiskDrivesFallback" = "Brak folderu w połączeniu — używa %@ z Ustawień.";
 "Editor.RedirectDiskDrivesFolder" = "Udostępnia %@ temu połączeniu jako dysk w \\\\tsclient.";

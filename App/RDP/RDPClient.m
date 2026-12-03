@@ -34,6 +34,7 @@ enum { MRNG_CF_UNICODETEXT = 13, MRNG_CF_DIB = 8, MRNG_CF_DIBV5 = 17 };
     // Kept until -start creates the core: these used to go straight to a core that did not
     // exist yet, so the keyboard layout was never announced at all.
     uint32_t _keyboardLayout;
+    int _sound;                 // RDPCORE_SOUND_*, kept until -start like the layout
     NSDictionary *_gateway;
     // Set by -stop. A thread waiting for the user's answer to a gateway message gives up on
     // it, or freeing the core would wait for that thread forever.
@@ -342,6 +343,7 @@ static void core_onClipboardChannelClosed(void *ctx) {
         _scale = scalePercent;
         _sharedFolder = [sharedFolder copy];
         _useLegacyGraphics = useLegacyGraphics;
+        _sound = RDPCORE_SOUND_NONE;
     }
     return self;
 }
@@ -375,6 +377,7 @@ static void core_onClipboardChannelClosed(void *ctx) {
                            _useLegacyGraphics ? 1 : 0,
                            cb, ctx);
     if (_keyboardLayout) rdpcore_set_keyboard_layout(_core, _keyboardLayout);
+    rdpcore_set_sound(_core, _sound);
     if (_gateway) {
         NSDictionary *g = _gateway;
         rdpcore_set_gateway(_core, [g[@"host"] UTF8String], [g[@"port"] intValue], [g[@"usage"] intValue],
@@ -563,6 +566,11 @@ static NSError *mrng_fileError(NSInteger code) {
 - (void)mouseButton:(int)button down:(BOOL)down x:(int)x y:(int)y { rdpcore_mouse_button(_core, button, down, x, y); }
 - (void)scrollSteps:(int)steps x:(int)x y:(int)y { rdpcore_scroll(_core, steps, x, y); }
 - (void)setKeyboardLayout:(uint32_t)klid { _keyboardLayout = klid; }
+- (void)setSound:(NSString *)redirectSound {
+    if ([redirectSound isEqualToString:@"BringToThisComputer"]) _sound = RDPCORE_SOUND_LOCAL;
+    else if ([redirectSound isEqualToString:@"LeaveAtRemoteComputer"]) _sound = RDPCORE_SOUND_REMOTE;
+    else _sound = RDPCORE_SOUND_NONE;
+}
 
 - (BOOL)isStopping { return _stopping; }
 

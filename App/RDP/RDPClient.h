@@ -85,6 +85,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Windows keyboard layout id announced to the server. Set before -start.
 - (void)setKeyboardLayout:(uint32_t)klid;
 
+/// Where the session's sound plays, as mRemoteNG's RedirectSound spells it:
+/// BringToThisComputer, LeaveAtRemoteComputer or DoNotPlay (also anything else). Set before -start.
+- (void)setSound:(NSString *)redirectSound;
+
 /// Reach the host through an RD Gateway. Set before -start. usage: 1 = always, 2 = detect.
 /// The credentials are the ones to log on to the gateway with — the connection's own when
 /// sameCredentials is YES.

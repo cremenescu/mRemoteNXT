@@ -242,6 +242,12 @@ struct EditorSheet: View {
         Text(sharedFolderHint(node)).font(.caption).foregroundStyle(.secondary)
         // Folders too: that is where settings shared by many connections are set.
         if node.isContainer || node.protocolType == "RDP" {
+            // mRemoteNG's RedirectSound, inheritable; DoNotPlay is its default too.
+            inheritablePicker(t("Editor.Field.RedirectSound"), node, "RedirectSound", "InheritRedirectSound",
+                              fallback: "DoNotPlay",
+                              options: [PickerOption("BringToThisComputer", t("Editor.Sound.BringToThisComputer")),
+                                        PickerOption("LeaveAtRemoteComputer", t("Editor.Sound.LeaveAtRemoteComputer")),
+                                        PickerOption("DoNotPlay", t("Editor.Sound.DoNotPlay"))])
             displaySection(node)
             gatewaySection(node)
         }

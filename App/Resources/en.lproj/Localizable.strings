@@ -159,6 +159,10 @@
 "Editor.JumpHostChain" = "Route: %@";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Share folder (disk redirect)";
+"Editor.Field.RedirectSound" = "Sound";
+"Editor.Sound.BringToThisComputer" = "Play on this Mac";
+"Editor.Sound.LeaveAtRemoteComputer" = "Leave on the remote computer";
+"Editor.Sound.DoNotPlay" = "Do not play";
 "Editor.Field.SharedFolder" = "Folder";
 "Editor.RedirectDiskDrivesFallback" = "No folder on this connection — falls back to %@ from Settings.";
 "Editor.RedirectDiskDrivesFolder" = "Shares %@ with this connection, as a drive under \\\\tsclient.";

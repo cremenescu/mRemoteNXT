@@ -159,6 +159,10 @@
 "Editor.JumpHostChain" = "Trajet : %@";
 "Editor.Field.Panel" = "Panneau";
 "Editor.Field.RedirectDiskDrives" = "Partager un dossier (redirection de disque)";
+"Editor.Field.RedirectSound" = "Son";
+"Editor.Sound.BringToThisComputer" = "Lire sur ce Mac";
+"Editor.Sound.LeaveAtRemoteComputer" = "Laisser sur l'ordinateur distant";
+"Editor.Sound.DoNotPlay" = "Ne pas lire";
 "Editor.Field.SharedFolder" = "Dossier";
 "Editor.RedirectDiskDrivesFallback" = "Aucun dossier sur cette connexion — utilise %@ défini dans les Réglages.";
 "Editor.RedirectDiskDrivesFolder" = "Partage %@ avec cette connexion, comme un disque sous \\\\tsclient.";

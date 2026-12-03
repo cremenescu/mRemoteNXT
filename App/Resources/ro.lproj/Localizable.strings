@@ -153,6 +153,10 @@
 "Editor.JumpHostChain" = "Traseu: %@";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Partajeaza folder (disk redirect)";
+"Editor.Field.RedirectSound" = "Sunet";
+"Editor.Sound.BringToThisComputer" = "Reda pe acest Mac";
+"Editor.Sound.LeaveAtRemoteComputer" = "Ramane pe calculatorul remote";
+"Editor.Sound.DoNotPlay" = "Nu reda";
 "Editor.Field.SharedFolder" = "Folder";
 "Editor.RedirectDiskDrivesFallback" = "Fara folder pe conexiune — se foloseste %@ din Setari.";
 "Editor.RedirectDiskDrivesFolder" = "Partajeaza %@ cu aceasta conexiune, ca disc sub \\\\tsclient.";

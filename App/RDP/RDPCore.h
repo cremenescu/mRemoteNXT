@@ -95,6 +95,14 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
 // Announce a Windows keyboard layout id for the session. Must be called before
 // rdpcore_start; 0 leaves it unset and the server uses its own.
 void rdpcore_set_keyboard_layout(RDPCore *core, uint32_t klid);
+// Where the session's sound plays, mRemoteNG's RedirectSound. Must be called before
+// rdpcore_start; without it the sound plays nowhere, like RDPCORE_SOUND_NONE.
+enum {
+    RDPCORE_SOUND_LOCAL = 0,    // BringToThisComputer: on this Mac
+    RDPCORE_SOUND_REMOTE = 1,   // LeaveAtRemoteComputer: on the remote computer itself
+    RDPCORE_SOUND_NONE = 2,     // DoNotPlay
+};
+void rdpcore_set_sound(RDPCore *core, int mode);
 // Reach the host through an RD Gateway. Must be called before rdpcore_start. usage: 1 =
 // always, 2 = detect (TSC_PROXY_MODE_*). sameCredentials says the gateway takes the
 // session's own logon; the credentials passed here are used either way, so they must be the

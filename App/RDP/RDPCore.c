@@ -4,6 +4,7 @@
  */
 
 #include "RDPCore.h"
+#include "RDPSound.h"
 // CoreFoundation first: it defines TRUE/FALSE as 1/0 and winpr's wtypes.h only defines
 // its own (true/false) when nothing did — the other order leaves both in play and clang
 // flags every TRUE in the file as an ambiguous expansion.
@@ -21,6 +22,7 @@
 #include <winpr/shell.h>
 #include <winpr/file.h>
 #include <freerdp/client/cmdline.h>   // freerdp_client_add_device_channel
+#include <freerdp/channels/rdpsnd.h>  // RDPSND_CHANNEL_NAME
 #include <freerdp/gdi/gdi.h>
 #include <freerdp/gdi/gfx.h>
 #include <freerdp/channels/rdpgfx.h>
@@ -821,6 +823,9 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     }
     ((mrngContext *)context)->core = core;
     core->context = context;
+    // Creating the context put FreeRDP's own add-in lookup back in place; ours sends rdpsnd
+    // to the AudioQueue backend and everything else on to FreeRDP's.
+    rdpsound_register_provider();
 
     rdpSettings *s = context->settings;
     freerdp_settings_set_string(s, FreeRDP_ServerHostname, core->host);
@@ -1184,6 +1189,25 @@ void rdpcore_set_keyboard_layout(RDPCore *core, uint32_t klid) {
     // called, so the copy it makes of the field always saw 0 and the layout never left.
     if (core->context && klid)
         freerdp_settings_set_uint32(core->context->settings, FreeRDP_KeyboardLayout, klid);
+}
+
+void rdpcore_set_sound(RDPCore *core, int mode) {
+    if (!core || !core->context) return;
+    rdpSettings *s = core->context->settings;
+    if (mode == RDPCORE_SOUND_LOCAL) {
+        // The static and the dynamic rdpsnd channel both, since the server picks one, each
+        // told to use the AudioQueue backend in RDPSound.c. Added here, before connecting,
+        // they are the ones FreeRDP keeps when it adds its own channels at connect time.
+        const char *const params[] = { RDPSND_CHANNEL_NAME, "sys:" RDPSOUND_SUBSYSTEM };
+        freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, TRUE);
+        freerdp_settings_set_bool(s, FreeRDP_RemoteConsoleAudio, FALSE);
+        if (!freerdp_client_add_static_channel(s, ARRAYSIZE(params), params) ||
+            !freerdp_client_add_dynamic_channel(s, ARRAYSIZE(params), params))
+            WLog_ERR("com.cremenescu.mrng.sound", "could not add the sound channels");
+    } else {
+        freerdp_settings_set_bool(s, FreeRDP_AudioPlayback, FALSE);
+        freerdp_settings_set_bool(s, FreeRDP_RemoteConsoleAudio, mode == RDPCORE_SOUND_REMOTE);
+    }
 }
 
 void rdpcore_set_gateway(RDPCore *core, const char *host, int port, int usage, bool sameCredentials,

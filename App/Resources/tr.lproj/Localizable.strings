@@ -159,6 +159,10 @@
 "Editor.JumpHostChain" = "Rota: %@";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Klasör paylaş (disk yönlendirme)";
+"Editor.Field.RedirectSound" = "Ses";
+"Editor.Sound.BringToThisComputer" = "Bu Mac'te çal";
+"Editor.Sound.LeaveAtRemoteComputer" = "Uzak bilgisayarda bırak";
+"Editor.Sound.DoNotPlay" = "Çalma";
 "Editor.Field.SharedFolder" = "Klasör";
 "Editor.RedirectDiskDrivesFallback" = "Bu bağlantıda tanımlı klasör yok — Ayarlar'daki %@ değerine geri dönülür.";
 "Editor.RedirectDiskDrivesFolder" = "Bu bağlantıyla %@ klasörünü \\\\tsclient altında bir sürücü olarak paylaşır.";
