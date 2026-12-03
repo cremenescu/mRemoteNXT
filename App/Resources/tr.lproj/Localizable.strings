@@ -275,6 +275,8 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Context.CopyHere" = "Buraya kopyala";
 "Context.MoveToRoot" = "En üst düzeye taşı";
 "Context.CopyToRoot" = "En üst düzeye kopyala";
+"Context.NewFolderWithSelection" = "Seçimle yeni klasör (%d)";
+"Drag.MoreItems" = "+ %d tane daha";
 
 /* What's new */
 "Menu.WhatsNew" = "Yenilikler";

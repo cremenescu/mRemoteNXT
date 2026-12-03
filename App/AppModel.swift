@@ -122,7 +122,21 @@ final class AppModel: ObservableObject {
     @Published var doc: ConfCons?
     @Published var loadError: String?
     @Published var fileURL: URL?
-    @Published var selectedNodeID: String?
+    /// The node the editor, the status bar and the one-node commands act on. Setting it
+    /// the ordinary way (a click, a new node, Reveal in sidebar) leaves just that node
+    /// selected; Cmd and Shift clicks go through selectInSidebar, which widens it.
+    @Published var selectedNodeID: String? {
+        didSet {
+            guard !extendingSelection else { return }
+            selectedNodeIDs = selectedNodeID.map { [$0] } ?? []
+            selectionAnchorID = selectedNodeID
+        }
+    }
+    /// Every selected row in the sidebar, selectedNodeID among them.
+    @Published var selectedNodeIDs: Set<String> = []
+    /// Where a Shift-click range starts: the last row clicked without Shift.
+    private var selectionAnchorID: String?
+    private var extendingSelection = false
     @Published var searchText: String = ""
     @Published var sessions: [Session] = [] {
         didSet { persistSessionState() }
@@ -846,17 +860,104 @@ final class AppModel: ObservableObject {
         markDirty()
     }
 
+    // MARK: - Selecting several rows
+
+    /// A click on a sidebar row. Plain selects that row alone; Cmd adds it to the selection
+    /// or takes it out; Shift selects every visible row from the anchor to this one.
+    func selectInSidebar(_ node: MRNGNode, toggle: Bool, range: Bool) {
+        if range, let anchor = selectionAnchorID {
+            let ids = visibleRows().map(\.node.id)
+            guard let a = ids.firstIndex(of: anchor), let b = ids.firstIndex(of: node.id) else {
+                selectedNodeID = node.id
+                return
+            }
+            extendingSelection = true
+            selectedNodeID = node.id
+            selectedNodeIDs = Set(ids[min(a, b)...max(a, b)])
+            extendingSelection = false
+        } else if toggle {
+            var ids = selectedNodeIDs
+            extendingSelection = true
+            if ids.contains(node.id) {
+                ids.remove(node.id)
+                // The node the editor shows has to be one that is still selected.
+                if selectedNodeID == node.id {
+                    selectedNodeID = visibleRows().first { ids.contains($0.node.id) }?.node.id
+                }
+            } else {
+                ids.insert(node.id)
+                selectedNodeID = node.id
+            }
+            selectedNodeIDs = ids
+            selectionAnchorID = node.id
+            extendingSelection = false
+        } else {
+            selectedNodeID = node.id
+        }
+    }
+
+    /// True when the row belongs to a selection of more than one row, which is when its
+    /// menu and its drag act on the whole selection rather than on the row alone.
+    func isInMultipleSelection(_ node: MRNGNode) -> Bool {
+        selectedNodeIDs.count > 1 && selectedNodeIDs.contains(node.id)
+    }
+
+    /// The selected nodes in the order the sidebar shows them, leaving out rows hidden by a
+    /// collapsed folder or the search filter, and any node inside another selected folder:
+    /// that folder takes it along already.
+    func selectedNodesInOrder() -> [MRNGNode] {
+        let picked = visibleRows().map(\.node).filter { selectedNodeIDs.contains($0.id) }
+        return picked.filter { node in !picked.contains { node.isDescendant(of: $0) } }
+    }
+
+    /// What a drag from this row carries: the whole selection when the row is part of it,
+    /// otherwise the row alone.
+    func dragNodes(from node: MRNGNode) -> [MRNGNode] {
+        isInMultipleSelection(node) ? selectedNodesInOrder() : [node]
+    }
+
+    /// Select exactly these nodes, the first one being the one the editor shows.
+    private func select(_ nodes: [MRNGNode]) {
+        guard let first = nodes.first else { selectedNodeID = nil; return }
+        extendingSelection = true
+        selectedNodeID = first.id
+        selectedNodeIDs = Set(nodes.map(\.id))
+        selectionAnchorID = first.id
+        extendingSelection = false
+    }
+
+    /// Put the nodes into a new folder, made where the first of them sits.
+    func newFolder(containing nodes: [MRNGNode]) {
+        guard let first = nodes.first else { return }
+        let folder = MRNGNode.makeContainer(name: t("Connection.NewFolderName"))
+        if let parent = first.parent {
+            parent.addChild(folder, at: parent.children.firstIndex { $0 === first })
+        } else {
+            let index = doc?.roots.firstIndex { $0 === first } ?? (doc?.roots.count ?? 0)
+            folder.parent = nil
+            doc?.roots.insert(folder, at: index)
+        }
+        for node in nodes { moveNode(node, into: folder, at: nil) }
+        expandedIDs.insert(folder.id)
+        selectedNodeID = folder.id
+        markDirty()
+    }
+
     // MARK: - Move to / Copy to a folder
 
-    /// Folders a node may be sent to: every container in the tree except the node itself
-    /// and anything beneath it, since a folder cannot become its own ancestor.
-    func destinationFolders(excluding node: MRNGNode) -> [MRNGNode] {
-        (doc?.roots ?? []).filter { $0.isContainer && $0 !== node && !$0.isDescendant(of: node) }
+    /// Folders the nodes may be sent to: every container in the tree except the nodes
+    /// themselves and anything beneath them, since a folder cannot become its own ancestor.
+    func destinationFolders(excluding nodes: [MRNGNode]) -> [MRNGNode] {
+        (doc?.roots ?? []).filter { isDestination($0, for: nodes) }
     }
 
     /// Child folders of a folder, filtered the same way.
-    func destinationFolders(under parent: MRNGNode, excluding node: MRNGNode) -> [MRNGNode] {
-        parent.children.filter { $0.isContainer && $0 !== node && !$0.isDescendant(of: node) }
+    func destinationFolders(under parent: MRNGNode, excluding nodes: [MRNGNode]) -> [MRNGNode] {
+        parent.children.filter { isDestination($0, for: nodes) }
+    }
+
+    private func isDestination(_ folder: MRNGNode, for nodes: [MRNGNode]) -> Bool {
+        folder.isContainer && !nodes.contains { folder === $0 || folder.isDescendant(of: $0) }
     }
 
     /// Move a node to the end of a folder, or to the end of the root when folder is nil.
@@ -866,10 +967,27 @@ final class AppModel: ObservableObject {
         selectedNodeID = node.id
     }
 
+    /// Move several nodes to the end of a folder, in the order given, and keep them selected.
+    func move(_ nodes: [MRNGNode], toFolder folder: MRNGNode?) {
+        guard nodes.count > 1 else {
+            if let node = nodes.first { move(node, toFolder: folder) }
+            return
+        }
+        for node in nodes where node.parent !== folder { moveNode(node, into: folder, at: nil) }
+        select(nodes)
+    }
+
+    /// Copy several nodes into a folder and select the copies.
+    func copy(_ nodes: [MRNGNode], toFolder folder: MRNGNode?) {
+        let copies = nodes.map { copy($0, toFolder: folder) }
+        if copies.count > 1 { select(copies) }
+    }
+
     /// Copy a node into a folder. The copy keeps its name — a different folder has no
     /// clash to resolve — and only takes a suffix when the destination already holds one
     /// by that name, which is what copying into the node's own folder amounts to.
-    func copy(_ node: MRNGNode, toFolder folder: MRNGNode?) {
+    @discardableResult
+    func copy(_ node: MRNGNode, toFolder folder: MRNGNode?) -> MRNGNode {
         let siblings = folder.map { $0.children } ?? (doc?.roots ?? [])
         let taken = Set(siblings.map(\.name))
         var name = node.name
@@ -892,6 +1010,7 @@ final class AppModel: ObservableObject {
         if copied.isContainer { expandedIDs.insert(copied.id) }
         selectedNodeID = copied.id
         markDirty()
+        return copied
     }
 
     private func duplicateName(for node: MRNGNode) -> String {
@@ -963,17 +1082,24 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    /// Apply a move based on the drop indicator position.
-    func performMove(draggedID: String, target: MRNGNode, pos: DropPos) {
+    /// Apply a move based on the drop indicator position. The ids come in sidebar order;
+    /// several of them land together, in that order.
+    func performMove(draggedIDs: [String], target: MRNGNode, pos: DropPos) {
         dropIndicator = nil
-        guard let dragged = node(byID: draggedID), dragged !== target else { return }
-        guard !target.isDescendant(of: dragged) else { return } // don't move a folder into itself
+        let all = doc?.allNodes() ?? []
+        let dragged = draggedIDs.compactMap { id in all.first { $0.id == id } }
+        guard !dragged.isEmpty else { return }
+        // Dropping a node on itself, or a folder into itself, is not a move.
+        guard !dragged.contains(where: { $0 === target || target.isDescendant(of: $0) }) else { return }
         switch pos {
         case .into:
             guard target.isContainer else { return }
-            moveNode(dragged, into: target, at: nil)
-        case .above, .below:
-            moveNode(dragged, relativeTo: target, after: pos == .below)
+            for node in dragged { moveNode(node, into: target, at: nil) }
+        case .above:
+            for node in dragged { moveNode(node, relativeTo: target, after: false) }
+        case .below:
+            // Each one goes right below the target, so the last one goes in first.
+            for node in dragged.reversed() { moveNode(node, relativeTo: target, after: true) }
         }
     }
 

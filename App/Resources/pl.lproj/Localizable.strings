@@ -275,6 +275,8 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Context.CopyHere" = "Kopiuj tutaj";
 "Context.MoveToRoot" = "Przenies na najwyzszy poziom";
 "Context.CopyToRoot" = "Kopiuj na najwyzszy poziom";
+"Context.NewFolderWithSelection" = "Nowy folder z zaznaczenia (%d)";
+"Drag.MoreItems" = "+ %d wiecej";
 
 /* What's new */
 "Menu.WhatsNew" = "Co nowego";

@@ -206,20 +206,20 @@ struct TreeColumnView: View {
 /// a context menu is nowhere near hot enough for the box to matter.
 struct FolderDestinationMenu: View {
     @EnvironmentObject var model: AppModel
-    /// The node being sent somewhere.
-    let node: MRNGNode
+    /// The nodes being sent somewhere: one row, or the whole selection.
+    let nodes: [MRNGNode]
     /// Where this level of the menu points; nil is the root of the tree.
     let folder: MRNGNode?
     let isCopy: Bool
 
     private var children: [MRNGNode] {
-        guard let folder else { return model.destinationFolders(excluding: node) }
-        return model.destinationFolders(under: folder, excluding: node)
+        guard let folder else { return model.destinationFolders(excluding: nodes) }
+        return model.destinationFolders(under: folder, excluding: nodes)
     }
 
-    /// Moving a node into the folder it already sits in is not a move. Copying into it is
+    /// Moving nodes into the folder they already sit in is not a move. Copying into it is
     /// perfectly meaningful, though — that is what duplicating is.
-    private var alreadyHere: Bool { !isCopy && folder === node.parent }
+    private var alreadyHere: Bool { !isCopy && nodes.allSatisfy { $0.parent === folder } }
 
     var body: some View {
         Button(label) { apply() }
@@ -228,7 +228,7 @@ struct FolderDestinationMenu: View {
             Divider()
             ForEach(children, id: \.id) { child in
                 Menu(child.name) {
-                    AnyView(FolderDestinationMenu(node: node, folder: child, isCopy: isCopy))
+                    AnyView(FolderDestinationMenu(nodes: nodes, folder: child, isCopy: isCopy))
                 }
             }
         }
@@ -240,8 +240,29 @@ struct FolderDestinationMenu: View {
     }
 
     private func apply() {
-        if isCopy { model.copy(node, toFolder: folder) }
-        else { model.move(node, toFolder: folder) }
+        if isCopy { model.copy(nodes, toFolder: folder) }
+        else { model.move(nodes, toFolder: folder) }
+    }
+}
+
+/// The menu of a row that is part of a selection of several rows: what can be done to
+/// all of them at once. Its body runs only for selected rows, so working the selection
+/// out here costs nothing for the rest of the list.
+struct SelectionMenuItems: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let nodes = model.selectedNodesInOrder()
+        Menu(t("Context.MoveTo")) {
+            FolderDestinationMenu(nodes: nodes, folder: nil, isCopy: false)
+        }
+        Menu(t("Context.CopyTo")) {
+            FolderDestinationMenu(nodes: nodes, folder: nil, isCopy: true)
+        }
+        Divider()
+        Button(String(format: t("Context.NewFolderWithSelection"), nodes.count)) {
+            model.newFolder(containing: nodes)
+        }
     }
 }
 
@@ -498,7 +519,7 @@ struct TreeRow: View {
         model.dropIndicator?.id == row.node.id && model.dropIndicator?.pos == .into
     }
     private var rowFill: Color {
-        if model.selectedNodeID == row.node.id { return Color.accentColor.opacity(0.22) }
+        if model.selectedNodeIDs.contains(row.node.id) { return Color.accentColor.opacity(0.22) }
         if isDropInto { return Color.accentColor.opacity(0.30) }
         if hovering { return Color.primary.opacity(0.07) }
         return .clear
@@ -558,45 +579,18 @@ struct TreeRow: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture { model.selectedNodeID = node.id }
+        .onTapGesture {
+            // A tap gesture carries no modifiers; the keys held while it fires are the ones
+            // that were held for the click.
+            let keys = NSEvent.modifierFlags
+            model.selectInSidebar(node, toggle: keys.contains(.command), range: keys.contains(.shift))
+        }
         .contextMenu {
-            Button(t("Context.Edit")) {
-                model.selectedNodeID = node.id
-                model.editorVisible = true
+            if model.isInMultipleSelection(node) {
+                SelectionMenuItems()
+            } else {
+                rowMenuItems(node)
             }
-            .keyboardShortcut(.return)
-            Divider()
-            if !node.isContainer {
-                Button(t("Context.Connect")) { model.connect(node) }
-                if node.protocolType.hasPrefix("SSH") {
-                    Button(t("Context.SFTP")) { model.openSFTP(node) }
-                }
-                if !model.externalTools.isEmpty {
-                    Menu(t("Context.ExternalToolsSubmenu")) {
-                        ForEach(model.externalTools) { tool in
-                            Button(tool.name) { model.runTool(tool, on: node) }
-                        }
-                    }
-                }
-                Divider()
-            }
-            Menu(t("Context.MoveTo")) {
-                FolderDestinationMenu(node: node, folder: nil, isCopy: false)
-            }
-            Menu(t("Context.CopyTo")) {
-                FolderDestinationMenu(node: node, folder: nil, isCopy: true)
-            }
-            Divider()
-            Menu(t("Context.NewConnectionHere")) {
-                NewConnectionTypeItems { type in
-                    model.selectedNodeID = node.id
-                    model.addConnection(type: type)
-                }
-            }
-            Button(t("Context.NewFolderHere")) { model.selectedNodeID = node.id; model.addFolder() }
-            Button(t("Context.Duplicate")) { model.duplicateNode(node) }
-            Divider()
-            Button(t("Context.Delete"), role: .destructive) { model.pendingDelete = node }
         }
         .simultaneousGesture(TapGesture(count: 2).onEnded {
             model.selectedNodeID = node.id
@@ -604,17 +598,64 @@ struct TreeRow: View {
             else { model.connect(node) }
         })
         .onDrag {
-            NSItemProvider(object: node.id as NSString)
+            // Ids one per line, in sidebar order: a whole selection travels as one drag.
+            let ids = model.dragNodes(from: node).map(\.id).joined(separator: "\n")
+            return NSItemProvider(object: ids as NSString)
         } preview: {
             HStack(spacing: 6) {
                 Image(systemName: node.iconInfo.symbol).foregroundStyle(node.iconInfo.color)
                 Text(node.name)
+                if model.isInMultipleSelection(node) {
+                    Text(String(format: t("Drag.MoreItems"), model.selectedNodeIDs.count - 1))
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(8)
             .background(.regularMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 6))
         }
         .onDrop(of: [.text], delegate: RowDropDelegate(node: node, rowHeight: rowHeight, model: model))
+    }
+
+    /// The menu of a row on its own.
+    @ViewBuilder private func rowMenuItems(_ node: MRNGNode) -> some View {
+        Button(t("Context.Edit")) {
+            model.selectedNodeID = node.id
+            model.editorVisible = true
+        }
+        .keyboardShortcut(.return)
+        Divider()
+        if !node.isContainer {
+            Button(t("Context.Connect")) { model.connect(node) }
+            if node.protocolType.hasPrefix("SSH") {
+                Button(t("Context.SFTP")) { model.openSFTP(node) }
+            }
+            if !model.externalTools.isEmpty {
+                Menu(t("Context.ExternalToolsSubmenu")) {
+                    ForEach(model.externalTools) { tool in
+                        Button(tool.name) { model.runTool(tool, on: node) }
+                    }
+                }
+            }
+            Divider()
+        }
+        Menu(t("Context.MoveTo")) {
+            FolderDestinationMenu(nodes: [node], folder: nil, isCopy: false)
+        }
+        Menu(t("Context.CopyTo")) {
+            FolderDestinationMenu(nodes: [node], folder: nil, isCopy: true)
+        }
+        Divider()
+        Menu(t("Context.NewConnectionHere")) {
+            NewConnectionTypeItems { type in
+                model.selectedNodeID = node.id
+                model.addConnection(type: type)
+            }
+        }
+        Button(t("Context.NewFolderHere")) { model.selectedNodeID = node.id; model.addFolder() }
+        Button(t("Context.Duplicate")) { model.duplicateNode(node) }
+        Divider()
+        Button(t("Context.Delete"), role: .destructive) { model.pendingDelete = node }
     }
 
     private var insertionLine: some View {
@@ -683,9 +724,10 @@ struct RowDropDelegate: DropDelegate {
         guard let provider = info.itemProviders(for: [.text]).first else { return false }
         let target = node
         provider.loadObject(ofClass: NSString.self) { obj, _ in
-            guard let idStr = obj as? String else { return }
+            guard let text = obj as? String else { return }
+            let ids = text.split(separator: "\n").map(String.init)
             DispatchQueue.main.async {
-                model.performMove(draggedID: idStr, target: target, pos: pos)
+                model.performMove(draggedIDs: ids, target: target, pos: pos)
             }
         }
         return true

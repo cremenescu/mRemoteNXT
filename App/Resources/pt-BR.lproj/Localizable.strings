@@ -275,6 +275,8 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Context.CopyHere" = "Copiar para cá";
 "Context.MoveToRoot" = "Mover para o nível superior";
 "Context.CopyToRoot" = "Copiar para o nível superior";
+"Context.NewFolderWithSelection" = "Nova pasta com a seleção (%d)";
+"Drag.MoreItems" = "+ %d a mais";
 
 /* What's new */
 "Menu.WhatsNew" = "Novidades";

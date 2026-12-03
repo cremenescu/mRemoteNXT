@@ -275,6 +275,8 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Context.CopyHere" = "Copier ici";
 "Context.MoveToRoot" = "Déplacer à la racine";
 "Context.CopyToRoot" = "Copier à la racine";
+"Context.NewFolderWithSelection" = "Nouveau dossier avec la sélection (%d)";
+"Drag.MoreItems" = "+ %d de plus";
 
 /* What's new */
 "Menu.WhatsNew" = "Nouveautés";

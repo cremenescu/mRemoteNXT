@@ -277,6 +277,8 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Context.CopyHere" = "Copiaza aici";
 "Context.MoveToRoot" = "Muta in radacina";
 "Context.CopyToRoot" = "Copiaza in radacina";
+"Context.NewFolderWithSelection" = "Folder nou cu selectia (%d)";
+"Drag.MoreItems" = "+ inca %d";
 
 /* What's new */
 "Menu.WhatsNew" = "Ce e nou";

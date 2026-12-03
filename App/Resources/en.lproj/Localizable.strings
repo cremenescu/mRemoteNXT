@@ -275,6 +275,8 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Context.CopyHere" = "Copy here";
 "Context.MoveToRoot" = "Move to top level";
 "Context.CopyToRoot" = "Copy to top level";
+"Context.NewFolderWithSelection" = "New folder with selection (%d)";
+"Drag.MoreItems" = "+ %d more";
 
 /* What's new */
 "Menu.WhatsNew" = "What's new";
