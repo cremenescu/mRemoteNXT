@@ -109,9 +109,12 @@ targets:
           # directly from RDPCore.c, so link libcrypto explicitly rather than
           # relying on the transitive dep through FreeRDP.
           - -lcrypto
-          # RDP sound plays through AudioQueue (App/RDP/RDPSound.c), a system framework.
+          # RDP sound plays through AudioQueue (App/RDP/RDPSound.c), and names the output it
+          # plays on through CoreAudio: system frameworks.
           - -framework
           - AudioToolbox
+          - -framework
+          - CoreAudio
 
   # File Provider extension: shows what a remote session copied as placeholder files, and
   # fetches their contents through the app when the Finder copies them. See
