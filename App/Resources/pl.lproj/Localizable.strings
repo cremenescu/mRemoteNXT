@@ -134,6 +134,10 @@
 "StatusBar.Pass" = "Hasło";
 "StatusBar.Copied" = "Skopiowano: %@";
 "StatusBar.CopyHint" = "Kopiuj %@";
+"StatusBar.OnePasswordItem" = "1Password: %@";
+"StatusBar.NoOnePasswordItem" = "1Password: nie wybrano elementu";
+"StatusBar.OnePasswordHint" = "Hasło jest odczytywane z tego elementu 1Password przy każdym otwarciu połączenia.";
+"StatusBar.CopyFromOnePassword" = "Kopiuj hasło z 1Password";
 "StatusBar.Elements" = "%d elementów";
 
 /* Editor sheet */

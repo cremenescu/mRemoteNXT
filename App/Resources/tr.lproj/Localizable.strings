@@ -134,6 +134,10 @@
 "StatusBar.Pass" = "Parola";
 "StatusBar.Copied" = "%@ kopyalandı";
 "StatusBar.CopyHint" = "%@ kopyala";
+"StatusBar.OnePasswordItem" = "1Password: %@";
+"StatusBar.NoOnePasswordItem" = "1Password: öğe seçilmedi";
+"StatusBar.OnePasswordHint" = "Parola, bağlantı her açıldığında bu 1Password öğesinden okunur.";
+"StatusBar.CopyFromOnePassword" = "Parolayı 1Password'den kopyala";
 "StatusBar.Elements" = "%d öge";
 
 /* Editor sheet */

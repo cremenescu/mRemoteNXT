@@ -833,6 +833,8 @@ struct ConnectionStatusBar: View {
     /// Set while the password field is being filled from the selected node, so the onChange
     /// that writes back doesn't fire for our own load and clear the inherit flag.
     @State private var loadingPassword = false
+    /// While 1Password is asked for a password to copy, so a second click does not ask again.
+    @State private var copyingFromOnePassword = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -975,6 +977,59 @@ struct ConnectionStatusBar: View {
     }
 
     @ViewBuilder private func passwordRow(_ node: MRNGNode) -> some View {
+        if node.usesOnePassword {
+            onePasswordRow(node)
+        } else {
+            filePasswordRow(node)
+        }
+    }
+
+    /// A connection that logs on with 1Password: the item it reads, not edited here, and a
+    /// copy button that asks 1Password for the password, as the tab's does. A password the
+    /// file may still hold is left out: connecting does not use it.
+    @ViewBuilder private func onePasswordRow(_ node: MRNGNode) -> some View {
+        let reference = node.credentialReference.trimmingCharacters(in: .whitespaces)
+        HStack(spacing: 6) {
+            rowLabel("key", t("StatusBar.Pass"))
+            TextField("", text: .constant(itemText(reference)))
+                .textFieldStyle(.roundedBorder)
+                .font(.callout)
+                .disabled(true)
+                .help(t("StatusBar.OnePasswordHint"))
+            if !reference.isEmpty {
+                Button { copyFromOnePassword(node) } label: {
+                    if copyingFromOnePassword {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "doc.on.doc").font(.caption)
+                    }
+                }
+                .buttonStyle(.borderless)
+                .disabled(copyingFromOnePassword)
+                .help(t("StatusBar.CopyFromOnePassword"))
+            }
+        }
+    }
+
+    /// The item as the editor names it: title and vault once 1Password has told them,
+    /// otherwise the reference as the file has it.
+    private func itemText(_ reference: String) -> String {
+        guard !reference.isEmpty else { return t("StatusBar.NoOnePasswordItem") }
+        let name = OnePasswordNames.shared.name(of: reference)
+            .map { $0.vault.isEmpty ? $0.title : "\($0.title) — \($0.vault)" }
+        return String(format: t("StatusBar.OnePasswordItem"), name ?? reference)
+    }
+
+    private func copyFromOnePassword(_ node: MRNGNode) {
+        copyingFromOnePassword = true
+        Task {
+            let copied = await model.copyOnePasswordPassword(of: node)
+            copyingFromOnePassword = false
+            if copied { showCopied(t("StatusBar.Pass")) }
+        }
+    }
+
+    @ViewBuilder private func filePasswordRow(_ node: MRNGNode) -> some View {
         let inheriting = node.attributes["InheritPassword"] == "true"
         HStack(spacing: 6) {
             rowLabel("key", t("StatusBar.Pass"))
@@ -1026,16 +1081,20 @@ struct ConnectionStatusBar: View {
             Button {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(value, forType: .string)
-                let msg = String(format: t("StatusBar.Copied"), label)
-                flash = msg
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                    if flash == msg { flash = nil }
-                }
+                showCopied(label)
             } label: {
                 Image(systemName: "doc.on.doc").font(.caption)
             }
             .buttonStyle(.borderless)
             .help(String(format: t("StatusBar.CopyHint"), label.lowercased()))
+        }
+    }
+
+    private func showCopied(_ label: String) {
+        let msg = String(format: t("StatusBar.Copied"), label)
+        flash = msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            if flash == msg { flash = nil }
         }
     }
 

@@ -197,20 +197,28 @@ extension AppModel {
             Self.copy(decryptedPassword(for: node))
             return
         }
+        Task { await copyOnePasswordPassword(of: node) }
+    }
+
+    /// Puts on the clipboard the password from the 1Password item `node` logs on with: the one
+    /// connecting uses, not one the file may still hold. False when it could not be read, once
+    /// an alert has said why.
+    @discardableResult
+    func copyOnePasswordPassword(of node: MRNGNode) async -> Bool {
         let reference = node.credentialReference
-        Task {
-            do {
-                let item = try await OnePasswordService.shared.item(reference)
-                guard !item.credentials.password.isEmpty else { throw LogonError.noPassword }
-                Self.copy(item.credentials.password)
-            } catch {
-                let described = OnePasswordService.describe(error, reference: reference)
-                let alert = NSAlert()
-                alert.alertStyle = .warning
-                alert.messageText = t("OnePassword.FailedTitle")
-                alert.informativeText = [described.message, described.detail].filter { !$0.isEmpty }.joined(separator: "\n\n")
-                alert.runModal()
-            }
+        do {
+            let item = try await OnePasswordService.shared.item(reference)
+            guard !item.credentials.password.isEmpty else { throw LogonError.noPassword }
+            Self.copy(item.credentials.password)
+            return true
+        } catch {
+            let described = OnePasswordService.describe(error, reference: reference)
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = t("OnePassword.FailedTitle")
+            alert.informativeText = [described.message, described.detail].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            alert.runModal()
+            return false
         }
     }
 

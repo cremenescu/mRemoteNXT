@@ -128,6 +128,10 @@
 "StatusBar.Pass" = "Pass";
 "StatusBar.Copied" = "%@ copiat";
 "StatusBar.CopyHint" = "Copiaza %@";
+"StatusBar.OnePasswordItem" = "1Password: %@";
+"StatusBar.NoOnePasswordItem" = "1Password: niciun item ales";
+"StatusBar.OnePasswordHint" = "Parola se citeste din acest item 1Password la fiecare deschidere a conexiunii.";
+"StatusBar.CopyFromOnePassword" = "Copiaza parola din 1Password";
 "StatusBar.Elements" = "%d el.";
 
 /* Editor */
