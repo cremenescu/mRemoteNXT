@@ -200,3 +200,56 @@ targets:
         CODE_SIGNING_ALLOWED: YES
         ENABLE_HARDENED_RUNTIME: YES
         SWIFT_VERSION: "5.9"
+
+  # Tests for the RDP and VNC engines (App/RDP, App/VNC) against servers that run inside the
+  # test process: an RFB server of its own for VNC, FreeRDP's server library for RDP. Not
+  # hosted in the app, so nothing of the app starts. Run: `xcodebuild test -scheme EngineTests`
+  # (after `xcodegen generate`). Same headers and libraries as the app, plus FreeRDP's server.
+  EngineTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/EngineTests
+      # Compiled as they are. RDPCore.c is not listed: Tests/EngineTests/RDPProbe.c includes it,
+      # so the tests can reach its internals.
+      - path: App/VNC/VNCCore.c
+      - path: App/RDP/RDPSound.c
+    dependencies:
+      - target: LibVNCClient
+    scheme:
+      testTargets:
+        - EngineTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ro.cremenescu.mRemoteNXT.EngineTests
+        PRODUCT_NAME: EngineTests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_ALLOWED: YES
+        CLANG_ENABLE_MODULES: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/App/RDP
+          - $(SRCROOT)/App/VNC
+          - /opt/homebrew/opt/freerdp/include/freerdp3
+          - /opt/homebrew/opt/freerdp/include/winpr3
+          - /opt/homebrew/opt/openssl@3/include
+          - $(SRCROOT)/Vendor/libvncclient/include
+        LIBRARY_SEARCH_PATHS:
+          - /opt/homebrew/opt/freerdp/lib
+          - /opt/homebrew/opt/openssl@3/lib
+          - /opt/homebrew/opt/jpeg-turbo/lib
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -lfreerdp-client3
+          - -lfreerdp-server3
+          - -lfreerdp3
+          - -lwinpr3
+          - -lcrypto
+          - -lssl
+          - -ljpeg
+          - -lz
+          - -framework
+          - AudioToolbox
+          - -framework
+          - CoreAudio

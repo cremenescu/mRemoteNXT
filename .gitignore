@@ -29,3 +29,6 @@ backups/
 .dist/
 .build-dev/
 .build-check/
+
+## Engine tests (xcodebuild test -scheme EngineTests -derivedDataPath .build-tests)
+.build-tests/
