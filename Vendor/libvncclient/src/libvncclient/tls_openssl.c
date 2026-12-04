@@ -319,7 +319,11 @@ open_ssl_connection (rfbClient *client, int sockfd, rfbBool anonTLS, rfbCredenti
     else if (verify_crls == rfbX509CrlVerifyAll)
       X509_VERIFY_PARAM_set_flags(param, X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL);
 
-    if(!X509_VERIFY_PARAM_set1_host(param, client->serverHost, strlen(client->serverHost)))
+    /* mRemoteNXT: a server reached by its IP address is checked against the IP addresses in
+       its certificate; X509_VERIFY_PARAM_set1_host compares DNS names only, and failed such
+       a server even when its certificate names the address. */
+    if(X509_VERIFY_PARAM_set1_ip_asc(param, client->serverHost) != 1 &&
+       !X509_VERIFY_PARAM_set1_host(param, client->serverHost, strlen(client->serverHost)))
     {
       rfbClientLog("Could not set server name for verification.\n");
       goto error_free_ctx;

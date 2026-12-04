@@ -538,8 +538,15 @@ static void *connection_main(void *arg) {
     c->serverIsMac = peek_is_apple(c, cl->sock);
     clear_messages();
     if (!InitialiseRFBConnection(cl)) {
-        snprintf(error, sizeof error, "%s", last_message());
         reason = handshake_reason(c, cl);
+        // LibVNCClient clears OpenSSL's errors before it returns. After a failed TLS handshake
+        // the one line of its log worth showing is the certificate check's verdict; any other
+        // is a step it was at ("Selecting security type 258"), and the reason stands alone.
+        const char *detail = last_message();
+        if (strcmp(reason, "VNC.Reason.TLSFailed") == 0 &&
+            strncmp(detail, "Could not verify server certificate", 35) != 0)
+            detail = "";
+        snprintf(error, sizeof error, "%s", detail);
         goto done;
     }
     if (cl->authScheme == rfbARD) c->serverIsMac = true;

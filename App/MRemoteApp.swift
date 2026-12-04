@@ -29,6 +29,11 @@ struct MRemoteApp: App {
         // Load OpenSSL's legacy provider so NTLM (MD4) works for RDP against
         // non-AD Windows hosts — otherwise NLA fails with a misleading
         // "transport failed". Must run before the first connection.
+        // VNC depends on it as well: the VNC password logon is DES, also in the legacy
+        // provider, and LibVNCClient unloads the providers it loads around each use. This
+        // load lasts for the whole process, so that unload never takes the default provider
+        // away; without it, every TLS connection after a first VNC password logon fails
+        // ("Could not create new SSL context").
         RDPClient.initCrypto()
         // Files copied in a remote session become pasteable in the Finder through a File
         // Provider domain; it has to be registered before the first copy arrives.

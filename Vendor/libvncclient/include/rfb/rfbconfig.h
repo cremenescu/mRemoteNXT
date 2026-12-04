@@ -3,7 +3,9 @@
  * LibVNCServer 0.9.15 kept in this folder (tag LibVNCServer-0.9.15 of
  * https://github.com/LibVNC/libvncserver, archive sha256
  * 62352c7795e231dfce044beb96156065a05a05c974e5de9e023d688d8ff675d7), in place of the file
- * CMake would generate. Every other file here is upstream's, unchanged.
+ * CMake would generate. Every other file here is upstream's, unchanged but for one change,
+ * marked "mRemoteNXT:" where it is made: src/libvncclient/tls_openssl.c checks a server
+ * reached by IP address against the IP addresses in its certificate.
  */
 #ifndef _RFB_RFBCONFIG_H
 #define _RFB_RFBCONFIG_H 1
