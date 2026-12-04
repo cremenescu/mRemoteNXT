@@ -40,7 +40,8 @@ enum AboutPanel {
         credits.append(NSAttributedString(string: "\n\n", attributes: secondary))
         credits.append(NSAttributedString(
             string: "Released under GPL-2.0-or-later. " +
-                    "Bundles FreeRDP (Apache-2.0) and SwiftTerm (MIT). " +
+                    "Bundles FreeRDP (Apache-2.0), LibVNCClient (GPL-2.0-or-later) " +
+                    "and SwiftTerm (MIT). " +
                     "mRemoteNG icons (GPL-2.0). " +
                     "Not affiliated with the mRemoteNG project.",
             attributes: secondary))

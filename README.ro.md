@@ -61,6 +61,10 @@ cu tab-uri si paneluri.
   tot ecranul.
 - **Fisiere `.rdp`**: File › Importa fisiere RDP le adauga in arbore; deschise
   din Finder sau ca link `rdp://`, se conecteaza direct.
+- **VNC** embedat prin **LibVNCClient**: parola VNC, autentificarea Apple spre
+  Screen Sharing-ul unui Mac, logon-ul Windows al UltraVNC (MS-Logon) si VeNCrypt
+  TLS. Scalarea si view-only vin din fisier si se schimba pe sesiune din meniul
+  tab-ului; textul copiat pe Mac ajunge pe calculatorul de la distanta si invers.
 - **HTTP / HTTPS** embedat in `WKWebView` cu autofill pentru user + parola din
   arbore (util pentru web-UI de routere / iLO / switch-uri).
 - **External Tools** cu macro-uri (`%Host% %Username% %Port% %Password%
@@ -100,7 +104,9 @@ mRemoteNXT**. Prima copiere care il gaseste oprit iti spune asta:
 - Tab inheritance pentru `Panel` peste niveluri multiple — partial.
 - RDP: redirect sunet; redirectarea de drive-uri e un singur folder partajat,
   nu drive-uri intregi.
-- VNC (planificat).
+- VNC: o conexiune setata sa treaca printr-un proxy nu se deschide (tab-ul spune de
+  ce); clipboard-ul duce doar text; TLS-ul anonim din QEMU cere un `dh-params.pem` in
+  folderul lui de credentiale.
 - Aplicatiile externe (noduri `IntApp`) ruleaza tool-ul extern intr-un tab de terminal; un
   program grafic se deschide in fereastra lui, nu andocat in tab.
 - Quick Connect (URL `ssh://user@host:port`) din CLI.
@@ -137,6 +143,8 @@ fisierelor reale produse de mRemoteNG.
   si setul de iconite (GPL-2.0).
 - [FreeRDP](https://github.com/FreeRDP/FreeRDP) — RDP client library
   (Apache-2.0).
+- [LibVNCServer](https://github.com/LibVNC/libvncserver) — VNC client library,
+  LibVNCClient (GPL-2.0-or-later).
 - [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) — terminal emulator
   (MIT).
 - Apple SwiftUI / AppKit / WebKit / CryptoKit / CommonCrypto.

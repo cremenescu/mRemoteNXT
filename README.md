@@ -76,6 +76,10 @@ ranges, no real hosts.
   session the whole screen.
 - **`.rdp` files**: File › Import RDP Files adds them to the tree; opened from
   the Finder or as an `rdp://` link, they connect straight away.
+- **VNC** embedded via **LibVNCClient**: the VNC password, Apple's sign-in toward a
+  Mac's Screen Sharing, UltraVNC's Windows logon (MS-Logon), and VeNCrypt TLS. Scaling
+  and view-only come from the file and can be changed for the session from the tab
+  menu; text copied on the Mac reaches the remote computer, and the other way round.
 - **HTTP / HTTPS** embedded in `WKWebView` with auto-fill of username +
   password from the tree (handy for router / iLO / switch web UIs).
 - **External Tools** with macros (`%Host% %Username% %Port% %Password%
@@ -116,7 +120,9 @@ mRemoteNXT**. The first copy that finds it off says so:
 - `Panel` inheritance across multiple levels — partial.
 - RDP: sound redirect; drive redirection is one shared folder rather than
   whole drives.
-- VNC (planned).
+- VNC: a connection set to go through a proxy is not opened (the tab says why); the
+  clipboard carries text only; QEMU's anonymous TLS needs a `dh-params.pem` in its
+  credentials folder.
 - External applications (`IntApp` nodes) run their External Tool in a terminal tab; a
   graphical program opens in its own window rather than docked into the tab.
 - Quick Connect (URL `ssh://user@host:port`) from CLI.
@@ -160,6 +166,8 @@ their code) from observation of real files produced by mRemoteNG.
   format and icon set (GPL-2.0).
 - [FreeRDP](https://github.com/FreeRDP/FreeRDP) — RDP client library
   (Apache-2.0).
+- [LibVNCServer](https://github.com/LibVNC/libvncserver) — its VNC client
+  library, LibVNCClient (GPL-2.0-or-later).
 - [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) — terminal
   emulator (MIT).
 - Apple SwiftUI / AppKit / WebKit / CryptoKit / CommonCrypto.

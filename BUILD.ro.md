@@ -23,6 +23,9 @@ brew install freerdp xcodegen
 `/opt/homebrew/opt/freerdp/`. Path-urile sunt cablate in `project.yml`
 (`HEADER_SEARCH_PATHS`, `LIBRARY_SEARCH_PATHS`).
 
+VNC-ul e LibVNCClient, compilat din `Vendor/libvncclient` ca parte a proiectului.
+Leaga `openssl@3` si `jpeg-turbo`, pe care `freerdp` le aduce deja.
+
 ## 2. Generare proiect Xcode
 
 ```bash

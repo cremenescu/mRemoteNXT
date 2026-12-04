@@ -298,6 +298,12 @@ struct AppearanceSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(alignment: .leading, spacing: 4) {
+                    Toggle(t("Settings.VNCClipboard"), isOn: $prefs.vncClipboard)
+                    Text(t("Settings.VNCClipboardNote"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(alignment: .leading, spacing: 4) {
                     Toggle(t("Settings.OptimizeForRetina"), isOn: $prefs.rdpOptimizeForRetina)
                     Text(t("Settings.OptimizeForRetinaNote"))
                         .font(.caption).foregroundStyle(.secondary)

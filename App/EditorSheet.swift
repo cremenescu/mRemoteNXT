@@ -251,7 +251,53 @@ struct EditorSheet: View {
             displaySection(node)
             gatewaySection(node)
         }
+        if node.isContainer || node.protocolType == "VNC" {
+            vncSection(node)
+        }
     }
+
+    /// mRemoteNG's VNC attributes this app uses, each inheritable as on Windows. The rest
+    /// (compression, the proxy and its settings) stay in the file as they are and are not
+    /// shown.
+    @ViewBuilder private func vncSection(_ node: MRNGNode) -> some View {
+        Divider().padding(.vertical, 4)
+        sectionTitle(t("Editor.VNC"))
+        inheritablePicker(t("Editor.Field.VNCAuthMode"), node, "VNCAuthMode", "InheritVNCAuthMode",
+                          fallback: VNCLogon.vnc.rawValue,
+                          options: [PickerOption(VNCLogon.vnc.rawValue, t("Editor.VNC.AuthVNC")),
+                                    PickerOption(VNCLogon.windows.rawValue, t("Editor.VNC.AuthWin"))])
+        Text(t("Editor.VNC.AuthHint")).font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        inheritablePicker(t("Editor.Field.VNCSmartSizeMode"), node, "VNCSmartSizeMode", "InheritVNCSmartSizeMode",
+                          fallback: VNCScaling.aspect.rawValue,
+                          options: [PickerOption(VNCScaling.aspect.rawValue, t("Editor.VNC.SmartSAspect")),
+                                    PickerOption(VNCScaling.free.rawValue, t("Editor.VNC.SmartSFree")),
+                                    PickerOption(VNCScaling.none.rawValue, t("Editor.VNC.SmartSNo"))])
+        Text(t("Editor.VNC.ScalingHint")).font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        inheritablePicker(t("Editor.Field.VNCColors"), node, "VNCColors", "InheritVNCColors",
+                          fallback: "ColNormal",
+                          options: [PickerOption("ColNormal", t("Editor.VNC.ColNormal")),
+                                    PickerOption("Col8Bit", t("Editor.VNC.Col8Bit"))])
+        inheritablePicker(t("Editor.Field.VNCEncoding"), node, "VNCEncoding", "InheritVNCEncoding",
+                          fallback: VNCEncoding.hextile.rawValue,
+                          options: VNCEncoding.allCases.map { PickerOption($0.rawValue, Self.vncEncodingNames[$0] ?? $0.rawValue) })
+        Text(t("Editor.VNC.EncodingHint")).font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+            label("")
+            Toggle(t("Context.VNCViewOnly"), isOn: boolAttr(node, "VNCViewOnly", inherit: "InheritVNCViewOnly"))
+                .disabled(node.attributes["InheritVNCViewOnly"] == "true")
+            inheritToggle(node, "VNCViewOnly", "InheritVNCViewOnly")
+            Spacer()
+        }
+    }
+
+    /// The encodings by the names mRemoteNG shows them under.
+    private static let vncEncodingNames: [VNCEncoding: String] = [
+        .raw: "Raw", .rre: "RRE", .corre: "CoRRE", .hextile: "Hextile", .zlib: "Zlib",
+        .tight: "Tight", .zlibHex: "ZlibHex", .zrle: "ZRLE",
+    ]
 
     /// mRemoteNG's own Resolution and AutomaticResize, inheritable.
     @ViewBuilder private func displaySection(_ node: MRNGNode) -> some View {

@@ -87,9 +87,14 @@ final class Preferences: ObservableObject {
     @Published var fullScreenMenuBar: FullScreenMenuBarMode = .system {
         didSet { UserDefaults.standard.set(fullScreenMenuBar.rawValue, forKey: "fullScreenMenuBar") }
     }
-    /// Which Command key stands in for Ctrl in RDP sessions.
+    /// Which Command key stands in for Ctrl in RDP sessions, and in VNC sessions to a PC.
     @Published var rdpCommandAsCtrl: CommandAsCtrl = .both {
         didSet { UserDefaults.standard.set(rdpCommandAsCtrl.rawValue, forKey: "rdpCommandAsCtrl") }
+    }
+    /// Text copied on the Mac reaches VNC servers, and theirs comes back (VNCNSView reads the
+    /// same key). On by default.
+    @Published var vncClipboard: Bool = true {
+        didSet { UserDefaults.standard.set(vncClipboard, forKey: "vncClipboard") }
     }
     /// Open the release notes once, the first time a new build runs.
     @Published var showWhatsNewAfterUpdate: Bool = true {
@@ -166,6 +171,7 @@ final class Preferences: ObservableObject {
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
         if let v = d.string(forKey: "rdpCommandAsCtrl"), let c = CommandAsCtrl(rawValue: v) { rdpCommandAsCtrl = c }
+        if let v = d.object(forKey: "vncClipboard") as? Bool { vncClipboard = v }
         if let v = d.object(forKey: "showWhatsNewAfterUpdate") as? Bool { showWhatsNewAfterUpdate = v }
         if let v = d.string(forKey: "lastWhatsNewBuild") { lastWhatsNewBuild = v }
         if let v = d.object(forKey: "updateTabTitleFromTerminal") as? Bool { updateTabTitleFromTerminal = v }
