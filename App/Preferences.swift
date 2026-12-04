@@ -192,6 +192,7 @@ final class Preferences: ObservableObject {
             try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
         }
         RDPClient.setDiagnosticLogging(on, directory: logDirectory.path)
+        VNCClient.setDiagnosticLogging(on, directory: logDirectory.path)
     }
 
     // MARK: - External tools

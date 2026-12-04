@@ -15,7 +15,7 @@ extension AppModel {
         guard !session.temporary else { return [] }
         let node = session.node
         let usesLogon = switch session.kind {
-        case .ssh, .sftp, .rdp, .http: true
+        case .ssh, .sftp, .rdp, .vnc, .http: true
         case .externalTool: Self.usesLogon(session.template ?? "")
         case .telnet, .externalApp, .unsupported: false
         }

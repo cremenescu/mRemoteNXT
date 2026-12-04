@@ -952,6 +952,16 @@ struct SessionTabView: View {
                 Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
                 Button(t("Context.ConnectionInfo")) { ConnectionInfoWindow.show(session) }
             }
+            if session.kind == .vnc {
+                Divider()
+                Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
+                    .disabled(session.vncViewOnlyNow)
+                // For this tab only; the connection's own value stays in the editor.
+                Toggle(t("Context.VNCScale"), isOn: Binding(
+                    get: { session.vncFitsNow }, set: { model.setVNCFits(session, $0) }))
+                Toggle(t("Context.VNCViewOnly"), isOn: Binding(
+                    get: { session.vncViewOnlyNow }, set: { model.setVNCViewOnly(session, $0) }))
+            }
             Divider()
             Button(t("Context.RevealInSidebar")) { model.revealInSidebar(session.node) }
             Button(t("Context.EditConnection")) {
@@ -1008,6 +1018,13 @@ struct SessionView: View {
                 model.sessionEnded(session.id)
             }, onNeedsReconnect: {
                 model.reconnect(session, fromFile: session.fromFile)
+            })
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .vnc:
+            VNCContainer(session: session, isActive: isActive, onDisconnect: {
+                if model.closeTabOnDisconnect { model.closeSession(session.id) }
+            }, onEnded: {
+                model.sessionEnded(session.id)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .http:

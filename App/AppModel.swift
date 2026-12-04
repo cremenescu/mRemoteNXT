@@ -10,7 +10,7 @@ import MRNGCore
 
 /// An open session backed by a tab.
 struct Session: Identifiable {
-    enum Kind { case ssh, telnet, http, externalApp, rdp, sftp, externalTool, unsupported }
+    enum Kind { case ssh, telnet, http, externalApp, rdp, vnc, sftp, externalTool, unsupported }
     let id = UUID()
     var title: String
     let kind: Kind
@@ -36,6 +36,10 @@ struct Session: Identifiable {
     var logonState: LogonState = .ready
     /// Logons that would come from 1Password, taken from the file because the user said so.
     var fromFile: Set<LogonPart> = []
+    /// VNC, for this tab only (the tab's menu): the desktop fitted into the tab or at one
+    /// remote pixel per point, and whether it is only watched. nil = as the connection says.
+    var vncFits: Bool? = nil
+    var vncViewOnly: Bool? = nil
 
     enum LogonState: Equatable {
         case ready
@@ -1229,6 +1233,7 @@ final class AppModel: ObservableObject {
         case "Telnet": return .telnet
         case "HTTP", "HTTPS": return .http
         case "RDP": return .rdp
+        case "VNC": return .vnc
         case "IntApp": return .externalApp
         default: return .unsupported
         }
@@ -1360,6 +1365,9 @@ final class AppModel: ObservableObject {
         fresh.filePassword = session.filePassword
         fresh.fileGatewayPassword = session.fileGatewayPassword
         fresh.nameInTitle = session.nameInTitle
+        // The tab menu's VNC choices are the tab's, so they outlast a reconnect.
+        fresh.vncFits = session.vncFits
+        fresh.vncViewOnly = session.vncViewOnly
         fresh.fromFile = fromFile
         prepare(&fresh)
         endedSessions.remove(session.id)
@@ -1402,7 +1410,7 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        let restorable: Set<Session.Kind> = [.ssh, .telnet, .http, .rdp, .sftp]
+        let restorable: Set<Session.Kind> = [.ssh, .telnet, .http, .rdp, .vnc, .sftp]
         let open = sessions.filter { restorable.contains($0.kind) && !$0.temporary }
         let items = open.map {
             SavedSessionState.Item(nodeID: $0.node.id, sftp: $0.kind == .sftp, panel: $0.panel)
