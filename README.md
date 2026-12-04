@@ -90,9 +90,12 @@ ranges, no real hosts.
   kept or written to the file. SSH keys work through the 1Password agent. Needs
   [`op`](https://developer.1password.com/docs/cli/get-started/) and "Integrate
   with 1Password CLI" turned on in 1Password.
-- **Connection editor** modal in Royal TSX style (categories: General /
-  Connection / Credentials / Appearance / Advanced) + a bottom status bar
-  with host / user / password click-to-copy.
+- **Connection editor** laid out like System Settings: General, Connection and
+  Credentials, then the protocol's own pages (RDP display, local resources and
+  gateway, VNC display), and Advanced with a search. A field that comes from a
+  folder ends in a chain and names the folder; a folder holds the defaults its
+  connections start from. Plus a panel under the tree with host / user /
+  password, click-to-copy and the same chains.
 - **Auto-backup on save** to `backups/confCons-<timestamp>.xml` on every
   write (your original file is never lost).
 - **Terminal themes** (Default, Solarized, Dracula, etc.), live-adjustable

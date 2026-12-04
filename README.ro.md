@@ -75,9 +75,12 @@ cu tab-uri si paneluri.
   se citeste nu se tine minte si nu se scrie in fisier. Cheile SSH merg prin agentul
   1Password. Cere [`op`](https://developer.1password.com/docs/cli/get-started/) si
   „Integrate with 1Password CLI" activat in 1Password.
-- **Editor de conexiune** stil Royal TSX (modal cu categorii: General /
-  Conexiune / Credentiale / Aspect / Avansat) + status bar in josul
-  sidebar-ului cu host / user / parola click-to-copy.
+- **Editor de conexiune** asezat ca System Settings: General, Conexiune si
+  Credentiale, apoi paginile protocolului (afisarea, resursele locale si
+  gateway-ul la RDP, afisarea la VNC) si Avansat, cu cautare. Un camp care vine
+  de la un folder se termina intr-un lant si numeste folderul; un folder tine
+  valorile de la care pornesc conexiunile din el. Plus panoul de sub arbore cu
+  host / user / parola, click-to-copy si aceleasi lanturi.
 - **Salvare cu backup automat** in `backups/confCons-<timestamp>.xml` la
   fiecare scriere (fisierul tau original nu se pierde niciodata).
 - **Teme terminal** (Implicit, Solarized, Dracula, etc.), font reglabil

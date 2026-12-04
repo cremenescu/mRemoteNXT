@@ -247,7 +247,7 @@
 "Help.Connecting.Title" = "Connecting to a host";
 "Help.Connecting.Body" = "Double-click a connection in the sidebar to open it in a new tab. Sessions stay alive when you switch tabs — the underlying ssh/RDP process is not restarted. Right-click an SSH connection for additional actions: SFTP file transfer, external tools, reconnect, send Ctrl+Alt+Del (for RDP and VNC), copy password.";
 "Help.Editing.Title" = "Editing connections";
-"Help.Editing.Body" = "Right-click a connection > Edit..., or select it and press the slider icon in the toolbar. The editor is a Royal TSX-style modal with categories on the left (General / Connection / Credentials / Appearance / Advanced) and a form on the right. Click Apply to save changes, Discard to revert. A bottom status bar below the tree shows the current node's host / user / password with click-to-copy.";
+"Help.Editing.Body" = "Right-click a connection > Edit..., or select it and press the slider icon in the toolbar. The editor is laid out like System Settings: pages on the left (General, Connection, Credentials, the protocol's own pages, Advanced) and their fields on the right. A field that comes from a folder ends in a chain, with the folder named under it; click the chain to give the field its own value. Changes apply as you make them; Discard reverts them. A bottom status bar below the tree shows the current node's host / user / password with click-to-copy.";
 "Help.Shortcuts.Title" = "Keyboard shortcuts";
 "Help.Shortcuts.Body" = "Cmd+N — New configuration\nCmd+O — Open configuration\nCmd+Shift+W — Close configuration\nCmd+S — Save\nCmd+= / Cmd+- — Zoom terminal text\nCmd+, — Settings\nReturn — Edit selected connection\nDouble-click — Open connection in new tab";
 "Help.Tips.Title" = "Tips";
