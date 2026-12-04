@@ -826,7 +826,7 @@ final class AppModel: ObservableObject {
 
     /// The types offered for a new connection: the ones that open. The editor's own list is
     /// longer, for files that already have the others.
-    static let newConnectionTypes = ["RDP", "SSH2", "Telnet", "HTTP", "HTTPS", "IntApp"]
+    static let newConnectionTypes = ["RDP", "VNC", "SSH2", "Telnet", "HTTP", "HTTPS", "IntApp"]
 
     /// A connection just created, until its editor is closed. Discarding the editor takes
     /// the connection away again and leaves everything as it was before.
@@ -1529,7 +1529,7 @@ final class AppModel: ObservableObject {
         renameSession(id, to: title)
     }
 
-    /// Send Ctrl+Alt+Del to the given RDP session.
+    /// Send Ctrl+Alt+Del to the given RDP or VNC session.
     func sendCtrlAltDel(_ session: Session) {
         NotificationCenter.default.post(name: .mrngSendCAD, object: session.id)
     }
