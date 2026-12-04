@@ -887,6 +887,11 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_bool(s, FreeRDP_GfxH264, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxAVC444v2, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
+    // Ask the server to say why it ends a session (RNS_UD_CS_SUPPORT_ERRINFO_PDU). Windows
+    // sends the Set Error Info PDU only to a client that asks (MS-RDPBCGR 2.2.5.1.1); without
+    // it an idle limit, a session taken over or an administrator's disconnect all read as a
+    // sign-out, and thread_proc tells an intended end from a dropped network by it.
+    freerdp_settings_set_bool(s, FreeRDP_SupportErrorInfoPdu, TRUE);
     // Come back by itself after a network blip, as mstsc does: up to ten tries, two seconds
     // apart (mrng_retry_dialog), each one shown over the session.
     freerdp_settings_set_bool(s, FreeRDP_AutoReconnectionEnabled, TRUE);

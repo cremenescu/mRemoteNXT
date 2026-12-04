@@ -26,9 +26,6 @@ enum {
     kSupportsErrorInfo = 0x0001,   // RNS_UD_CS_SUPPORT_ERRINFO_PDU, client core data
 };
 
-static NSString *const kNoErrorInfo =
-    @"The engine leaves FreeRDP's SupportErrorInfoPdu off, so the server is never asked why a session ended";
-
 // MARK: - What the app is told
 
 /// The engine's callbacks, collected. Every field is read and written with `lock` held.
@@ -541,23 +538,20 @@ static NSData *pattern(int width, int height, uint8_t seed) {
 
 /// Windows says why it ended a session (idle, taken over, an administrator) in a Set Error
 /// Info PDU, which it sends only to a client whose core data carries
-/// RNS_UD_CS_SUPPORT_ERRINFO_PDU (MS-RDPBCGR 2.2.5.1.1). Drop XCTExpectFailure once the
-/// engine asks for it.
+/// RNS_UD_CS_SUPPORT_ERRINFO_PDU (MS-RDPBCGR 2.2.5.1.1).
 - (void)testTheEngineAsksWhyASessionEnds {
     [self startServer:(RDPTestServerOptions){ .modern = true }];
     [self connect:nil];
     XCTAssertTrue([self waitForSession]);
     RDPTestLogon logon;
     XCTAssertTrue(rdptest_logon(_server, &logon));
-    XCTExpectFailureInBlock(kNoErrorInfo, ^{
-        XCTAssertTrue(logon.clientCapabilities & kSupportsErrorInfo, @"earlyCapabilityFlags 0x%04X",
-                      logon.clientCapabilities);
-    });
+    XCTAssertTrue(logon.clientCapabilities & kSupportsErrorInfo, @"earlyCapabilityFlags 0x%04X",
+                  logon.clientCapabilities);
 }
 
-/// The other side of the test above: told nothing, the client reads the bare disconnect PDU as
-/// a sign-out, so all three end as "signed out". None of them is reconnected, which is right
-/// either way. Drop XCTExpectFailure once the engine asks why.
+/// The other side of the test above: what the server says reaches the app, each ending with
+/// its own reason, and none of them is reconnected. Told nothing, the client would read the
+/// bare disconnect PDU as a sign-out.
 - (void)testWhatTheServerSaysIsPassedOn {
     [self startServer:(RDPTestServerOptions){ .modern = true }];
     const struct { uint32_t info; NSString *key; } cases[] = {
@@ -575,10 +569,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
         NSString *reason = _events->reasonKey, *error = _events->error;
         NSArray *reconnecting = [_events->reconnecting copy];
         [_events->lock unlock];
-        NSString *expected = cases[i].key;
-        XCTExpectFailureInBlock(kNoErrorInfo, ^{
-            XCTAssertEqualObjects(reason, expected, @"error: %@", error);
-        });
+        XCTAssertEqualObjects(reason, cases[i].key, @"error: %@", error);
         XCTAssertEqualObjects(reconnecting, @[]);
         [self close];
     }
