@@ -31,6 +31,8 @@ targets:
         product: Sparkle
       # Embedded into Contents/PlugIns. Pastes files copied in a remote session into the Finder.
       - target: RemoteClipboard
+      # VNC sessions (App/VNC). Static, linked into the app.
+      - target: LibVNCClient
     info:
       path: App/Info.plist
       properties:
@@ -50,7 +52,7 @@ targets:
         # privacy permission; without this key the TCC prompt never appears and
         # RDP/SSH to local servers fails at the TCP transport
         # (ERRCONNECT_CONNECT_TRANSPORT_FAILED).
-        NSLocalNetworkUsageDescription: "mRemoteNXT connects to servers on your local network for RDP, SSH, Telnet, SFTP and HTTP sessions."
+        NSLocalNetworkUsageDescription: "mRemoteNXT connects to servers on your local network for RDP, VNC, SSH, Telnet, SFTP and HTTP sessions."
         # Sparkle auto-update. Feed (appcast) is hosted on cremenescu.ro; the DMG
         # enclosures point at GitHub Releases. SUPublicEDKey is the EdDSA public
         # key (private key lives only in the build machine's login keychain).
@@ -98,9 +100,11 @@ targets:
           - /opt/homebrew/opt/freerdp/include/freerdp3
           - /opt/homebrew/opt/freerdp/include/winpr3
           - /opt/homebrew/opt/openssl@3/include
+          - $(SRCROOT)/Vendor/libvncclient/include
         LIBRARY_SEARCH_PATHS:
           - /opt/homebrew/opt/freerdp/lib
           - /opt/homebrew/opt/openssl@3/lib
+          - /opt/homebrew/opt/jpeg-turbo/lib
         OTHER_LDFLAGS:
           - -lfreerdp-client3
           - -lfreerdp3
@@ -109,12 +113,51 @@ targets:
           # directly from RDPCore.c, so link libcrypto explicitly rather than
           # relying on the transitive dep through FreeRDP.
           - -lcrypto
+          # What LibVNCClient (a static library, so it links nothing itself) calls: OpenSSL
+          # for TLS and the VNC/Apple logons, libjpeg for Tight, zlib for the zlib encodings.
+          # package.sh bundles the Homebrew ones like FreeRDP's.
+          - -lssl
+          - -ljpeg
+          - -lz
           # RDP sound plays through AudioQueue (App/RDP/RDPSound.c), and names the output it
           # plays on through CoreAudio: system frameworks.
           - -framework
           - AudioToolbox
           - -framework
           - CoreAudio
+
+  # The client half of LibVNCServer 0.9.15, kept unchanged in Vendor/libvncclient (see the
+  # note at the top of its include/rfb/rfbconfig.h). Its own target so upstream's code builds
+  # with its own include paths and without warnings, apart from the app's settings.
+  LibVNCClient:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Vendor/libvncclient
+        headerVisibility: project
+        excludes:
+          - COPYING
+          # Pulled into rfbclient.c and vncviewer.c with #include; never compiled alone.
+          - src/libvncclient/rre.c
+          - src/libvncclient/corre.c
+          - src/libvncclient/hextile.c
+          - src/libvncclient/ultra.c
+          - src/libvncclient/zlib.c
+          - src/libvncclient/tight.c
+          - src/libvncclient/trle.c
+          - src/libvncclient/zrle.c
+          - src/common/zywrletemplate.c
+          - src/common/vncauth.c
+    settings:
+      base:
+        PRODUCT_NAME: LibVNCClient
+        SKIP_INSTALL: YES
+        GCC_WARN_INHIBIT_ALL_WARNINGS: YES
+        HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/Vendor/libvncclient/include
+          - $(SRCROOT)/Vendor/libvncclient/src/common
+          - /opt/homebrew/opt/openssl@3/include
+          - /opt/homebrew/opt/jpeg-turbo/include
 
   # File Provider extension: shows what a remote session copied as placeholder files, and
   # fetches their contents through the app when the Finder copies them. See
