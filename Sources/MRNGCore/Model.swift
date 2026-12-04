@@ -276,7 +276,10 @@ public final class MRNGNode: Identifiable, Hashable {
     public var externalApp: String { resolved("ExtApp", inheritKey: "InheritExtApp") ?? "" }
 
     /// Default port per protocol when none is specified.
-    private var defaultPort: Int {
+    private var defaultPort: Int { Self.defaultPort(for: protocolType) }
+
+    /// The port a protocol uses when none is set; 0 for one with no port of its own.
+    public static func defaultPort(for protocolType: String) -> Int {
         switch protocolType {
         case "SSH1", "SSH2": return 22
         case "Telnet": return 23

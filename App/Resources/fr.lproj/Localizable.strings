@@ -130,7 +130,6 @@
 "StatusBar.Host" = "Hôte";
 "StatusBar.User" = "Utilisateur";
 "StatusBar.Domain" = "Domaine";
-"StatusBar.InheritedHint" = "Hérité du dossier — décochez Hériter dans l'éditeur pour le définir ici.";
 "StatusBar.Pass" = "Mot de passe";
 "StatusBar.Copied" = "%@ copié";
 "StatusBar.CopyHint" = "Copier %@";
@@ -139,15 +138,13 @@
 "StatusBar.OnePasswordHint" = "Le mot de passe est lu dans cet élément 1Password à chaque ouverture de la connexion.";
 "StatusBar.CopyFromOnePassword" = "Copier le mot de passe depuis 1Password";
 "StatusBar.Elements" = "%d éléments";
+"StatusBar.PortInheritedFrom" = "Port hérité de %@";
 
 /* Editor sheet */
 "Editor.Category.General" = "Général";
 "Editor.Category.Connection" = "Connexion";
 "Editor.Category.Credentials" = "Identifiants";
-"Editor.Category.Appearance" = "Apparence";
 "Editor.Category.Advanced" = "Avancé";
-"Editor.FolderSettings" = "Réglages du dossier";
-"Editor.ConnectionSettings" = "Réglages de la connexion";
 "Editor.Discard" = "Annuler les modifications";
 "Editor.ApplyClose" = "Appliquer et fermer";
 "Editor.Field.Name" = "Nom";
@@ -174,16 +171,27 @@
 "Editor.Field.Username" = "Nom d'utilisateur";
 "Editor.Field.Domain" = "Domaine";
 "Editor.Field.Password" = "Mot de passe";
-"Editor.ContainerNote" = "Les dossiers n'ont pas de connexion propre. Ces réglages sont hérités par leur contenu.";
-"Editor.ItemsCount" = "%d éléments";
-"Editor.AdvancedNote" = "Attributs bruts du nœud (en lecture seule pour l'instant).";
+"Editor.AdvancedNote" = "Lecture seule : les attributs tels que le fichier les contient, pour ce que les pages n'affichent pas.";
 "Editor.CopyPassword" = "Copier le mot de passe";
 "Editor.PastePassword" = "Coller le mot de passe";
 "Editor.ShowPassword" = "Afficher le mot de passe";
 "Editor.HidePassword" = "Masquer le mot de passe";
-"Editor.Inherit" = "Hériter";
-"Editor.InheritHelp" = "Utiliser la valeur du dossier parent";
-"Editor.InheritNoParent" = "Aucun dossier parent dont hériter";
+"Editor.Page.LocalResources" = "Ressources locales";
+"Editor.Page.Gateway" = "Passerelle";
+"Editor.Page.RDPDisplay" = "Affichage RDP";
+"Editor.Page.RDPLocalResources" = "Ressources locales RDP";
+"Editor.Page.RDPGateway" = "Passerelle RDP";
+"Editor.Page.VNCDisplay" = "Affichage VNC";
+"Editor.Group.Defaults" = "Par défaut pour les connexions du dossier";
+"Editor.FolderDefaults" = "Valeurs par défaut des éléments du dossier ; chacun peut garder sa propre valeur.";
+"Editor.FolderConnectionNote" = "Un dossier n'a pas d'adresse propre : ce sont les valeurs dont partent ses connexions.";
+"Editor.PortFollows" = "Port %1$@ → %2$@ : c'était celui par défaut de %3$@.";
+"Editor.Route" = "Trajet";
+"Editor.Field.Tool" = "Outil";
+"Editor.InheritedFrom" = "Hérité de %@";
+"Editor.Chain.Inherited" = "Hérité de %@. Cliquez pour lui donner sa propre valeur.";
+"Editor.Chain.Own" = "Valeur propre. Cliquez pour hériter de %@.";
+"Editor.AdvancedSearch" = "Rechercher parmi %d attributs";
 
 /* Connection / save */
 "Connection.NewConnectionName" = "Nouvelle connexion";
@@ -340,18 +348,18 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Editor.Field.VNCAuthMode" = "Authentification";
 "Editor.VNC.AuthVNC" = "VNC";
 "Editor.VNC.AuthWin" = "Windows";
-"Editor.VNC.AuthHint" = "VNC : le mot de passe du serveur, ou aucun. Vers un Mac, avec un nom d'utilisateur, l'authentification propre au Mac est utilisée. Windows : un compte Windows, pour le MS-Logon d'UltraVNC. Un choix qui ne correspond pas au serveur se termine par une erreur d'authentification.";
+"Editor.VNC.AuthHint" = "Windows correspond au MS-Logon d'UltraVNC. Vers un Mac, VNC avec un nom d'utilisateur utilise l'authentification propre au Mac.";
 "Editor.Field.VNCSmartSizeMode" = "Mise à l'échelle";
 "Editor.VNC.SmartSAspect" = "Ajustée à l'onglet, en gardant les proportions";
 "Editor.VNC.SmartSFree" = "Libre (affichée en gardant les proportions)";
 "Editor.VNC.SmartSNo" = "Aucune (un pixel distant par point)";
-"Editor.VNC.ScalingHint" = "La mise à l'échelle libre étirerait le bureau et déformerait le texte ; elle est donc affichée en gardant les proportions. Le menu de l'onglet la change pour la session ouverte ; la valeur choisie ici est celle utilisée la prochaine fois.";
+"Editor.VNC.ScalingHint" = "Le menu de l'onglet la change pour la session ouverte ; cette valeur est celle utilisée la prochaine fois.";
 "Editor.Field.VNCColors" = "Couleurs";
 "Editor.VNC.ColNormal" = "Normales";
 "Editor.VNC.Col8Bit" = "8 bits (256 couleurs)";
 "Editor.Field.VNCEncoding" = "Encodage";
-"Editor.VNC.EncodingHint" = "Demandé au serveur en premier ; un serveur qui ne l'a pas en choisit un autre, et la compression lui est laissée. ZlibHex, que mRemoteNXT ne décode pas, demande ZRLE.";
-"Editor.GatewayHint" = "L'hôte peut inclure un port (gateway.example.com:8443) ; sinon 443. Pour faire passer toutes les connexions d'un dossier par la même passerelle, réglez-la sur le dossier et laissez les connexions hériter.";
+"Editor.VNC.EncodingHint" = "Demandé au serveur en premier ; un serveur qui ne l'a pas en choisit un autre.";
+"Editor.GatewayHint" = "L'hôte peut inclure un port (gateway.example.com:8443) ; sinon 443.";
 "Gateway.MessageTitle" = "Message de la passerelle Bureau à distance — %@";
 "Gateway.Accept" = "Accepter";
 "Gateway.Decline" = "Refuser";
@@ -394,7 +402,7 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Editor.Resolution.SmartSize" = "Taille intelligente";
 "Editor.Resolution.Fullscreen" = "Plein écran";
 "Editor.Field.AutomaticResize" = "Suivre la fenêtre quand elle est redimensionnée";
-"Editor.ResolutionHint" = "Ajuster à la fenêtre : le bureau prend la taille de l'onglet. Taille intelligente : la taille de l'onglet à la connexion, mise à l'échelle ensuite. Plein écran : la résolution de l'écran, mise à l'échelle dans l'onglet et 1:1 en plein écran. Une taille fixe est mise à l'échelle dans l'onglet.";
+"Editor.ResolutionHint" = "Taille intelligente : la taille de l'onglet à la connexion, mise à l'échelle ensuite.";
 "Editor.ResolutionFixedNote" = "mRemoteNG 1.78 ouvre une taille fixe en Taille intelligente et la perd lorsqu'il enregistre le fichier.";
 "Settings.OptimizeForRetina" = "Optimiser RDP pour Retina";
 "Settings.OptimizeForRetinaNote" = "Activé : le bureau distant reçoit chaque pixel d'un écran Retina et Windows met son interface à l'échelle. Désactivé : il tourne à la taille en points — quatre fois moins de pixels à envoyer, et tout y est dessiné plus grand. S'applique aux sessions ouvertes ensuite.";
@@ -467,7 +475,7 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Error.ExternalAppMissing" = "Aucun outil externe nommé « %@ ». Ajoutez-en un sous ce nom dans Réglages › Outils externes, ou choisissez-en un autre dans les réglages de la connexion.";
 "Editor.Field.ExternalApp" = "Application externe";
 "Editor.ExternalAppNone" = "Aucune";
-"Editor.ExternalAppHint" = "Lance cet outil externe (Réglages › Outils externes) avec l'hôte, l'utilisateur, le port et le mot de passe de la connexion, dans un onglet de terminal. Le nom est comparé comme dans mRemoteNG : un fichier venu de Windows fonctionne dès qu'un outil du même nom existe ici.";
+"Editor.ExternalAppHint" = "Lance cet outil externe avec l'hôte, l'utilisateur, le port et le mot de passe de la connexion, dans un onglet de terminal.";
 "Settings.TabHoverPreview" = "Aperçu en direct quand le pointeur reste sur un onglet";
 "Settings.TabHoverPreviewNote" = "Affiche une petite image en direct d'un onglet qui n'est pas à l'écran, après un court arrêt du pointeur dessus. Ne prend jamais le clavier ni un clic.";
 

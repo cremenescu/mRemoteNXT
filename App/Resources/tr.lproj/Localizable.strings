@@ -130,7 +130,6 @@
 "StatusBar.Host" = "Sunucu";
 "StatusBar.User" = "Kullanıcı";
 "StatusBar.Domain" = "Etki Alanı";
-"StatusBar.InheritedHint" = "Klasörden devralındı — burada belirlemek için düzenleyicide Devral onay kutusunun işaretini kaldırın.";
 "StatusBar.Pass" = "Parola";
 "StatusBar.Copied" = "%@ kopyalandı";
 "StatusBar.CopyHint" = "%@ kopyala";
@@ -139,15 +138,13 @@
 "StatusBar.OnePasswordHint" = "Parola, bağlantı her açıldığında bu 1Password öğesinden okunur.";
 "StatusBar.CopyFromOnePassword" = "Parolayı 1Password'den kopyala";
 "StatusBar.Elements" = "%d öge";
+"StatusBar.PortInheritedFrom" = "Port %@ klasöründen devralındı";
 
 /* Editor sheet */
 "Editor.Category.General" = "Genel";
 "Editor.Category.Connection" = "Bağlantı";
 "Editor.Category.Credentials" = "Kimlik Bilgileri";
-"Editor.Category.Appearance" = "Görünüş";
 "Editor.Category.Advanced" = "Gelişmiş";
-"Editor.FolderSettings" = "Klasör ayarları";
-"Editor.ConnectionSettings" = "Bağlantı ayarları";
 "Editor.Discard" = "Vazgeç";
 "Editor.ApplyClose" = "Uygula ve kapat";
 "Editor.Field.Name" = "Ad";
@@ -174,16 +171,27 @@
 "Editor.Field.Username" = "Kullanıcı adı";
 "Editor.Field.Domain" = "Etki alanı";
 "Editor.Field.Password" = "Parola";
-"Editor.ContainerNote" = "Klasörlerin kendilerine ait bir bağlantısı yoktur. Bu ayarlar alt ögeler tarafından devralınır.";
-"Editor.ItemsCount" = "%d öge";
-"Editor.AdvancedNote" = "Ham düğüm öznitelikleri (şimdilik salt okunur).";
+"Editor.AdvancedNote" = "Salt okunur: öznitelikler dosyadaki halleriyle, sayfaların göstermedikleri için.";
 "Editor.CopyPassword" = "Parolayı kopyala";
 "Editor.PastePassword" = "Parolayı yapıştır";
 "Editor.ShowPassword" = "Parolayı göster";
 "Editor.HidePassword" = "Parolayı gizle";
-"Editor.Inherit" = "Devral";
-"Editor.InheritHelp" = "Üst klasördeki değeri kullan";
-"Editor.InheritNoParent" = "Devralınacak üst klasör yok";
+"Editor.Page.LocalResources" = "Yerel kaynaklar";
+"Editor.Page.Gateway" = "Ağ geçidi";
+"Editor.Page.RDPDisplay" = "RDP görüntüsü";
+"Editor.Page.RDPLocalResources" = "RDP yerel kaynakları";
+"Editor.Page.RDPGateway" = "RDP ağ geçidi";
+"Editor.Page.VNCDisplay" = "VNC görüntüsü";
+"Editor.Group.Defaults" = "Klasördeki bağlantılar için varsayılanlar";
+"Editor.FolderDefaults" = "Klasördeki öğeler için varsayılanlar; her biri kendi değerini koruyabilir.";
+"Editor.FolderConnectionNote" = "Klasörün kendi adresi yoktur: bunlar bağlantılarının başlangıç değerleridir.";
+"Editor.PortFollows" = "Port %1$@ → %2$@: %3$@ için varsayılan buydu.";
+"Editor.Route" = "Rota";
+"Editor.Field.Tool" = "Araç";
+"Editor.InheritedFrom" = "%@ klasöründen devralındı";
+"Editor.Chain.Inherited" = "%@ klasöründen devralındı. Kendi değerini vermek için tıklayın.";
+"Editor.Chain.Own" = "Kendi değeri. %@ klasöründen devralmak için tıklayın.";
+"Editor.AdvancedSearch" = "%d öznitelikte ara";
 
 /* Connection / save */
 "Connection.NewConnectionName" = "Yeni bağlantı";
@@ -340,18 +348,18 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Editor.Field.VNCAuthMode" = "Kimlik doğrulama";
 "Editor.VNC.AuthVNC" = "VNC";
 "Editor.VNC.AuthWin" = "Windows";
-"Editor.VNC.AuthHint" = "VNC: sunucunun parolası ya da hiçbiri. Kullanıcı adıyla bir Mac'e bağlanırken Mac'in kendi oturum açması kullanılır. Windows: UltraVNC'nin MS-Logon'u için bir Windows hesabı. Sunucuya uymayan bir seçim kimlik doğrulama hatasıyla biter.";
+"Editor.VNC.AuthHint" = "Windows, UltraVNC'nin MS-Logon'udur. Bir Mac'e, kullanıcı adıyla VNC, Mac'in kendi oturum açmasını kullanır.";
 "Editor.Field.VNCSmartSizeMode" = "Ölçekleme";
 "Editor.VNC.SmartSAspect" = "Sekmeye sığdırılmış, oranlar korunarak";
 "Editor.VNC.SmartSFree" = "Serbest (oranlar korunarak gösterilir)";
 "Editor.VNC.SmartSNo" = "Yok (nokta başına bir uzak piksel)";
-"Editor.VNC.ScalingHint" = "Serbest ölçekleme masaüstünü gerer ve metni bozardı, bu yüzden oranlar korunarak gösterilir. Sekmenin menüsü açık oturum için ölçeklemeyi değiştirir; buradaki değer bir sonraki seferde kullanılır.";
+"Editor.VNC.ScalingHint" = "Sekmenin menüsü bunu açık oturum için değiştirir; buradaki değer bir sonraki seferde kullanılır.";
 "Editor.Field.VNCColors" = "Renkler";
 "Editor.VNC.ColNormal" = "Normal";
 "Editor.VNC.Col8Bit" = "8 bit (256 renk)";
 "Editor.Field.VNCEncoding" = "Kodlama";
-"Editor.VNC.EncodingHint" = "Sunucudan ilk önce istenir; onu desteklemeyen bir sunucu başka birini seçer ve sıkıştırma ona bırakılır. mRemoteNXT'nin çözmediği ZlibHex, ZRLE ister.";
-"Editor.GatewayHint" = "Sunucu adı bir port içerebilir (gateway.example.com:8443); yoksa 443 kullanılır. Bir klasördeki tüm bağlantıları aynı ağ geçidinden geçirmek için onu klasörde ayarlayın ve bağlantıların devralmasına izin verin.";
+"Editor.VNC.EncodingHint" = "Sunucudan ilk önce istenir; onu desteklemeyen bir sunucu başka birini seçer.";
+"Editor.GatewayHint" = "Sunucu adı bir port içerebilir (gateway.example.com:8443); yoksa 443 kullanılır.";
 "Gateway.MessageTitle" = "Uzak Masaüstü Ağ Geçidinden ileti — %@";
 "Gateway.Accept" = "Kabul et";
 "Gateway.Decline" = "Reddet";
@@ -394,7 +402,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Editor.Resolution.SmartSize" = "Akıllı boyut";
 "Editor.Resolution.Fullscreen" = "Tam ekran";
 "Editor.Field.AutomaticResize" = "Pencere yeniden boyutlandırıldığında onu izle";
-"Editor.ResolutionHint" = "Pencereye sığdır: masaüstü sekmenin boyutunu alır. Akıllı boyut: bağlanırken sekmenin boyutu, sonra ölçeklenir. Tam ekran: ekranın çözünürlüğü, sekmede ölçeklenir ve tam ekranda 1:1 olur. Sabit bir boyut sekmeye ölçeklenir.";
+"Editor.ResolutionHint" = "Akıllı boyut: bağlanırken sekmenin boyutu, sonra ölçeklenir.";
 "Editor.ResolutionFixedNote" = "mRemoteNG 1.78 sabit boyutu Akıllı boyut olarak açar ve dosyayı kaydederken kaybeder.";
 "Settings.OptimizeForRetina" = "RDP'yi Retina için optimize et";
 "Settings.OptimizeForRetinaNote" = "Açık: uzak masaüstü Retina ekranın her pikselini alır ve Windows arayüzünü buna göre ölçekler. Kapalı: nokta boyutunda çalışır — gönderilecek piksellerin dörtte biri, her şey daha büyük çizilir. Daha sonra açılan oturumlara uygulanır.";
@@ -467,7 +475,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Error.ExternalAppMissing" = "“%@” adında bir harici araç yok. Ayarlar › Harici araçlar'da bu adla bir tane ekleyin ya da bağlantının ayarlarında başka birini seçin.";
 "Editor.Field.ExternalApp" = "Harici uygulama";
 "Editor.ExternalAppNone" = "Yok";
-"Editor.ExternalAppHint" = "O harici aracı (Ayarlar › Harici araçlar) bağlantının sunucu, kullanıcı, port ve parolasıyla bir terminal sekmesinde çalıştırır. Ad mRemoteNG'deki gibi eşleştirilir; Windows'tan gelen bir dosya, burada aynı adlı bir araç olduğunda çalışır.";
+"Editor.ExternalAppHint" = "O harici aracı bağlantının sunucu, kullanıcı, port ve parolasıyla bir terminal sekmesinde çalıştırır.";
 "Settings.TabHoverPreview" = "İşaretçi bir sekmede durduğunda canlı önizleme";
 "Settings.TabHoverPreviewNote" = "İşaretçi kısa bir süre üzerinde durduğunda ekranda olmayan bir sekmenin küçük canlı görüntüsünü gösterir. Klavyeyi veya tıklamayı asla almaz.";
 

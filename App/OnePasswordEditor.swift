@@ -236,11 +236,11 @@ struct OnePasswordErrorText: View {
 
 /// The editor's Item row: the reference, Choose and Check, and under them what the item is
 /// called and what Check found in it.
-struct OnePasswordItemRow<InheritToggle: View>: View {
+struct OnePasswordItemRow: View {
     @Binding var reference: String
-    let inheriting: Bool
-    let labelWidth: CGFloat
-    @ViewBuilder let inheritToggle: InheritToggle
+    /// The folder the reference comes from, while the row inherits it.
+    let inheritedFrom: String?
+    let chain: InheritChain?
 
     @State private var choosing = false
     @State private var check: Check = .none
@@ -252,24 +252,24 @@ struct OnePasswordItemRow<InheritToggle: View>: View {
         case failed(message: String, detail: String)
     }
 
+    private var inheriting: Bool { inheritedFrom != nil }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Text(t("Editor.Field.Item")).font(.callout).foregroundStyle(.secondary)
-                    .frame(width: labelWidth, alignment: .trailing)
-                TextField("", text: $reference, prompt: Text(verbatim: "op://vault/item"))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 320)
-                    .disabled(inheriting)
-                    .foregroundStyle(inheriting ? .secondary : .primary)
-                Button(t("Editor.Item.Choose")) { choosing = true }
-                    .disabled(inheriting)
-                    .fixedSize()
-                Button(t("Editor.Item.Check")) { startCheck() }
-                    .disabled(reference.trimmingCharacters(in: .whitespaces).isEmpty || check == .running)
-                    .fixedSize()
-                inheritToggle
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 4) {
+            EditorRowLayout(label: t("Editor.Field.Item"), inheritedFrom: inheritedFrom, chain: chain) {
+                HStack(spacing: 6) {
+                    TextField("", text: $reference, prompt: Text(verbatim: "op://vault/item"))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 200)
+                        .disabled(inheriting)
+                    Button(t("Editor.Item.Choose")) { choosing = true }
+                        .disabled(inheriting)
+                        .fixedSize()
+                    // Not greyed while inheriting: the folder's item can be checked from here too.
+                    Button(t("Editor.Item.Check")) { startCheck() }
+                        .disabled(reference.trimmingCharacters(in: .whitespaces).isEmpty || check == .running)
+                        .fixedSize()
+                }
             }
             if let name = OnePasswordNames.shared.name(of: reference) {
                 caption(name.vault.isEmpty ? name.title : "\(name.title) — \(name.vault)")
@@ -277,8 +277,7 @@ struct OnePasswordItemRow<InheritToggle: View>: View {
             switch check {
             case .none: EmptyView()
             case .running:
-                HStack(spacing: 8) {
-                    Color.clear.frame(width: labelWidth, height: 1)
+                HStack(spacing: 6) {
                     ProgressView().controlSize(.mini)
                     Text(t("OnePassword.Reading") + " " + t("OnePassword.ReadingHint"))
                         .font(.caption).foregroundStyle(.secondary)
@@ -296,12 +295,9 @@ struct OnePasswordItemRow<InheritToggle: View>: View {
     }
 
     private func caption(_ text: String, _ color: Color = .secondary) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Color.clear.frame(width: labelWidth, height: 1)
-            Text(text).font(.caption).foregroundStyle(color)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        Text(text).font(.caption).foregroundStyle(color)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func startCheck() {

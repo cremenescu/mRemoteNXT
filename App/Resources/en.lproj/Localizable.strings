@@ -130,7 +130,6 @@
 "StatusBar.Host" = "Host";
 "StatusBar.User" = "User";
 "StatusBar.Domain" = "Domain";
-"StatusBar.InheritedHint" = "Inherited from the folder — clear the Inherit checkbox in the editor to set it here.";
 "StatusBar.Pass" = "Pass";
 "StatusBar.Copied" = "%@ copied";
 "StatusBar.CopyHint" = "Copy %@";
@@ -139,15 +138,13 @@
 "StatusBar.OnePasswordHint" = "The password is read from this 1Password item each time the connection opens.";
 "StatusBar.CopyFromOnePassword" = "Copy the password from 1Password";
 "StatusBar.Elements" = "%d items";
+"StatusBar.PortInheritedFrom" = "Port inherited from %@";
 
 /* Editor sheet */
 "Editor.Category.General" = "General";
 "Editor.Category.Connection" = "Connection";
 "Editor.Category.Credentials" = "Credentials";
-"Editor.Category.Appearance" = "Appearance";
 "Editor.Category.Advanced" = "Advanced";
-"Editor.FolderSettings" = "Folder settings";
-"Editor.ConnectionSettings" = "Connection settings";
 "Editor.Discard" = "Discard";
 "Editor.ApplyClose" = "Apply and close";
 "Editor.Field.Name" = "Name";
@@ -174,16 +171,27 @@
 "Editor.Field.Username" = "Username";
 "Editor.Field.Domain" = "Domain";
 "Editor.Field.Password" = "Password";
-"Editor.ContainerNote" = "Folders have no connection of their own. These settings are inherited by children.";
-"Editor.ItemsCount" = "%d items";
-"Editor.AdvancedNote" = "Raw node attributes (read-only for now).";
+"Editor.AdvancedNote" = "Read-only: the attributes as the file has them, for what the pages do not show.";
 "Editor.CopyPassword" = "Copy password";
 "Editor.PastePassword" = "Paste password";
 "Editor.ShowPassword" = "Show password";
 "Editor.HidePassword" = "Hide password";
-"Editor.Inherit" = "Inherit";
-"Editor.InheritHelp" = "Use the value from the parent folder";
-"Editor.InheritNoParent" = "No parent folder to inherit from";
+"Editor.Page.LocalResources" = "Local resources";
+"Editor.Page.Gateway" = "Gateway";
+"Editor.Page.RDPDisplay" = "RDP display";
+"Editor.Page.RDPLocalResources" = "RDP local resources";
+"Editor.Page.RDPGateway" = "RDP gateway";
+"Editor.Page.VNCDisplay" = "VNC display";
+"Editor.Group.Defaults" = "Defaults for connections inside";
+"Editor.FolderDefaults" = "Defaults for the items inside; each can keep its own value.";
+"Editor.FolderConnectionNote" = "A folder has no address of its own: these are the values its connections start from.";
+"Editor.PortFollows" = "Port %1$@ → %2$@: it was the %3$@ default.";
+"Editor.Route" = "Route";
+"Editor.Field.Tool" = "Tool";
+"Editor.InheritedFrom" = "Inherited from %@";
+"Editor.Chain.Inherited" = "Inherited from %@. Click to give it its own value.";
+"Editor.Chain.Own" = "Its own value. Click to inherit from %@.";
+"Editor.AdvancedSearch" = "Search %d attributes";
 
 /* Connection / save */
 "Connection.NewConnectionName" = "New connection";
@@ -340,18 +348,18 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Editor.Field.VNCAuthMode" = "Authentication";
 "Editor.VNC.AuthVNC" = "VNC";
 "Editor.VNC.AuthWin" = "Windows";
-"Editor.VNC.AuthHint" = "VNC: the server's password, or none. Toward a Mac, with a user name, the Mac's own sign-in is used. Windows: a Windows account, for UltraVNC's MS-Logon. A choice that does not match the server ends in a sign-in error.";
+"Editor.VNC.AuthHint" = "Windows is UltraVNC's MS-Logon. Toward a Mac, VNC with a user name uses the Mac's own sign-in.";
 "Editor.Field.VNCSmartSizeMode" = "Scaling";
 "Editor.VNC.SmartSAspect" = "Fit to the tab, keeping proportions";
 "Editor.VNC.SmartSFree" = "Free (shown keeping proportions)";
 "Editor.VNC.SmartSNo" = "None (one remote pixel per point)";
-"Editor.VNC.ScalingHint" = "Free scaling would stretch the desktop and distort the text, so it is shown keeping proportions. The tab's menu changes the scaling for the open session; the value here is the one used next time.";
+"Editor.VNC.ScalingHint" = "The tab's menu changes it for the open session; this is the value used next time.";
 "Editor.Field.VNCColors" = "Colors";
 "Editor.VNC.ColNormal" = "Normal";
 "Editor.VNC.Col8Bit" = "8-bit (256 colors)";
 "Editor.Field.VNCEncoding" = "Encoding";
-"Editor.VNC.EncodingHint" = "Asked of the server first; a server without it picks another, and the compression is left to it. ZlibHex, which mRemoteNXT does not decode, asks for ZRLE.";
-"Editor.GatewayHint" = "The host can carry a port (gateway.example.com:8443); 443 otherwise. To send every connection in a folder through the same gateway, set it on the folder and leave the connections inheriting.";
+"Editor.VNC.EncodingHint" = "Asked of the server first; a server without it picks another.";
+"Editor.GatewayHint" = "The host can carry a port (gateway.example.com:8443); 443 otherwise.";
 "Gateway.MessageTitle" = "Message from the Remote Desktop Gateway — %@";
 "Gateway.Accept" = "Accept";
 "Gateway.Decline" = "Decline";
@@ -394,7 +402,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Editor.Resolution.SmartSize" = "Smart size";
 "Editor.Resolution.Fullscreen" = "Full screen";
 "Editor.Field.AutomaticResize" = "Follow the window as it is resized";
-"Editor.ResolutionHint" = "Fit to window: the desktop takes the tab's size. Smart size: the tab's size at connect time, scaled afterwards. Full screen: the screen's resolution, scaled into the tab and 1:1 in full screen. A fixed size is scaled into the tab.";
+"Editor.ResolutionHint" = "Smart size: the tab's size at connect time, scaled afterwards.";
 "Editor.ResolutionFixedNote" = "mRemoteNG 1.78 opens a fixed size as Smart size, and loses it when it saves the file.";
 "Settings.OptimizeForRetina" = "Optimize RDP for Retina";
 "Settings.OptimizeForRetinaNote" = "On: the remote desktop gets every pixel of a Retina display, and Windows scales its interface to match. Off: it runs at the size in points — a quarter of the pixels to send, and everything on it drawn larger. Applies to sessions opened afterwards.";
@@ -467,7 +475,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Error.ExternalAppMissing" = "There is no external tool named “%@”. Add one with that name in Settings › External tools, or pick another in the connection's settings.";
 "Editor.Field.ExternalApp" = "External application";
 "Editor.ExternalAppNone" = "None";
-"Editor.ExternalAppHint" = "Runs that External Tool (Settings › External tools) with this connection's host, user, port and password, in a terminal tab. The name is matched as in mRemoteNG, so a file from Windows keeps working once a tool with the same name exists here.";
+"Editor.ExternalAppHint" = "Runs that External Tool with this connection's host, user, port and password, in a terminal tab.";
 "Settings.TabHoverPreview" = "Live preview when the pointer rests on a tab";
 "Settings.TabHoverPreviewNote" = "Shows a small live picture of a tab that is not on screen, after the pointer rests on it for a moment. It never takes the keyboard or a click.";
 

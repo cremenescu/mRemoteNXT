@@ -130,7 +130,6 @@
 "StatusBar.Host" = "Host";
 "StatusBar.User" = "Użytkownik";
 "StatusBar.Domain" = "Domena";
-"StatusBar.InheritedHint" = "Dziedziczone z folderu — odznacz dziedziczenie w edytorze, aby ustawić tutaj.";
 "StatusBar.Pass" = "Hasło";
 "StatusBar.Copied" = "Skopiowano: %@";
 "StatusBar.CopyHint" = "Kopiuj %@";
@@ -139,15 +138,13 @@
 "StatusBar.OnePasswordHint" = "Hasło jest odczytywane z tego elementu 1Password przy każdym otwarciu połączenia.";
 "StatusBar.CopyFromOnePassword" = "Kopiuj hasło z 1Password";
 "StatusBar.Elements" = "%d elementów";
+"StatusBar.PortInheritedFrom" = "Port dziedziczony z %@";
 
 /* Editor sheet */
 "Editor.Category.General" = "Ogólne";
 "Editor.Category.Connection" = "Połączenie";
 "Editor.Category.Credentials" = "Dane logowania";
-"Editor.Category.Appearance" = "Wygląd";
 "Editor.Category.Advanced" = "Zaawansowane";
-"Editor.FolderSettings" = "Ustawienia folderu";
-"Editor.ConnectionSettings" = "Ustawienia połączenia";
 "Editor.Discard" = "Odrzuć";
 "Editor.ApplyClose" = "Zastosuj i zamknij";
 "Editor.Field.Name" = "Nazwa";
@@ -174,16 +171,27 @@
 "Editor.Field.Username" = "Nazwa użytkownika";
 "Editor.Field.Domain" = "Domena";
 "Editor.Field.Password" = "Hasło";
-"Editor.ContainerNote" = "Foldery nie mają własnego połączenia. Te ustawienia są dziedziczone przez elementy podrzędne.";
-"Editor.ItemsCount" = "%d elementów";
-"Editor.AdvancedNote" = "Surowe atrybuty węzła (obecnie tylko do odczytu).";
+"Editor.AdvancedNote" = "Tylko do odczytu: atrybuty takie, jakie są w pliku, dla tego, czego nie pokazują strony.";
 "Editor.CopyPassword" = "Kopiuj hasło";
 "Editor.PastePassword" = "Wklej hasło";
 "Editor.ShowPassword" = "Pokaż hasło";
 "Editor.HidePassword" = "Ukryj hasło";
-"Editor.Inherit" = "Dziedzicz";
-"Editor.InheritHelp" = "Użyj wartości z folderu nadrzędnego";
-"Editor.InheritNoParent" = "Brak folderu nadrzędnego";
+"Editor.Page.LocalResources" = "Zasoby lokalne";
+"Editor.Page.Gateway" = "Brama";
+"Editor.Page.RDPDisplay" = "Ekran RDP";
+"Editor.Page.RDPLocalResources" = "Zasoby lokalne RDP";
+"Editor.Page.RDPGateway" = "Brama RDP";
+"Editor.Page.VNCDisplay" = "Ekran VNC";
+"Editor.Group.Defaults" = "Domyślne dla połączeń w folderze";
+"Editor.FolderDefaults" = "Wartości domyślne dla elementów w folderze; każdy może zachować własną wartość.";
+"Editor.FolderConnectionNote" = "Folder nie ma własnego adresu: to wartości, od których zaczynają jego połączenia.";
+"Editor.PortFollows" = "Port %1$@ → %2$@: był domyślny dla %3$@.";
+"Editor.Route" = "Trasa";
+"Editor.Field.Tool" = "Narzędzie";
+"Editor.InheritedFrom" = "Dziedziczone z %@";
+"Editor.Chain.Inherited" = "Dziedziczone z %@. Kliknij, aby nadać własną wartość.";
+"Editor.Chain.Own" = "Własna wartość. Kliknij, aby dziedziczyć z %@.";
+"Editor.AdvancedSearch" = "Szukaj wśród atrybutów (%d)";
 
 /* Connection / save */
 "Connection.NewConnectionName" = "Nowe połączenie";
@@ -340,18 +348,18 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Editor.Field.VNCAuthMode" = "Uwierzytelnianie";
 "Editor.VNC.AuthVNC" = "VNC";
 "Editor.VNC.AuthWin" = "Windows";
-"Editor.VNC.AuthHint" = "VNC: hasło serwera albo żadne. Do Maca, z nazwą użytkownika, używane jest logowanie samego Maca. Windows: konto Windows, dla MS-Logon w UltraVNC. Wybór niepasujący do serwera kończy się błędem uwierzytelniania.";
+"Editor.VNC.AuthHint" = "Windows to MS-Logon w UltraVNC. Do Maca VNC z nazwą użytkownika używa logowania samego Maca.";
 "Editor.Field.VNCSmartSizeMode" = "Skalowanie";
 "Editor.VNC.SmartSAspect" = "Dopasowane do karty, z zachowaniem proporcji";
 "Editor.VNC.SmartSFree" = "Swobodne (wyświetlane z zachowaniem proporcji)";
 "Editor.VNC.SmartSNo" = "Brak (jeden zdalny piksel na punkt)";
-"Editor.VNC.ScalingHint" = "Skalowanie swobodne rozciągałoby pulpit i zniekształcało tekst, więc jest wyświetlane z zachowaniem proporcji. Menu karty zmienia skalowanie dla otwartej sesji; wartość ustawiona tutaj obowiązuje przy następnym połączeniu.";
+"Editor.VNC.ScalingHint" = "Menu karty zmienia je dla otwartej sesji; ta wartość obowiązuje przy następnym połączeniu.";
 "Editor.Field.VNCColors" = "Kolory";
 "Editor.VNC.ColNormal" = "Normalne";
 "Editor.VNC.Col8Bit" = "8 bitów (256 kolorów)";
 "Editor.Field.VNCEncoding" = "Kodowanie";
-"Editor.VNC.EncodingHint" = "Proszone u serwera jako pierwsze; serwer bez niego wybiera inne, a kompresja zostaje po jego stronie. ZlibHex, którego mRemoteNXT nie dekoduje, prosi o ZRLE.";
-"Editor.GatewayHint" = "Host może zawierać port (gateway.example.com:8443); w przeciwnym razie 443. Aby wszystkie połączenia w folderze szły przez tę samą bramę, ustaw ją na folderze i pozostaw dziedziczenie w połączeniach.";
+"Editor.VNC.EncodingHint" = "Proszone u serwera jako pierwsze; serwer bez niego wybiera inne.";
+"Editor.GatewayHint" = "Host może zawierać port (gateway.example.com:8443); w przeciwnym razie 443.";
 "Gateway.MessageTitle" = "Wiadomość od bramy usług pulpitu zdalnego — %@";
 "Gateway.Accept" = "Akceptuj";
 "Gateway.Decline" = "Odrzuć";
@@ -394,7 +402,7 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Editor.Resolution.SmartSize" = "Inteligentny rozmiar";
 "Editor.Resolution.Fullscreen" = "Pełny ekran";
 "Editor.Field.AutomaticResize" = "Podążaj za oknem przy zmianie rozmiaru";
-"Editor.ResolutionHint" = "Dopasuj do okna: pulpit przyjmuje rozmiar karty. Inteligentny rozmiar: rozmiar karty w chwili połączenia, potem skalowany. Pełny ekran: rozdzielczość ekranu, skalowana w karcie i 1:1 na pełnym ekranie. Stały rozmiar jest skalowany w karcie.";
+"Editor.ResolutionHint" = "Inteligentny rozmiar: rozmiar karty w chwili połączenia, potem skalowany.";
 "Editor.ResolutionFixedNote" = "mRemoteNG 1.78 otwiera stały rozmiar jako Inteligentny rozmiar i traci go przy zapisie pliku.";
 "Settings.OptimizeForRetina" = "Optymalizuj RDP dla Retina";
 "Settings.OptimizeForRetinaNote" = "Włączone: zdalny pulpit dostaje każdy piksel ekranu Retina, a Windows odpowiednio skaluje interfejs. Wyłączone: działa w rozmiarze w punktach — cztery razy mniej pikseli do przesłania i wszystko narysowane większe. Dotyczy sesji otwartych później.";
@@ -467,7 +475,7 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Error.ExternalAppMissing" = "Nie ma narzędzia zewnętrznego o nazwie „%@”. Dodaj je pod tą nazwą w Ustawieniach › Narzędzia zewnętrzne albo wybierz inne w ustawieniach połączenia.";
 "Editor.Field.ExternalApp" = "Aplikacja zewnętrzna";
 "Editor.ExternalAppNone" = "Brak";
-"Editor.ExternalAppHint" = "Uruchamia to narzędzie zewnętrzne (Ustawienia › Narzędzia zewnętrzne) z hostem, użytkownikiem, portem i hasłem połączenia, w karcie terminala. Nazwa jest dopasowywana jak w mRemoteNG, więc plik z Windows zadziała, gdy tylko istnieje tu narzędzie o tej samej nazwie.";
+"Editor.ExternalAppHint" = "Uruchamia to narzędzie zewnętrzne z hostem, użytkownikiem, portem i hasłem połączenia, w karcie terminala.";
 "Settings.TabHoverPreview" = "Podgląd na żywo, gdy wskaźnik zatrzyma się na karcie";
 "Settings.TabHoverPreviewNote" = "Pokazuje mały podgląd na żywo karty, która nie jest na ekranie, gdy wskaźnik chwilę na niej postoi. Nigdy nie przejmuje klawiatury ani kliknięcia.";
 

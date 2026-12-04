@@ -6,43 +6,95 @@ import SwiftUI
 import AppKit
 import MRNGCore
 
-/// Royal TSX-style modal editor: categories on the left, form on the right,
-/// Discard / Apply&Close buttons at the bottom of the window.
+/// The connection editor, laid out like System Settings: the node and its pages on the
+/// left, one page of grouped rows on the right, and at the bottom the node's place in the
+/// tree next to Discard / Apply and close.
+///
+/// The pages follow the protocol — RDP has Display, Local resources and Gateway, VNC its
+/// own Display — and a folder has them all, since what is set on it is what the
+/// connections inside start from. A row whose value can come from a folder ends in a
+/// chain: filled while it does, with that folder named under the label.
 struct EditorSheet: View {
     @EnvironmentObject var model: AppModel
     let nodeID: String
 
-    enum Category: String, CaseIterable, Identifiable {
-        case general, connection, credentials, appearance, advanced
+    enum Page: String, CaseIterable, Identifiable {
+        case general, connection, credentials, display, local, gateway, vnc, advanced
         var id: String { rawValue }
+
         var symbol: String {
             switch self {
-            case .general: return "doc.text"
-            case .connection: return "network"
-            case .credentials: return "key"
-            case .appearance: return "paintpalette"
+            case .general: return "gearshape.fill"
+            case .connection: return "globe"
+            case .credentials: return "key.fill"
+            case .display, .vnc: return "display"
+            case .local: return "speaker.wave.2.fill"
+            case .gateway: return "shield.lefthalf.filled"
             case .advanced: return "slider.horizontal.3"
             }
         }
-        var localizedName: String {
+
+        /// The square behind the symbol, in the System Settings colours.
+        var tint: Color {
             switch self {
-            case .general:    return t("Editor.Category.General")
-            case .connection: return t("Editor.Category.Connection")
-            case .credentials: return t("Editor.Category.Credentials")
-            case .appearance: return t("Editor.Category.Appearance")
-            case .advanced:   return t("Editor.Category.Advanced")
+            case .general: return Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
+            case .connection: return Color(red: 0x00 / 255, green: 0x7A / 255, blue: 0xFF / 255)
+            case .credentials: return Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
+            case .display: return Color(red: 0x5E / 255, green: 0x5C / 255, blue: 0xE6 / 255)
+            case .local: return Color(red: 0xFF / 255, green: 0x37 / 255, blue: 0x5F / 255)
+            case .gateway: return Color(red: 0x30 / 255, green: 0xB0 / 255, blue: 0xC7 / 255)
+            case .vnc: return Color(red: 0xBF / 255, green: 0x5A / 255, blue: 0xF2 / 255)
+            case .advanced: return Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
             }
         }
+
+        /// The name in the sidebar, where the group heading above says the protocol.
+        var label: String {
+            switch self {
+            case .general: return t("Editor.Category.General")
+            case .connection: return t("Editor.Category.Connection")
+            case .credentials: return t("Editor.Category.Credentials")
+            case .display, .vnc: return t("Editor.Display")
+            case .local: return t("Editor.Page.LocalResources")
+            case .gateway: return t("Editor.Page.Gateway")
+            case .advanced: return t("Editor.Category.Advanced")
+            }
+        }
+
+        /// The title over the page. A folder has every protocol's pages at once, so there
+        /// the title says which protocol a page is for.
+        func title(folder: Bool) -> String {
+            switch self {
+            case .display: return folder ? t("Editor.Page.RDPDisplay") : t("Editor.Display")
+            case .local: return folder ? t("Editor.Page.RDPLocalResources") : t("Editor.Page.LocalResources")
+            case .gateway: return folder ? t("Editor.Page.RDPGateway") : t("Editor.Gateway")
+            case .vnc: return t("Editor.Page.VNCDisplay")
+            default: return label
+            }
+        }
+
+        /// On a folder, the pages whose values the connections inside start from.
+        var holdsDefaults: Bool { self != .general && self != .advanced }
     }
 
-    @State private var selectedCategory: Category = .general
+    /// A line of the sidebar.
+    private enum SidebarLine: Hashable {
+        case page(Page)
+        case heading(String)
+        case gap
+    }
+
+    @State private var page: Page = .general
     /// Snapshot taken on open; used by the Discard button.
     @State private var snapshot: [String: String] = [:]
-    @State private var passwordPlain: String = ""
-    @State private var passwordRevealed: Bool = false
-    @State private var originalPasswordPlain: String = ""
-    @State private var dirtyAtOpen: Bool = false
-    @State private var gatewayPasswordPlain: String = ""
+    @State private var dirtyAtOpen = false
+    @State private var passwordPlain = ""
+    @State private var passwordRevealed = false
+    @State private var gatewayPasswordPlain = ""
+    /// What the port did when the protocol was changed, said under the Connection rows.
+    @State private var portNote: String?
+    @State private var iconGridShown = false
+    @State private var attributeFilter = ""
 
     private let protocols = ["RDP", "SSH2", "SSH1", "Telnet", "VNC", "HTTP", "HTTPS", "IntApp"]
 
@@ -50,282 +102,238 @@ struct EditorSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
-            HStack(spacing: 0) {
-                categoryList
-                    .frame(width: 200)
-                    .background(Color(NSColor.windowBackgroundColor).opacity(0.5))
-                Divider()
-                formArea
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let node {
+                let lines = sidebarLines(node)
+                // A page the node no longer has, its protocol having changed, falls back to General.
+                let shown = lines.contains(.page(page)) ? page : .general
+                HStack(spacing: 0) {
+                    sidebar(node, lines, selected: shown)
+                        .frame(width: 216)
+                    Divider()
+                    detail(node, shown)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                Spacer()
             }
             Divider()
             footer
         }
-        .frame(minWidth: 760, idealWidth: 900, minHeight: 480, idealHeight: 560)
+        .frame(minWidth: 760, idealWidth: 900, minHeight: 480, idealHeight: 580)
         .onAppear(perform: load)
     }
 
-    // MARK: - Header
+    // MARK: - Sidebar
 
-    @ViewBuilder private var header: some View {
-        if let node {
-            HStack(spacing: 10) {
-                NodeIconView(node: node).frame(width: 22, height: 22)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(node.isContainer ? t("Editor.FolderSettings") : t("Editor.ConnectionSettings"))
-                        .font(.headline)
-                    Text(node.name)
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 14).padding(.vertical, 10)
+    private func sidebarLines(_ node: MRNGNode) -> [SidebarLine] {
+        let folder = node.isContainer, proto = node.protocolType
+        var lines: [SidebarLine] = [.page(.general)]
+        if folder { lines.append(.heading(t("Editor.Group.Defaults"))) }
+        lines += [.page(.connection), .page(.credentials)]
+        if folder || proto == "RDP" {
+            lines += [.heading("RDP"), .page(.display), .page(.local), .page(.gateway)]
         }
+        if folder || proto == "VNC" {
+            lines += [.heading("VNC"), .page(.vnc)]
+        }
+        lines += [.gap, .page(.advanced)]
+        return lines
     }
 
-    // MARK: - Category list
+    private func sidebar(_ node: MRNGNode, _ lines: [SidebarLine], selected: Page) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 1) {
+                nodeCard(node)
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    switch line {
+                    case .page(let p):
+                        SidebarPageButton(page: p, selected: p == selected) { page = p }
+                    case .heading(let text):
+                        Text(text)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 8)
+                            .padding(.top, 10)
+                            .padding(.bottom, 3)
+                    case .gap:
+                        Color.clear.frame(height: 10)
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 12)
+        }
+        .background(Color.primary.opacity(0.04))
+    }
 
-    @ViewBuilder private var categoryList: some View {
+    /// The node at the top of the sidebar: what it is and where it goes, which the tree
+    /// does not say.
+    private func nodeCard(_ node: MRNGNode) -> some View {
+        HStack(spacing: 10) {
+            NodeIconView(node: node, pixelated: true).frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(node.name).fontWeight(.semibold).lineLimit(1)
+                Text(metaLine(node))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 4)
+        .padding(.bottom, 12)
+        .help(node.name)
+    }
+
+    private func metaLine(_ node: MRNGNode) -> String {
+        if node.isContainer {
+            return String(format: t("StatusBar.Elements"), node.children.count) + " · " + node.protocolType
+        }
+        let host = node.hostname
+        return host.isEmpty ? node.protocolType : "\(node.protocolType) · \(host):\(node.port)"
+    }
+
+    // MARK: - Pages
+
+    private func detail(_ node: MRNGNode, _ shown: Page) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Category.allCases) { cat in
-                Button {
-                    selectedCategory = cat
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: cat.symbol).frame(width: 16)
-                        Text(cat.localizedName)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(selectedCategory == cat ? Color.accentColor.opacity(0.20) : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                    .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(shown.title(folder: node.isContainer))
+                    .font(.system(size: 15, weight: .bold))
+                if node.isContainer && shown.holdsDefaults {
+                    Text(t("Editor.FolderDefaults"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 6)
             }
-            Spacer()
-        }
-        .padding(.vertical, 8)
-    }
-
-    // MARK: - Form
-
-    @ViewBuilder private var formArea: some View {
-        if let node {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    switch selectedCategory {
-                    case .general:    generalSection(node)
-                    case .connection: connectionSection(node)
-                    case .credentials: credentialsSection(node)
-                    case .appearance: appearanceSection(node)
-                    case .advanced:   advancedSection(node)
-                    }
-                    Spacer(minLength: 0)
+            .padding(.horizontal, 22)
+            .padding(.top, 16)
+            Form {
+                switch shown {
+                case .general: generalPage(node)
+                case .connection: connectionPage(node)
+                case .credentials: credentialsPage(node)
+                case .display: displayPage(node)
+                case .local: localPage(node)
+                case .gateway: gatewayPage(node)
+                case .vnc: vncPage(node)
+                case .advanced: advancedPage(node)
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .id(shown)
         }
     }
 
-    @ViewBuilder private func generalSection(_ node: MRNGNode) -> some View {
-        sectionTitle(t("Editor.Category.General"))
-        field(t("Editor.Field.Name"), attr(node, "Name"))
-        field(t("Editor.Field.Description"), attr(node, "Descr", inherit: "InheritDescription"))
-        if !node.isContainer {
-            HStack {
-                label(t("Editor.Field.Icon"))
-                Picker("", selection: attr(node, "Icon", inherit: "InheritIcon")) {
-                    ForEach(IconLibrary.names, id: \.self) { n in
-                        HStack {
-                            if let img = IconLibrary.image(n) {
-                                Image(nsImage: img).resizable().frame(width: 14, height: 14)
-                            }
-                            Text(n)
-                        }.tag(n)
+    @ViewBuilder private func generalPage(_ node: MRNGNode) -> some View {
+        Section {
+            plainRow(t("Editor.Field.Name")) { textField(node, "Name", nil, width: 240) }
+            textRow(t("Editor.Field.Description"), node, "Descr", "InheritDescription")
+            if !node.isContainer {
+                row(t("Editor.Field.Icon"), node, "InheritIcon") { iconButton(node) }
+            }
+            textRow(t("Editor.Field.Panel"), node, "Panel", "InheritPanel", width: 160)
+        }
+    }
+
+    @ViewBuilder private func connectionPage(_ node: MRNGNode) -> some View {
+        Section {
+            pickerRow(t("Editor.Field.Protocol"), node, "Protocol", "InheritProtocol", fallback: "RDP",
+                      options: protocols.map { PickerOption($0, $0) }, width: 120) { pickProtocol(node, $0) }
+            if !node.isContainer {
+                // mRemoteNG has no InheritHostname: every connection has its own address.
+                plainRow(t("Editor.Field.Host")) { textField(node, "Hostname", nil, width: 240) }
+            }
+            textRow(t("Editor.Field.Port"), node, "Port", "InheritPort", width: 70)
+        } footer: {
+            captions([portNote, node.isContainer ? t("Editor.FolderConnectionNote") : nil])
+        }
+        if !node.isContainer && isSSH(node) {
+            Section {
+                plainRow(t("Editor.Field.JumpHost")) {
+                    Picker("", selection: jumpBinding(node)) {
+                        Text(t("Editor.JumpHost.Direct")).tag("")
+                        ForEach(jumpCandidates(for: node), id: \.id) { candidate in
+                            Text(jumpCandidateLabel(candidate)).tag(candidate.id)
+                        }
                     }
-                }.labelsHidden()
-                Spacer()
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(width: 240)
+                }
+            } header: {
+                Text(t("Editor.Route"))
+            } footer: {
+                captions([jumpHint(node)])
             }
         }
-        if node.isContainer {
-            Text(String(format: t("Editor.ItemsCount"), node.children.count)).foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder private func connectionSection(_ node: MRNGNode) -> some View {
-        if node.isContainer {
-            Text(t("Editor.ContainerNote")).foregroundStyle(.secondary)
-        }
-        sectionTitle(t("Editor.Category.Connection"))
-        HStack {
-            label(t("Editor.Field.Protocol"))
-            Picker("", selection: attr(node, "Protocol", inherit: "InheritProtocol")) {
-                ForEach(protocols, id: \.self) { Text($0).tag($0) }
-            }.labelsHidden().frame(width: 140)
-            label(t("Editor.Field.Port")).frame(width: 40, alignment: .trailing)
-            TextField("", text: attr(node, "Port", inherit: "InheritPort"))
-                .textFieldStyle(.roundedBorder).frame(width: 80)
-            Spacer()
-        }
-        field(t("Editor.Field.Host"), attr(node, "Hostname"))
-        if node.protocolType == "IntApp" {
+        if !node.isContainer && node.protocolType == "IntApp" {
             // mRemoteNG's ExtApp: the External Tool (Settings › Tools) to run, by name.
-            inheritablePicker(t("Editor.Field.ExternalApp"), node, "ExtApp", "InheritExtApp", fallback: "",
-                              options: [PickerOption("", t("Editor.ExternalAppNone"))]
-                                + model.externalTools.map { PickerOption($0.name, $0.name) })
-            Text(t("Editor.ExternalAppHint")).font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if isSSH(node) {
-            HStack(spacing: 8) {
-                label(t("Editor.Field.JumpHost"))
-                Picker("", selection: jumpBinding(node)) {
-                    Text(t("Editor.JumpHost.Direct")).tag("")
-                    ForEach(jumpCandidates(for: node), id: \.id) { candidate in
-                        Text(jumpCandidateLabel(candidate)).tag(candidate.id)
-                    }
-                }
-                .labelsHidden()
-                .frame(maxWidth: 420)
-                Spacer()
-            }
-            Text(jumpHint(node)).font(.caption).foregroundStyle(.secondary)
-        }
-        field(t("Editor.Field.Panel"), attr(node, "Panel", inherit: "InheritPanel"))
-        // mRemoteNG's own RedirectDiskDrives: on Windows it exposes every local drive,
-        // here it shares only the folder picked in Settings. Same attribute either way,
-        // so the file still round-trips.
-        HStack(spacing: 8) {
-            label(t("Editor.Field.RedirectDiskDrives"))
-            Toggle("", isOn: boolAttr(node, "RedirectDiskDrives", inherit: "InheritRedirectDiskDrives"))
-                .labelsHidden()
-                .disabled(node.attributes["InheritRedirectDiskDrives"] == "true")
-            inheritToggle(node, "RedirectDiskDrives", "InheritRedirectDiskDrives")
-            Spacer()
-        }
-        if node.redirectDiskDrives {
-            HStack(spacing: 8) {
-                label(t("Editor.Field.SharedFolder"))
-                Text(sharedFolderLabel(node))
-                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-                Button(t("Settings.SharedFolderChoose")) {
-                    let panel = NSOpenPanel()
-                    panel.canChooseFiles = false
-                    panel.canChooseDirectories = true
-                    panel.allowsMultipleSelection = false
-                    panel.prompt = t("Settings.SharedFolderChoose")
-                    if panel.runModal() == .OK, let url = panel.url {
-                        node.attributes["RedirectDiskDrivesCustom"] = url.path
-                        node.attributes["InheritRedirectDiskDrivesCustom"] = "false"
-                        // 2.8 spells "share a custom location" as this enum value; keep the
-                        // two attributes consistent so mRemoteNG reads it the same way.
-                        node.attributes["RedirectDiskDrives"] = "Custom"
-                        node.attributes["InheritRedirectDiskDrives"] = "false"
-                        model.markDirty()
-                    }
-                }
-                if !node.attributes["RedirectDiskDrivesCustom", default: ""].isEmpty {
-                    Button(t("Settings.SharedFolderClear")) {
-                        node.attributes["RedirectDiskDrivesCustom"] = ""
-                        model.markDirty()
-                    }
-                }
-                inheritToggle(node, "RedirectDiskDrivesCustom", "InheritRedirectDiskDrivesCustom")
-                Spacer()
+            Section {
+                pickerRow(t("Editor.Field.Tool"), node, "ExtApp", "InheritExtApp", fallback: "",
+                          options: [PickerOption("", t("Editor.ExternalAppNone"))]
+                            + model.externalTools.map { PickerOption($0.name, $0.name) },
+                          width: 200)
+            } header: {
+                Text(t("Editor.Field.ExternalApp"))
+            } footer: {
+                captions([t("Editor.ExternalAppHint")])
             }
         }
-        Text(sharedFolderHint(node)).font(.caption).foregroundStyle(.secondary)
-        // Folders too: that is where settings shared by many connections are set.
-        if node.isContainer || node.protocolType == "RDP" {
-            // mRemoteNG's RedirectSound, inheritable; DoNotPlay is its default too.
-            inheritablePicker(t("Editor.Field.RedirectSound"), node, "RedirectSound", "InheritRedirectSound",
-                              fallback: "DoNotPlay",
-                              options: [PickerOption("BringToThisComputer", t("Editor.Sound.BringToThisComputer")),
-                                        PickerOption("LeaveAtRemoteComputer", t("Editor.Sound.LeaveAtRemoteComputer")),
-                                        PickerOption("DoNotPlay", t("Editor.Sound.DoNotPlay"))])
-            displaySection(node)
-            gatewaySection(node)
+    }
+
+    @ViewBuilder private func credentialsPage(_ node: MRNGNode) -> some View {
+        Section {
+            sourceRow(node, .connection, current: node.credentialProvider) { picked in
+                node.attributes["ExternalCredentialProvider"] = picked
+                node.attributes["InheritExternalCredentialProvider"] = "false"
+                model.markDirty()
+            }
+            if node.usesOnePassword { itemRow(node, .connection) }
+            textRow(t("Editor.Field.Username"), node, "Username", "InheritUsername", width: 200)
+            if hasDomain(node) {
+                textRow(t("Editor.Field.Domain"), node, "Domain", "InheritDomain", width: 200)
+            }
+            if !node.usesOnePassword { passwordRow(node) }
+        } footer: {
+            if node.usesOnePassword { onePasswordNotes(node, .connection) }
         }
         if node.isContainer || node.protocolType == "VNC" {
-            vncSection(node)
-        }
-    }
-
-    /// mRemoteNG's VNC attributes this app uses, each inheritable as on Windows. The rest
-    /// (compression, the proxy and its settings) stay in the file as they are and are not
-    /// shown.
-    @ViewBuilder private func vncSection(_ node: MRNGNode) -> some View {
-        Divider().padding(.vertical, 4)
-        sectionTitle(t("Editor.VNC"))
-        inheritablePicker(t("Editor.Field.VNCAuthMode"), node, "VNCAuthMode", "InheritVNCAuthMode",
+            Section {
+                pickerRow(t("Editor.Field.VNCAuthMode"), node, "VNCAuthMode", "InheritVNCAuthMode",
                           fallback: VNCLogon.vnc.rawValue,
                           options: [PickerOption(VNCLogon.vnc.rawValue, t("Editor.VNC.AuthVNC")),
                                     PickerOption(VNCLogon.windows.rawValue, t("Editor.VNC.AuthWin"))])
-        Text(t("Editor.VNC.AuthHint")).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        inheritablePicker(t("Editor.Field.VNCSmartSizeMode"), node, "VNCSmartSizeMode", "InheritVNCSmartSizeMode",
-                          fallback: VNCScaling.aspect.rawValue,
-                          options: [PickerOption(VNCScaling.aspect.rawValue, t("Editor.VNC.SmartSAspect")),
-                                    PickerOption(VNCScaling.free.rawValue, t("Editor.VNC.SmartSFree")),
-                                    PickerOption(VNCScaling.none.rawValue, t("Editor.VNC.SmartSNo"))])
-        Text(t("Editor.VNC.ScalingHint")).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        inheritablePicker(t("Editor.Field.VNCColors"), node, "VNCColors", "InheritVNCColors",
-                          fallback: "ColNormal",
-                          options: [PickerOption("ColNormal", t("Editor.VNC.ColNormal")),
-                                    PickerOption("Col8Bit", t("Editor.VNC.Col8Bit"))])
-        inheritablePicker(t("Editor.Field.VNCEncoding"), node, "VNCEncoding", "InheritVNCEncoding",
-                          fallback: VNCEncoding.hextile.rawValue,
-                          options: VNCEncoding.allCases.map { PickerOption($0.rawValue, Self.vncEncodingNames[$0] ?? $0.rawValue) })
-        Text(t("Editor.VNC.EncodingHint")).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: 8) {
-            label("")
-            Toggle(t("Context.VNCViewOnly"), isOn: boolAttr(node, "VNCViewOnly", inherit: "InheritVNCViewOnly"))
-                .disabled(node.attributes["InheritVNCViewOnly"] == "true")
-            inheritToggle(node, "VNCViewOnly", "InheritVNCViewOnly")
-            Spacer()
+            } header: {
+                Text(t("Editor.VNC"))
+            } footer: {
+                captions([t("Editor.VNC.AuthHint")])
+            }
         }
     }
 
-    /// The encodings by the names mRemoteNG shows them under.
-    private static let vncEncodingNames: [VNCEncoding: String] = [
-        .raw: "Raw", .rre: "RRE", .corre: "CoRRE", .hextile: "Hextile", .zlib: "Zlib",
-        .tight: "Tight", .zlibHex: "ZlibHex", .zrle: "ZRLE",
-    ]
-
-    /// mRemoteNG's own Resolution and AutomaticResize, inheritable.
-    @ViewBuilder private func displaySection(_ node: MRNGNode) -> some View {
-        Divider().padding(.vertical, 4)
-        sectionTitle(t("Editor.Display"))
-        inheritablePicker(t("Editor.Field.Resolution"), node, "Resolution", "InheritResolution",
-                          fallback: "FitToWindow",
-                          options: [PickerOption("FitToWindow", t("Editor.Resolution.FitToWindow")),
-                                    PickerOption("SmartSize", t("Editor.Resolution.SmartSize")),
-                                    PickerOption("Fullscreen", t("Editor.Resolution.Fullscreen"))]
-                            + Self.fixedResolutions.map { PickerOption("Res\($0)", $0.replacingOccurrences(of: "x", with: " × ")) })
-        if node.resolution == "FitToWindow" {
-            HStack(spacing: 8) {
-                label("")
-                Toggle(t("Editor.Field.AutomaticResize"),
-                       isOn: boolAttr(node, "AutomaticResize", inherit: "InheritAutomaticResize"))
-                    .disabled(node.attributes["InheritAutomaticResize"] == "true")
-                inheritToggle(node, "AutomaticResize", "InheritAutomaticResize")
-                Spacer()
-            }
-        }
-        Text(t("Editor.ResolutionHint")).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+    /// mRemoteNG's own Resolution and AutomaticResize.
+    @ViewBuilder private func displayPage(_ node: MRNGNode) -> some View {
         // mRemoteNG 1.78, whose files these are, no longer has the fixed sizes: it reads one as
         // SmartSize, and that is what it saves.
-        if node.resolution.hasPrefix("Res"), ["2.8", "2.9"].contains(model.doc?.confVersion ?? "") {
-            Text(t("Editor.ResolutionFixedNote")).font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        let fixedSizeLost = node.resolution.hasPrefix("Res") && ["2.8", "2.9"].contains(model.doc?.confVersion ?? "")
+        Section {
+            pickerRow(t("Editor.Field.Resolution"), node, "Resolution", "InheritResolution",
+                      fallback: "FitToWindow",
+                      options: [PickerOption("FitToWindow", t("Editor.Resolution.FitToWindow")),
+                                PickerOption("SmartSize", t("Editor.Resolution.SmartSize")),
+                                PickerOption("Fullscreen", t("Editor.Resolution.Fullscreen"))]
+                        + Self.fixedResolutions.map { PickerOption("Res\($0)", $0.replacingOccurrences(of: "x", with: " × ")) })
+            if node.resolution == "FitToWindow" {
+                // Read as the session reads it: anything but "false" follows the window.
+                toggleRow(t("Editor.Field.AutomaticResize"), node, "AutomaticResize", "InheritAutomaticResize",
+                          fallback: true, isOn: { $0.trimmingCharacters(in: .whitespaces).lowercased() != "false" })
+            }
+        } footer: {
+            captions([t("Editor.ResolutionHint"), fixedSizeLost ? t("Editor.ResolutionFixedNote") : nil])
         }
     }
 
@@ -336,172 +344,180 @@ struct EditorSheet: View {
         "2560x1440", "2560x1600", "2560x2048", "3840x2160",
     ]
 
-    /// mRemoteNG's RD Gateway attributes, every one inheritable like on Windows.
-    @ViewBuilder private func gatewaySection(_ node: MRNGNode) -> some View {
-        Divider().padding(.vertical, 4)
-        sectionTitle(t("Editor.Gateway"))
-        inheritablePicker(t("Editor.Field.GatewayUsage"), node,
-                          "RDGatewayUsageMethod", "InheritRDGatewayUsageMethod", fallback: "Never",
-                          options: [PickerOption("Never", t("Editor.Gateway.Never")),
-                                    PickerOption("Always", t("Editor.Gateway.Always")),
-                                    PickerOption("Detect", t("Editor.Gateway.Detect"))])
-        if node.gatewayUsageMethod != "Never" {
-            inheritableField(t("Editor.Field.GatewayHost"), node, "RDGatewayHostname", "InheritRDGatewayHostname")
-            inheritablePicker(t("Editor.Field.GatewayCredentials"), node,
-                              "RDGatewayUseConnectionCredentials", "InheritRDGatewayUseConnectionCredentials",
-                              fallback: "Yes",
-                              options: [PickerOption("Yes", t("Editor.Gateway.SameCredentials")),
-                                        // Its own from the file and its own from 1Password are
-                                        // one choice here; the source below tells them apart.
-                                        PickerOption(gatewayOwnMode(node), t("Editor.Gateway.SeparateCredentials"))])
-            if node.gatewayUseConnectionCredentials != "Yes" {
+    @ViewBuilder private func localPage(_ node: MRNGNode) -> some View {
+        Section {
+            // mRemoteNG's RedirectSound; DoNotPlay is its default too.
+            pickerRow(t("Editor.Field.RedirectSound"), node, "RedirectSound", "InheritRedirectSound",
+                      fallback: "DoNotPlay",
+                      options: [PickerOption("BringToThisComputer", t("Editor.Sound.BringToThisComputer")),
+                                PickerOption("LeaveAtRemoteComputer", t("Editor.Sound.LeaveAtRemoteComputer")),
+                                PickerOption("DoNotPlay", t("Editor.Sound.DoNotPlay"))])
+            // mRemoteNG's own RedirectDiskDrives: on Windows it exposes every local drive,
+            // here it shares only the folder picked below or in Settings. Same attribute
+            // either way, so the file still round-trips; 2.6 writes it as a boolean, 2.8 as
+            // the RDPDiskDrives enum.
+            toggleRow(t("Editor.Field.RedirectDiskDrives"), node, "RedirectDiskDrives", "InheritRedirectDiskDrives",
+                      isOn: { ["true", "All", "Local", "Custom"].contains($0) })
+            if node.redirectDiskDrives {
+                row(t("Editor.Field.SharedFolder"), node, "InheritRedirectDiskDrivesCustom") {
+                    HStack(spacing: 6) {
+                        Text(sharedFolderLabel(node))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .frame(maxWidth: 220, alignment: .trailing)
+                        Button(t("Settings.SharedFolderChoose")) { chooseSharedFolder(node) }
+                        if !(node.attributes["RedirectDiskDrivesCustom"] ?? "").isEmpty {
+                            Button(t("Settings.SharedFolderClear")) {
+                                node.attributes["RedirectDiskDrivesCustom"] = ""
+                                model.markDirty()
+                            }
+                        }
+                    }
+                }
+            }
+        } footer: {
+            captions([sharedFolderHint(node)])
+        }
+    }
+
+    private func chooseSharedFolder(_ node: MRNGNode) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = t("Settings.SharedFolderChoose")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        node.attributes["RedirectDiskDrivesCustom"] = url.path
+        node.attributes["InheritRedirectDiskDrivesCustom"] = "false"
+        // 2.8 spells "share a custom location" as this enum value; keep the two attributes
+        // consistent so mRemoteNG reads it the same way.
+        node.attributes["RedirectDiskDrives"] = "Custom"
+        node.attributes["InheritRedirectDiskDrives"] = "false"
+        model.markDirty()
+    }
+
+    /// mRemoteNG's RD Gateway attributes, every one inheritable like on Windows, so a gateway
+    /// set once on a folder serves every connection under it.
+    @ViewBuilder private func gatewayPage(_ node: MRNGNode) -> some View {
+        let used = node.gatewayUsageMethod != "Never"
+        let ownCredentials = used && node.gatewayUseConnectionCredentials != "Yes"
+        Section {
+            pickerRow(t("Editor.Field.GatewayUsage"), node, "RDGatewayUsageMethod", "InheritRDGatewayUsageMethod",
+                      fallback: "Never",
+                      options: [PickerOption("Never", t("Editor.Gateway.Never")),
+                                PickerOption("Always", t("Editor.Gateway.Always")),
+                                PickerOption("Detect", t("Editor.Gateway.Detect"))])
+            if used {
+                textRow(t("Editor.Field.GatewayHost"), node, "RDGatewayHostname", "InheritRDGatewayHostname", width: 220)
+                pickerRow(t("Editor.Field.GatewayCredentials"), node,
+                          "RDGatewayUseConnectionCredentials", "InheritRDGatewayUseConnectionCredentials",
+                          fallback: "Yes",
+                          options: [PickerOption("Yes", t("Editor.Gateway.SameCredentials")),
+                                    // Its own from the file and its own from 1Password are one
+                                    // choice here; the source below tells them apart.
+                                    PickerOption(gatewayOwnMode(node), t("Editor.Gateway.SeparateCredentials"))])
+            }
+            if ownCredentials {
                 gatewaySourceRow(node)
                 if node.gatewayUsesOnePassword { itemRow(node, .gateway) }
-                inheritableField(t("Editor.Field.Username"), node, "RDGatewayUsername", "InheritRDGatewayUsername")
-                inheritableField(t("Editor.Field.Domain"), node, "RDGatewayDomain", "InheritRDGatewayDomain")
-                if node.gatewayUsesOnePassword {
-                    onePasswordNotes(node, .gateway)
-                } else {
-                    gatewayPasswordRow(node)
+                textRow(t("Editor.Field.Username"), node, "RDGatewayUsername", "InheritRDGatewayUsername", width: 200)
+                textRow(t("Editor.Field.Domain"), node, "RDGatewayDomain", "InheritRDGatewayDomain", width: 200)
+                if !node.gatewayUsesOnePassword { gatewayPasswordRow(node) }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                captions([t("Editor.GatewayHint")])
+                if ownCredentials && node.gatewayUsesOnePassword { onePasswordNotes(node, .gateway) }
+            }
+        }
+    }
+
+    /// mRemoteNG's VNC attributes this app uses. The rest (compression, the proxy and its
+    /// settings) stay in the file as they are and are not shown.
+    @ViewBuilder private func vncPage(_ node: MRNGNode) -> some View {
+        Section {
+            pickerRow(t("Editor.Field.VNCSmartSizeMode"), node, "VNCSmartSizeMode", "InheritVNCSmartSizeMode",
+                      fallback: VNCScaling.aspect.rawValue,
+                      options: [PickerOption(VNCScaling.aspect.rawValue, t("Editor.VNC.SmartSAspect")),
+                                PickerOption(VNCScaling.free.rawValue, t("Editor.VNC.SmartSFree")),
+                                PickerOption(VNCScaling.none.rawValue, t("Editor.VNC.SmartSNo"))])
+            pickerRow(t("Editor.Field.VNCColors"), node, "VNCColors", "InheritVNCColors",
+                      fallback: "ColNormal",
+                      options: [PickerOption("ColNormal", t("Editor.VNC.ColNormal")),
+                                PickerOption("Col8Bit", t("Editor.VNC.Col8Bit"))])
+            pickerRow(t("Editor.Field.VNCEncoding"), node, "VNCEncoding", "InheritVNCEncoding",
+                      fallback: VNCEncoding.hextile.rawValue,
+                      options: VNCEncoding.allCases.map { PickerOption($0.rawValue, Self.vncEncodingNames[$0] ?? $0.rawValue) })
+            toggleRow(t("Context.VNCViewOnly"), node, "VNCViewOnly", "InheritVNCViewOnly")
+        } footer: {
+            captions([t("Editor.VNC.ScalingHint"), t("Editor.VNC.EncodingHint")])
+        }
+    }
+
+    /// The encodings by the names mRemoteNG shows them under.
+    private static let vncEncodingNames: [VNCEncoding: String] = [
+        .raw: "Raw", .rre: "RRE", .corre: "CoRRE", .hextile: "Hextile", .zlib: "Zlib",
+        .tight: "Tight", .zlibHex: "ZlibHex", .zrle: "ZRLE",
+    ]
+
+    /// Every attribute the file has for the node, for what the pages do not show. Read-only,
+    /// and the passwords stay hidden: what is stored for them is the encrypted text anyway.
+    @ViewBuilder private func advancedPage(_ node: MRNGNode) -> some View {
+        let keys = node.attributes.keys.sorted()
+        let query = attributeFilter.trimmingCharacters(in: .whitespaces)
+        let shown = query.isEmpty ? keys : keys.filter {
+            $0.localizedCaseInsensitiveContains(query) || advancedValue(node, $0).localizedCaseInsensitiveContains(query)
+        }
+        Section {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("", text: $attributeFilter,
+                          prompt: Text(String(format: t("Editor.AdvancedSearch"), keys.count)))
+                    .textFieldStyle(.plain)
+                if !attributeFilter.isEmpty {
+                    Button { attributeFilter = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
         }
-        Text(t("Editor.GatewayHint")).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private func gatewayPasswordRow(_ node: MRNGNode) -> some View {
-        let inheriting = node.attributes["InheritRDGatewayPassword"] == "true"
-        HStack(spacing: 8) {
-            label(t("Editor.Field.Password"))
-            SecureField("", text: $gatewayPasswordPlain)
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 320)
-                .disabled(inheriting)
-                .onChange(of: gatewayPasswordPlain) { _, newValue in
-                    // Same rules as the connection password: never write while inheriting,
-                    // and keep what is stored if encryption fails.
-                    guard node.attributes["InheritRDGatewayPassword"] != "true" else { return }
-                    guard let sealed = newValue.isEmpty ? "" : model.encrypt(newValue) else { return }
-                    node.attributes["RDGatewayPassword"] = sealed
-                    node.attributes["InheritRDGatewayPassword"] = "false"
-                    model.markDirty()
-                }
-            inheritToggle(node, "RDGatewayPassword", "InheritRDGatewayPassword") {
-                gatewayPasswordPlain = model.decryptedGatewayPassword(for: node)
-            }
-            Spacer()
-        }
-    }
-
-    // MARK: - 1Password
-
-    /// The two places with credentials of their own, and the attributes each keeps them in.
-    private enum ItemSlot {
-        case connection, gateway
-        var reference: String { self == .connection ? "UserViaAPI" : "RDGatewayUserViaAPI" }
-        var provider: String { self == .connection ? "ExternalCredentialProvider" : "RDGatewayExternalCredentialProvider" }
-        var storedPassword: String { self == .connection ? "Password" : "RDGatewayPassword" }
-        func inherit(_ key: String) -> String { "Inherit" + key }
-    }
-
-    /// Where the credentials come from. A provider this app does not use, set in mRemoteNG, is
-    /// shown by its name and left alone unless another source is picked.
-    @ViewBuilder private func sourceRow(_ node: MRNGNode, _ slot: ItemSlot, current: String,
-                                        pick: @escaping (String) -> Void) -> some View {
-        let known = ["None", OnePasswordReference.providerName]
-        let shown = known.first { $0.caseInsensitiveCompare(current) == .orderedSame } ?? current
-        HStack(spacing: 8) {
-            label(t("Editor.Field.Source"))
-            Picker("", selection: Binding(get: { shown }, set: { pick($0) })) {
-                Text(t("Editor.Source.File")).tag("None")
-                Text(verbatim: "1Password").tag(OnePasswordReference.providerName)
-                if !known.contains(shown) { Text(shown).tag(shown) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .disabled(node.attributes[slot.inherit(slot.provider)] == "true")
-            inheritToggle(node, slot.provider, slot.inherit(slot.provider))
-            Spacer()
-        }
-    }
-
-    @ViewBuilder private func connectionSourceRow(_ node: MRNGNode) -> some View {
-        sourceRow(node, .connection, current: node.credentialProvider) { picked in
-            node.attributes["ExternalCredentialProvider"] = picked
-            node.attributes["InheritExternalCredentialProvider"] = "false"
-            model.markDirty()
-        }
-    }
-
-    /// For the gateway, mRemoteNG splits it in two: the mode says that a provider is used and
-    /// the provider says which. One source here, so both are set together.
-    @ViewBuilder private func gatewaySourceRow(_ node: MRNGNode) -> some View {
-        let viaProvider = node.gatewayUseConnectionCredentials == MRNGNode.gatewayProviderMode
-        sourceRow(node, .gateway, current: viaProvider ? node.gatewayCredentialProvider : "None") { picked in
-            if picked == "None" {
-                node.attributes["RDGatewayUseConnectionCredentials"] = "No"
+        Section {
+            if shown.isEmpty {
+                Text(verbatim: "—").foregroundStyle(.secondary)
             } else {
-                node.attributes["RDGatewayUseConnectionCredentials"] = MRNGNode.gatewayProviderMode
-                node.attributes["RDGatewayExternalCredentialProvider"] = picked
-                node.attributes["InheritRDGatewayExternalCredentialProvider"] = "false"
-            }
-            node.attributes["InheritRDGatewayUseConnectionCredentials"] = "false"
-            model.markDirty()
-        }
-    }
-
-    /// The value "its own" stands for in the gateway's picker: the one it has, so that opening
-    /// the picker does not move a gateway off its provider.
-    private func gatewayOwnMode(_ node: MRNGNode) -> String {
-        let mode = node.gatewayUseConnectionCredentials
-        return mode == MRNGNode.gatewayProviderMode ? mode : "No"
-    }
-
-    @ViewBuilder private func itemRow(_ node: MRNGNode, _ slot: ItemSlot) -> some View {
-        let key = slot.reference, inheritKey = slot.inherit(slot.reference)
-        let inheriting = node.attributes[inheritKey] == "true"
-        OnePasswordItemRow(
-            reference: Binding(
-                get: { inheriting ? (node.resolved(key, inheritKey: inheritKey) ?? "") : (node.attributes[key] ?? "") },
-                set: { typed in
-                    node.attributes[key] = Self.reference(from: typed, replacing: node.attributes[key] ?? "")
-                    node.attributes[inheritKey] = "false"
-                    model.markDirty()
-                }),
-            inheriting: inheriting, labelWidth: 90) {
-                inheritToggle(node, key, inheritKey)
-            }
-    }
-
-    /// What is typed stays as typed. What is pasted may be 1Password's Copy Secret Reference,
-    /// which goes one step too far and names a field: that step comes off.
-    private static func reference(from typed: String, replacing old: String) -> String {
-        let line = typed.components(separatedBy: .newlines).joined()
-        guard line.count > old.count + 5, let pasted = OnePasswordReference(pasted: line) else { return line }
-        return pasted.text
-    }
-
-    /// Under the rows of a 1Password source: what the other fields are for, and the password
-    /// that stayed behind in the file.
-    @ViewBuilder private func onePasswordNotes(_ node: MRNGNode, _ slot: ItemSlot) -> some View {
-        Text(t("Editor.OnePasswordHint")).font(.caption).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        if !(node.attributes[slot.storedPassword] ?? "").isEmpty {
-            HStack(spacing: 8) {
-                Text(t("Editor.StoredPassword")).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(t("Editor.StoredPasswordDelete")) {
-                    node.attributes[slot.storedPassword] = ""
-                    model.markDirty()
-                    loadPasswords(node)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(shown, id: \.self) { key in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(key)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .frame(width: 230, alignment: .leading)
+                            Text(advancedValue(node, key))
+                                .textSelection(.enabled)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.system(.callout, design: .monospaced))
+                        .padding(.vertical, 2)
+                    }
                 }
-                .controlSize(.small)
-                .fixedSize()
             }
+        } footer: {
+            captions([t("Editor.AdvancedNote")])
         }
     }
+
+    private func advancedValue(_ node: MRNGNode, _ key: String) -> String {
+        let value = node.attributes[key] ?? ""
+        let secret = key.hasSuffix("Password") && !key.hasPrefix("Inherit")
+        return secret && !value.isEmpty ? "••••••••" : value
+    }
+
+    // MARK: - Rows
 
     struct PickerOption: Hashable {
         let value: String
@@ -509,37 +525,183 @@ struct EditorSheet: View {
         init(_ value: String, _ label: String) { self.value = value; self.label = label }
     }
 
-    /// A picker over an inheritable attribute: shows the inherited value, read-only, while
-    /// inheriting. A value it has no label for — written by a newer mRemoteNG — is listed as
-    /// it is rather than shown as nothing.
-    @ViewBuilder private func inheritablePicker(_ lbl: String, _ node: MRNGNode, _ key: String,
-                                                _ inheritKey: String, fallback: String,
-                                                options: [PickerOption]) -> some View {
-        let inheriting = node.attributes[inheritKey] == "true"
-        let raw = (inheriting ? node.resolved(key, inheritKey: inheritKey) : node.attributes[key]) ?? ""
+    /// A row whose value can come from a folder: the folder is named under the label, the
+    /// control is greyed while it does, and the chain at the end switches between the two.
+    private func row<Control: View>(_ label: String, _ node: MRNGNode, _ inheritKey: String,
+                                    disablesControl: Bool = true,
+                                    onInheritChange: (() -> Void)? = nil,
+                                    @ViewBuilder control: () -> Control) -> some View {
+        let from = node.inheritSource(inheritKey)
+        let content = control()
+        return EditorRowLayout(label: label, inheritedFrom: from?.name,
+                               chain: chain(node, inheritKey, onInheritChange)) {
+            content.disabled(disablesControl && from != nil)
+        }
+    }
+
+    /// A row for a value mRemoteNG never inherits: the name, the host, the jump host.
+    private func plainRow<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {
+        let content = control()
+        return EditorRowLayout(label: label, inheritedFrom: nil, chain: nil) { content }
+    }
+
+    /// The chain of a row, or nil at the top of the tree, where there is nothing to inherit
+    /// from. It only flips the flag: the node's own value stays as it was, so handing a row
+    /// back to the folder and taking it again brings the same value back.
+    private func chain(_ node: MRNGNode, _ inheritKey: String, _ onChange: (() -> Void)?) -> InheritChain? {
+        guard let parent = node.parent else { return nil }
+        let inheriting = node.inherits(inheritKey)
+        return InheritChain(inheriting: inheriting, folder: node.inheritSource(inheritKey)?.name ?? parent.name) {
+            node.attributes[inheritKey] = inheriting ? "false" : "true"
+            model.markDirty()
+            onChange?()
+        }
+    }
+
+    private func textRow(_ label: String, _ node: MRNGNode, _ key: String, _ inheritKey: String,
+                         width: CGFloat = 240) -> some View {
+        row(label, node, inheritKey) { textField(node, key, inheritKey, width: width) }
+    }
+
+    /// The folder's value while the node inherits it, the node's own otherwise. Typing
+    /// writes the node's own and stops the inheritance.
+    private func textField(_ node: MRNGNode, _ key: String, _ inheritKey: String?, width: CGFloat) -> some View {
+        TextField("", text: Binding(
+            get: {
+                if let inheritKey, node.inherits(inheritKey) {
+                    return node.resolved(key, inheritKey: inheritKey) ?? ""
+                }
+                return node.attributes[key] ?? ""
+            },
+            set: { typed in
+                // A single-line field, so a pasted line break has no meaning here — and for
+                // the host it made a connection that silently went nowhere.
+                node.attributes[key] = typed.contains(where: \.isNewline)
+                    ? typed.components(separatedBy: .newlines).joined()
+                    : typed
+                if let inheritKey { node.attributes[inheritKey] = "false" }
+                model.markDirty()
+            }))
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.leading)
+            .frame(width: width)
+    }
+
+    /// A picker over an attribute that can be inherited. A value it has no label for —
+    /// written by a newer mRemoteNG — is listed as it is rather than shown as nothing.
+    private func pickerRow(_ label: String, _ node: MRNGNode, _ key: String, _ inheritKey: String,
+                           fallback: String, options: [PickerOption], width: CGFloat? = nil,
+                           pick: ((String) -> Void)? = nil) -> some View {
+        let raw = (node.inherits(inheritKey) ? node.resolved(key, inheritKey: inheritKey) : node.attributes[key]) ?? ""
         let value = raw.isEmpty ? fallback : raw
         let all = options.contains { $0.value == value } ? options : options + [PickerOption(value, value)]
-        HStack(spacing: 8) {
-            label(lbl)
-            Picker("", selection: Binding(
+        return row(label, node, inheritKey) {
+            let picker = Picker("", selection: Binding(
                 get: { value },
-                set: { v in
-                    node.attributes[key] = v
+                set: { picked in
+                    if let pick { pick(picked); return }
+                    node.attributes[key] = picked
                     node.attributes[inheritKey] = "false"
                     model.markDirty()
                 })) {
                 ForEach(all, id: \.self) { Text($0.label).tag($0.value) }
             }
+            .pickerStyle(.menu)
             .labelsHidden()
-            .frame(maxWidth: 260)
-            .disabled(inheriting)
-            inheritToggle(node, key, inheritKey)
-            Spacer()
+            if let width {
+                picker.frame(width: width)
+            } else {
+                picker.fixedSize()
+            }
         }
+    }
+
+    /// A switch over a boolean attribute, stored as the "true"/"false" strings mRemoteNG writes.
+    private func toggleRow(_ label: String, _ node: MRNGNode, _ key: String, _ inheritKey: String,
+                           fallback: Bool = false,
+                           isOn: @escaping (String) -> Bool = { $0.trimmingCharacters(in: .whitespaces).lowercased() == "true" }) -> some View {
+        row(label, node, inheritKey) {
+            Toggle("", isOn: Binding(
+                get: {
+                    let raw = (node.inherits(inheritKey) ? node.resolved(key, inheritKey: inheritKey)
+                                                         : node.attributes[key]) ?? ""
+                    return raw.isEmpty ? fallback : isOn(raw)
+                },
+                set: { on in
+                    node.attributes[key] = on ? "true" : "false"
+                    node.attributes[inheritKey] = "false"
+                    model.markDirty()
+                }))
+                .toggleStyle(.switch)
+                .labelsHidden()
+        }
+    }
+
+    /// The small print under a group: only what the rows do not already say.
+    @ViewBuilder private func captions(_ lines: [String?]) -> some View {
+        let shown = lines.compactMap { $0 }.filter { !$0.isEmpty }
+        if !shown.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(shown, id: \.self) { line in
+                    Text(line)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// The icon as a button that opens all of them at once, in a grid: a long menu of names
+    /// hides what each one looks like.
+    private func iconButton(_ node: MRNGNode) -> some View {
+        let current = node.icon.isEmpty ? "mRemoteNG" : node.icon
+        return Button { iconGridShown = true } label: {
+            HStack(spacing: 6) {
+                if let img = IconLibrary.image(current) {
+                    Image(nsImage: img).resizable().interpolation(.none).frame(width: 16, height: 16)
+                }
+                Text(current)
+            }
+        }
+        .popover(isPresented: $iconGridShown, arrowEdge: .bottom) {
+            IconGrid(selected: current) { picked in
+                node.attributes["Icon"] = picked
+                node.attributes["InheritIcon"] = "false"
+                model.markDirty()
+                iconGridShown = false
+            }
+        }
+    }
+
+    // MARK: - Connection
+
+    /// A protocol picked here. The port goes with it when it was the old protocol's
+    /// default — a port someone chose stays — and the page says so under the rows.
+    private func pickProtocol(_ node: MRNGNode, _ picked: String) {
+        let old = node.protocolType
+        let port = node.resolved("Port", inheritKey: "InheritPort") ?? ""
+        let oldDefault = String(MRNGNode.defaultPort(for: old))
+        let newDefault = String(MRNGNode.defaultPort(for: picked))
+        portNote = nil
+        if picked != old, port == oldDefault, newDefault != oldDefault {
+            node.attributes["Port"] = newDefault
+            node.attributes["InheritPort"] = "false"
+            portNote = String(format: t("Editor.PortFollows"), port, newDefault, old)
+        }
+        node.attributes["Protocol"] = picked
+        node.attributes["InheritProtocol"] = "false"
+        model.markDirty()
     }
 
     private func isSSH(_ node: MRNGNode) -> Bool {
         node.protocolType == "SSH1" || node.protocolType == "SSH2"
+    }
+
+    /// Domain is for Windows sign-ins: RDP, VNC with Windows logon and the external tools.
+    /// A folder can hold any of them.
+    private func hasDomain(_ node: MRNGNode) -> Bool {
+        node.isContainer || ["RDP", "VNC", "IntApp"].contains(node.protocolType)
     }
 
     /// Connections offered as this one's jump host: every ssh connection in the file except
@@ -585,6 +747,8 @@ struct EditorSheet: View {
         return String(format: t("Editor.JumpHostChain"), route)
     }
 
+    // MARK: - Local resources
+
     /// The folder actually in effect for this node: its own (or inherited) value first,
     /// otherwise the app-wide fallback from Settings.
     private func sharedFolderLabel(_ node: MRNGNode) -> String {
@@ -593,8 +757,8 @@ struct EditorSheet: View {
         return t("Settings.SharedFolderNone")
     }
 
-    /// Caption under the toggle: name the folder that would really be shared, so enabling
-    /// this never looks like it exposes the whole Mac.
+    /// Caption under the switch: name the folder that would really be shared, so turning
+    /// this on never looks like it exposes the whole Mac.
     private func sharedFolderHint(_ node: MRNGNode) -> String {
         let own = node.redirectDiskDrivesCustom
         let fallback = UserDefaults.standard.string(forKey: "sharedFolderPath") ?? ""
@@ -606,109 +770,180 @@ struct EditorSheet: View {
             : String(format: t("Editor.RedirectDiskDrivesFolder"), shown)
     }
 
-    @ViewBuilder private func credentialsSection(_ node: MRNGNode) -> some View {
-        sectionTitle(t("Editor.Category.Credentials"))
-        connectionSourceRow(node)
-        if node.usesOnePassword { itemRow(node, .connection) }
-        inheritableField(t("Editor.Field.Username"), node, "Username", "InheritUsername")
-        inheritableField(t("Editor.Field.Domain"), node, "Domain", "InheritDomain")
-        if node.usesOnePassword {
-            onePasswordNotes(node, .connection)
-        } else {
-            passwordRow(node)
+    // MARK: - Credentials
+
+    private func passwordRow(_ node: MRNGNode) -> some View {
+        let inheriting = node.inherits("InheritPassword")
+        // Not greyed as a whole: an inherited password can still be shown and copied.
+        return row(t("Editor.Field.Password"), node, "InheritPassword", disablesControl: false,
+                   onInheritChange: { loadPasswords(node) }) {
+            HStack(spacing: 4) {
+                Group {
+                    if passwordRevealed {
+                        TextField("", text: $passwordPlain)
+                    } else {
+                        SecureField("", text: $passwordPlain)
+                    }
+                }
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 200)
+                .disabled(inheriting)
+                .onChange(of: passwordPlain) { _, typed in
+                    // Only what was typed or pasted. Filling the field from the file, and a
+                    // password that comes from a folder, leave the node's own as it is —
+                    // including one that does not decrypt, which would be written back empty.
+                    guard !node.inherits("InheritPassword"),
+                          typed != model.decryptedPassword(for: node) else { return }
+                    // Encryption failing would leave `sealed` nil; keep whatever is stored
+                    // rather than replacing a good password with an empty attribute.
+                    guard let sealed = typed.isEmpty ? "" : model.encrypt(typed) else { return }
+                    node.attributes["Password"] = sealed
+                    node.attributes["InheritPassword"] = "false"
+                    model.markDirty()
+                }
+                Button {
+                    passwordRevealed.toggle()
+                } label: { Image(systemName: passwordRevealed ? "eye.slash" : "eye") }
+                .buttonStyle(.borderless)
+                .help(t(passwordRevealed ? "Editor.HidePassword" : "Editor.ShowPassword"))
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(passwordPlain, forType: .string)
+                } label: { Image(systemName: "doc.on.doc") }
+                .buttonStyle(.borderless)
+                .help(t("Editor.CopyPassword"))
+                .disabled(passwordPlain.isEmpty)
+                Button {
+                    // Strip leading and trailing line breaks: password managers often copy
+                    // one along, which silently makes the password wrong (STATUS_LOGON_FAILURE).
+                    if let s = NSPasteboard.general.string(forType: .string) {
+                        passwordPlain = s.trimmingCharacters(in: .newlines)
+                    }
+                } label: { Image(systemName: "doc.on.clipboard") }
+                .buttonStyle(.borderless)
+                .help(t("Editor.PastePassword"))
+                .disabled(inheriting)
+            }
         }
     }
 
-    @ViewBuilder private func passwordRow(_ node: MRNGNode) -> some View {
-        let passwordInherited = node.attributes["InheritPassword"] == "true"
-        HStack {
-            label(t("Editor.Field.Password"))
-            Group {
-                if passwordRevealed {
-                    TextField("", text: $passwordPlain)
-                } else {
-                    SecureField("", text: $passwordPlain)
+    private func gatewayPasswordRow(_ node: MRNGNode) -> some View {
+        row(t("Editor.Field.Password"), node, "InheritRDGatewayPassword",
+            onInheritChange: { loadPasswords(node) }) {
+            SecureField("", text: $gatewayPasswordPlain)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 200)
+                .onChange(of: gatewayPasswordPlain) { _, typed in
+                    // Same rules as the connection password: no write while inheriting or
+                    // while the field is only being filled, and keep what is stored if
+                    // encryption fails.
+                    guard !node.inherits("InheritRDGatewayPassword"),
+                          typed != model.decryptedGatewayPassword(for: node) else { return }
+                    guard let sealed = typed.isEmpty ? "" : model.encrypt(typed) else { return }
+                    node.attributes["RDGatewayPassword"] = sealed
+                    node.attributes["InheritRDGatewayPassword"] = "false"
+                    model.markDirty()
                 }
-            }
-            .textFieldStyle(.roundedBorder)
-            .frame(maxWidth: 320)
-            .disabled(passwordInherited)
-            .foregroundStyle(passwordInherited ? .secondary : .primary)
-            .onChange(of: passwordPlain) { _, newValue in
-                // While inherited, this fires only from the programmatic refresh below —
-                // writing here would immediately clear the inherit flag again.
-                guard node.attributes["InheritPassword"] != "true" else { return }
-                // Encryption failing would leave `sealed` nil; keep whatever is stored
-                // rather than replacing a good password with an empty attribute.
-                guard let sealed = newValue.isEmpty ? "" : model.encrypt(newValue) else { return }
-                node.attributes["Password"] = sealed
-                node.attributes["InheritPassword"] = "false"
-                model.markDirty()
-            }
-            Button {
-                passwordRevealed.toggle()
-            } label: { Image(systemName: passwordRevealed ? "eye.slash" : "eye") }
-            .buttonStyle(.borderless)
-            .help(t(passwordRevealed ? "Editor.HidePassword" : "Editor.ShowPassword"))
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(passwordPlain, forType: .string)
-            } label: { Image(systemName: "doc.on.doc") }
-            .buttonStyle(.borderless)
-            .help(t("Editor.CopyPassword"))
-            .disabled(passwordPlain.isEmpty)
-            Button {
-                // Strip trailing/leading newlines — password managers often copy with a
-                // trailing \n, which silently makes the password wrong (STATUS_LOGON_FAILURE).
-                if let s = NSPasteboard.general.string(forType: .string) {
-                    passwordPlain = s.trimmingCharacters(in: .newlines)
-                }
-            } label: { Image(systemName: "doc.on.clipboard") }
-            .buttonStyle(.borderless)
-            .help(t("Editor.PastePassword"))
-            .disabled(passwordInherited)
-            inheritToggle(node, "Password", "InheritPassword") {
-                // Re-read through the inheritance chain so the field shows what will
-                // actually be sent (the folder's password when inheriting).
-                passwordPlain = model.decryptedPassword(for: node)
-            }
-            Spacer()
         }
     }
 
-    @ViewBuilder private func appearanceSection(_ node: MRNGNode) -> some View {
-        sectionTitle(t("Editor.Category.Appearance"))
-        HStack {
-            label(t("Editor.Field.Icon"))
-            Picker("", selection: attr(node, "Icon", inherit: "InheritIcon")) {
-                ForEach(IconLibrary.names, id: \.self) { n in
-                    HStack {
-                        if let img = IconLibrary.image(n) {
-                            Image(nsImage: img).resizable().frame(width: 14, height: 14)
-                        }
-                        Text(n)
-                    }.tag(n)
-                }
-            }.labelsHidden().frame(maxWidth: 280)
-            Spacer()
+    // MARK: - 1Password
+
+    /// The two places with credentials of their own, and the attributes each keeps them in.
+    private enum ItemSlot {
+        case connection, gateway
+        var reference: String { self == .connection ? "UserViaAPI" : "RDGatewayUserViaAPI" }
+        var provider: String { self == .connection ? "ExternalCredentialProvider" : "RDGatewayExternalCredentialProvider" }
+        var storedPassword: String { self == .connection ? "Password" : "RDGatewayPassword" }
+        func inherit(_ key: String) -> String { "Inherit" + key }
+    }
+
+    /// Where the credentials come from. A provider this app does not use, set in mRemoteNG, is
+    /// shown by its name and left alone unless another source is picked.
+    private func sourceRow(_ node: MRNGNode, _ slot: ItemSlot, current: String,
+                           pick: @escaping (String) -> Void) -> some View {
+        let known = ["None", OnePasswordReference.providerName]
+        let shown = known.first { $0.caseInsensitiveCompare(current) == .orderedSame } ?? current
+        return row(t("Editor.Field.Source"), node, slot.inherit(slot.provider)) {
+            Picker("", selection: Binding(get: { shown }, set: { pick($0) })) {
+                Text(t("Editor.Source.File")).tag("None")
+                Text(verbatim: "1Password").tag(OnePasswordReference.providerName)
+                if !known.contains(shown) { Text(shown).tag(shown) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
         }
     }
 
-    @ViewBuilder private func advancedSection(_ node: MRNGNode) -> some View {
-        sectionTitle(t("Editor.Category.Advanced"))
-        Text(t("Editor.AdvancedNote"))
-            .foregroundStyle(.secondary).font(.callout)
-        let keys = node.attributes.keys.sorted()
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(keys, id: \.self) { k in
-                HStack(alignment: .top, spacing: 8) {
-                    Text(k).font(.system(.callout, design: .monospaced))
-                        .frame(width: 200, alignment: .leading).foregroundStyle(.secondary)
-                    Text(node.attributes[k] ?? "")
-                        .font(.system(.callout, design: .monospaced))
-                        .textSelection(.enabled)
-                        .lineLimit(1).truncationMode(.middle)
-                    Spacer()
+    /// For the gateway, mRemoteNG splits it in two: the mode says that a provider is used and
+    /// the provider says which. One source here, so both are set together.
+    private func gatewaySourceRow(_ node: MRNGNode) -> some View {
+        let viaProvider = node.gatewayUseConnectionCredentials == MRNGNode.gatewayProviderMode
+        return sourceRow(node, .gateway, current: viaProvider ? node.gatewayCredentialProvider : "None") { picked in
+            if picked == "None" {
+                node.attributes["RDGatewayUseConnectionCredentials"] = "No"
+            } else {
+                node.attributes["RDGatewayUseConnectionCredentials"] = MRNGNode.gatewayProviderMode
+                node.attributes["RDGatewayExternalCredentialProvider"] = picked
+                node.attributes["InheritRDGatewayExternalCredentialProvider"] = "false"
+            }
+            node.attributes["InheritRDGatewayUseConnectionCredentials"] = "false"
+            model.markDirty()
+        }
+    }
+
+    /// The value "its own" stands for in the gateway's picker: the one it has, so that opening
+    /// the picker does not move a gateway off its provider.
+    private func gatewayOwnMode(_ node: MRNGNode) -> String {
+        let mode = node.gatewayUseConnectionCredentials
+        return mode == MRNGNode.gatewayProviderMode ? mode : "No"
+    }
+
+    private func itemRow(_ node: MRNGNode, _ slot: ItemSlot) -> some View {
+        let key = slot.reference, inheritKey = slot.inherit(slot.reference)
+        let inheriting = node.inherits(inheritKey)
+        return OnePasswordItemRow(
+            reference: Binding(
+                get: { inheriting ? (node.resolved(key, inheritKey: inheritKey) ?? "") : (node.attributes[key] ?? "") },
+                set: { typed in
+                    node.attributes[key] = Self.reference(from: typed, replacing: node.attributes[key] ?? "")
+                    node.attributes[inheritKey] = "false"
+                    model.markDirty()
+                }),
+            inheritedFrom: node.inheritSource(inheritKey)?.name,
+            chain: chain(node, inheritKey, nil))
+    }
+
+    /// What is typed stays as typed. What is pasted may be 1Password's Copy Secret Reference,
+    /// which goes one step too far and names a field: that step comes off.
+    private static func reference(from typed: String, replacing old: String) -> String {
+        let line = typed.components(separatedBy: .newlines).joined()
+        guard line.count > old.count + 5, let pasted = OnePasswordReference(pasted: line) else { return line }
+        return pasted.text
+    }
+
+    /// Under the rows of a 1Password source: what the other fields are for, and the password
+    /// that stayed behind in the file.
+    @ViewBuilder private func onePasswordNotes(_ node: MRNGNode, _ slot: ItemSlot) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(t("Editor.OnePasswordHint"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !(node.attributes[slot.storedPassword] ?? "").isEmpty {
+                HStack(spacing: 8) {
+                    Text(t("Editor.StoredPassword"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(t("Editor.StoredPasswordDelete")) {
+                        node.attributes[slot.storedPassword] = ""
+                        model.markDirty()
+                        loadPasswords(node)
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
                 }
             }
         }
@@ -718,14 +953,32 @@ struct EditorSheet: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Spacer()
+            if let node { breadcrumb(node) }
+            Spacer(minLength: 10)
             Button(t("Editor.Discard")) { discard() }
                 .keyboardShortcut(.cancelAction)
             Button(t("Editor.ApplyClose")) { apply() }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
         }
-        .padding(12)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+
+    /// Where the node sits in the tree: the folders it can inherit from, then its name.
+    private func breadcrumb(_ node: MRNGNode) -> some View {
+        var folders: [String] = []
+        var up = node.parent
+        while let folder = up {
+            folders.insert(folder.name, at: 0)
+            up = folder.parent
+        }
+        let path = folders.map { $0 + " › " }.joined()
+        return (Text(path).foregroundStyle(.secondary) + Text(node.name).fontWeight(.medium))
+            .font(.caption)
+            .lineLimit(1)
+            .truncationMode(.head)
+            .help((folders + [node.name]).joined(separator: " › "))
     }
 
     // MARK: - Lifecycle
@@ -733,12 +986,12 @@ struct EditorSheet: View {
     private func load() {
         guard let node else { return }
         snapshot = node.attributes
-        loadPasswords(node)
-        originalPasswordPlain = passwordPlain
         dirtyAtOpen = model.dirty
+        loadPasswords(node)
     }
 
-    /// The password fields, as the file has them now.
+    /// The password fields, as the node resolves them now: through the folders while it
+    /// inherits them.
     private func loadPasswords(_ node: MRNGNode) {
         passwordPlain = model.decryptedPassword(for: node)
         gatewayPasswordPlain = model.decryptedGatewayPassword(for: node)
@@ -767,385 +1020,188 @@ struct EditorSheet: View {
         // Changes are already in node.attributes (live binding); we just close.
         model.editorVisible = false
     }
+}
 
-    // MARK: - Helpers
+// MARK: - Inheritance
 
-    private func sectionTitle(_ s: String) -> some View {
-        Text(s).font(.subheadline).bold().foregroundStyle(.secondary)
+extension MRNGNode {
+    /// Whether the value behind `inheritKey` comes from a folder above. At the top of the
+    /// tree there is nothing to inherit from, whatever the flag says — `resolved` reads it
+    /// the same way.
+    func inherits(_ inheritKey: String) -> Bool {
+        parent != nil && attributes[inheritKey] == "true"
     }
 
-    private func label(_ s: String) -> some View {
-        Text(s).font(.callout).frame(width: 90, alignment: .trailing).foregroundStyle(.secondary)
-    }
-
-    private func field(_ lbl: String, _ binding: Binding<String>) -> some View {
-        HStack(spacing: 8) {
-            label(lbl)
-            TextField("", text: binding).textFieldStyle(.roundedBorder).frame(maxWidth: 420)
-            Spacer()
-        }
-    }
-
-    /// Text field paired with an "inherit from the parent folder" checkbox. While
-    /// inheriting, the field shows the folder's value and is read-only — that is how one
-    /// credential set gets reused by every connection under a folder: set it once on the
-    /// folder, leave the children inheriting.
-    @ViewBuilder private func inheritableField(_ lbl: String, _ node: MRNGNode,
-                                               _ key: String, _ inheritKey: String) -> some View {
-        let inheriting = node.attributes[inheritKey] == "true"
-        HStack(spacing: 8) {
-            label(lbl)
-            TextField("", text: Binding(
-                get: {
-                    inheriting ? (node.resolved(key, inheritKey: inheritKey) ?? "")
-                               : (node.attributes[key] ?? "")
-                },
-                set: { v in
-                    node.attributes[key] = v
-                    node.attributes[inheritKey] = "false"
-                    model.markDirty()
-                }))
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 320)
-                .disabled(inheriting)
-                .foregroundStyle(inheriting ? .secondary : .primary)
-            inheritToggle(node, key, inheritKey)
-            Spacer()
-        }
-    }
-
-    /// Checkbox driving `Inherit<X>`. It only flips the flag — the node's own value is
-    /// never touched, so checking the box *ignores* the per-connection credential and
-    /// unchecking it brings that same value back untouched.
-    @ViewBuilder private func inheritToggle(_ node: MRNGNode, _ key: String, _ inheritKey: String,
-                                            onToggle: @escaping () -> Void = {}) -> some View {
-        Toggle(t("Editor.Inherit"), isOn: Binding(
-            get: { node.attributes[inheritKey] == "true" },
-            set: { on in
-                node.attributes[inheritKey] = on ? "true" : "false"
-                model.markDirty()
-                onToggle()
-            }))
-            .toggleStyle(.checkbox)
-            .disabled(node.parent == nil)
-            .help(node.parent == nil ? t("Editor.InheritNoParent") : t("Editor.InheritHelp"))
-    }
-
-    /// Boolean attribute stored as the "true"/"false" strings mRemoteNG writes. Shows the
-    /// inherited value while inheriting; writing turns inheritance off, like the text fields.
-    private func boolAttr(_ node: MRNGNode, _ key: String, inherit: String) -> Binding<Bool> {
-        Binding(
-            get: {
-                if node.attributes[inherit] == "true" {
-                    return (node.resolved(key, inheritKey: inherit) ?? "false") == "true"
-                }
-                return node.attributes[key] == "true"
-            },
-            set: { on in
-                node.attributes[key] = on ? "true" : "false"
-                node.attributes[inherit] = "false"
-                model.markDirty()
-            })
-    }
-
-    private func attr(_ node: MRNGNode, _ key: String, inherit: String? = nil) -> Binding<String> {
-        Binding(
-            get: { node.attributes[key] ?? "" },
-            set: { v in
-                // A single-line field, so a pasted line break has no meaning here — and for
-                // the host it made a connection that silently went nowhere.
-                node.attributes[key] = v.contains(where: \.isNewline)
-                    ? v.components(separatedBy: .newlines).joined()
-                    : v
-                if let inherit { node.attributes[inherit] = "false" }
-                model.markDirty()
-            })
+    /// The folder an inherited value comes from: up the tree for as long as each folder
+    /// inherits it too, the walk `resolved` makes. Nil when the node has its own.
+    func inheritSource(_ inheritKey: String) -> MRNGNode? {
+        guard inherits(inheritKey), var folder = parent else { return nil }
+        while folder.attributes[inheritKey] == "true", let up = folder.parent { folder = up }
+        return folder
     }
 }
 
-/// The panel at the bottom of the sidebar. Shows the connection selected in the TREE and
-/// lets the fields you change most be edited in place, writing as you type — the same model
-/// mRemoteNG uses for its docked property grid, which is fed only from the tree selection
-/// (ConnectionTree.tvConnections_AfterSelect -> ConfigForm.SelectedTreeNode).
-///
-/// The full editor sheet stays for everything else. Two surfaces onto the same MRNGNode is
-/// fine because it is a class — but both must call markDirty(), or the sidebar row keeps
-/// showing the old name and the change looks lost.
-struct ConnectionStatusBar: View {
-    @EnvironmentObject var model: AppModel
-    @State private var flash: String?
-    @State private var passwordPlain = ""
-    @State private var passwordRevealed = false
-    /// Set while the password field is being filled from the selected node, so the onChange
-    /// that writes back doesn't fire for our own load and clear the inherit flag.
-    @State private var loadingPassword = false
-    /// While 1Password is asked for a password to copy, so a second click does not ask again.
-    @State private var copyingFromOnePassword = false
+/// One row of an editor page: the label, with the folder an inherited value comes from
+/// under it; then the control; then the chain, or room for one, so that the controls of a
+/// page line up on the right.
+struct EditorRowLayout<Control: View>: View {
+    let label: String
+    let inheritedFrom: String?
+    let chain: InheritChain?
+    let control: Control
+
+    init(label: String, inheritedFrom: String?, chain: InheritChain?, @ViewBuilder control: () -> Control) {
+        self.label = label
+        self.inheritedFrom = inheritedFrom
+        self.chain = chain
+        self.control = control()
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            content
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Where the title row used to show it, at the panel's top right.
-                .overlay(alignment: .topTrailing) {
-                    if let f = flash {
-                        Text(f).font(.caption2).foregroundStyle(.green)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(.bar, in: Capsule())
-                            .padding(.top, 4).padding(.trailing, 8)
-                    }
-                }
-                .background(.bar)
-        }
-        .onChange(of: model.selectedNodeID) { _, _ in loadPassword() }
-        .onAppear { loadPassword() }
-    }
-
-    private func loadPassword() {
-        loadingPassword = true
-        // The setting decides how the field STARTS; the eye decides from then on. Or-ing
-        // the two, as this first did, left the eye unable to hide anything while the
-        // setting was on — it could reveal and never put it back.
-        passwordRevealed = model.showPasswordPlain
-        passwordPlain = model.node(byID: model.selectedNodeID).map { model.decryptedPassword(for: $0) } ?? ""
-        DispatchQueue.main.async { loadingPassword = false }
-    }
-
-    @ViewBuilder private var content: some View {
-        if let node = model.node(byID: model.selectedNodeID), !node.isContainer {
-            VStack(alignment: .leading, spacing: 4) {
-                nameRow(node)
-                hostRow(node)
-                editRow("person", t("StatusBar.User"), node,
-                        key: "Username", inheritKey: "InheritUsername")
-                // Only when it carries something. The usual way to name an account is
-                // DOMAIN\\user in the username field, which leaves this empty on nearly
-                // every connection — an always-blank row in a panel this small is a waste.
-                // It is still there in the editor sheet for the connections that need it.
-                if !domainValue(node).isEmpty {
-                    editRow("building.2", t("StatusBar.Domain"), node,
-                            key: "Domain", inheritKey: "InheritDomain")
-                }
-                passwordRow(node)
-            }
-        } else if let node = model.node(byID: model.selectedNodeID), node.isContainer {
-            nameRow(node, trailing: String(format: t("StatusBar.Elements"), node.children.count))
-        } else {
-            HStack {
-                Image(systemName: "rectangle.dashed").foregroundStyle(.secondary)
-                Text(t("StatusBar.NoSelection")).foregroundStyle(.secondary).font(.callout)
-                Spacer()
-            }
-        }
-    }
-
-    /// The name, editable like the rows under it. The node's own icon stands in for the row
-    /// symbol, so the panel still shows what kind of connection it is now that the title is gone.
-    @ViewBuilder private func nameRow(_ node: MRNGNode, trailing: String? = nil) -> some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 4) {
-                NodeIconView(node: node).frame(width: 13, height: 13)
-                Text(t("Editor.Field.Name")).font(.caption).foregroundStyle(.secondary)
-                    .frame(width: 46, alignment: .leading)
-            }
-            TextField("", text: Binding(
-                get: { node.attributes["Name"] ?? "" },
-                set: { v in
-                    // A single line, as in the editor sheet: a pasted line break means nothing here.
-                    node.attributes["Name"] = v.contains(where: \.isNewline)
-                        ? v.components(separatedBy: .newlines).joined()
-                        : v
-                    model.markDirty()
-                }))
-                .textFieldStyle(.roundedBorder)
-                .font(.callout)
-            if let trailing {
-                Text(trailing).font(.caption).foregroundStyle(.secondary).fixedSize()
-            }
-            copyButton(t("Editor.Field.Name"), node.attributes["Name"] ?? "")
-        }
-    }
-
-    /// Host and port share a line: the port is narrow and the two are read together.
-    @ViewBuilder private func hostRow(_ node: MRNGNode) -> some View {
-        let portInherited = node.attributes["InheritPort"] == "true"
-        HStack(spacing: 6) {
-            rowLabel("network", t("StatusBar.Host"))
-            TextField("", text: Binding(
-                get: { node.attributes["Hostname"] ?? "" },
-                set: { node.attributes["Hostname"] = $0; model.markDirty() }))
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.callout, design: .monospaced))
-            Text(":").foregroundStyle(.secondary)
-            TextField("", text: Binding(
-                get: {
-                    portInherited ? (node.resolved("Port", inheritKey: "InheritPort") ?? "")
-                                  : (node.attributes["Port"] ?? "")
-                },
-                set: { v in
-                    node.attributes["Port"] = v
-                    node.attributes["InheritPort"] = "false"
-                    model.markDirty()
-                }))
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.callout, design: .monospaced))
-                .frame(width: 52)
-                .disabled(portInherited)
-                .foregroundStyle(portInherited ? .secondary : .primary)
-            copyButton(t("StatusBar.Host"), hostString(node))
-        }
-    }
-
-    @ViewBuilder private func editRow(_ icon: String, _ label: String, _ node: MRNGNode,
-                                      key: String, inheritKey: String) -> some View {
-        let inheriting = node.attributes[inheritKey] == "true"
-        let shown = inheriting ? (node.resolved(key, inheritKey: inheritKey) ?? "")
-                               : (node.attributes[key] ?? "")
-        HStack(spacing: 6) {
-            rowLabel(icon, label)
-            TextField("", text: Binding(
-                get: { shown },
-                set: { v in
-                    node.attributes[key] = v
-                    node.attributes[inheritKey] = "false"
-                    model.markDirty()
-                }))
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.callout, design: .monospaced))
-                .disabled(inheriting)
-                .foregroundStyle(inheriting ? .secondary : .primary)
-                .help(inheriting ? t("StatusBar.InheritedHint") : "")
-            copyButton(label, shown)
-        }
-    }
-
-    @ViewBuilder private func passwordRow(_ node: MRNGNode) -> some View {
-        if node.usesOnePassword {
-            onePasswordRow(node)
-        } else {
-            filePasswordRow(node)
-        }
-    }
-
-    /// A connection that logs on with 1Password: the item it reads, not edited here, and a
-    /// copy button that asks 1Password for the password, as the tab's does. A password the
-    /// file may still hold is left out: connecting does not use it.
-    @ViewBuilder private func onePasswordRow(_ node: MRNGNode) -> some View {
-        let reference = node.credentialReference.trimmingCharacters(in: .whitespaces)
-        HStack(spacing: 6) {
-            rowLabel("key", t("StatusBar.Pass"))
-            TextField("", text: .constant(itemText(reference)))
-                .textFieldStyle(.roundedBorder)
-                .font(.callout)
-                .disabled(true)
-                .help(t("StatusBar.OnePasswordHint"))
-            if !reference.isEmpty {
-                Button { copyFromOnePassword(node) } label: {
-                    if copyingFromOnePassword {
-                        ProgressView().controlSize(.mini)
-                    } else {
-                        Image(systemName: "doc.on.doc").font(.caption)
-                    }
-                }
-                .buttonStyle(.borderless)
-                .disabled(copyingFromOnePassword)
-                .help(t("StatusBar.CopyFromOnePassword"))
-            }
-        }
-    }
-
-    /// The item as the editor names it: title and vault once 1Password has told them,
-    /// otherwise the reference as the file has it.
-    private func itemText(_ reference: String) -> String {
-        guard !reference.isEmpty else { return t("StatusBar.NoOnePasswordItem") }
-        let name = OnePasswordNames.shared.name(of: reference)
-            .map { $0.vault.isEmpty ? $0.title : "\($0.title) — \($0.vault)" }
-        return String(format: t("StatusBar.OnePasswordItem"), name ?? reference)
-    }
-
-    private func copyFromOnePassword(_ node: MRNGNode) {
-        copyingFromOnePassword = true
-        Task {
-            let copied = await model.copyOnePasswordPassword(of: node)
-            copyingFromOnePassword = false
-            if copied { showCopied(t("StatusBar.Pass")) }
-        }
-    }
-
-    @ViewBuilder private func filePasswordRow(_ node: MRNGNode) -> some View {
-        let inheriting = node.attributes["InheritPassword"] == "true"
-        HStack(spacing: 6) {
-            rowLabel("key", t("StatusBar.Pass"))
-            Group {
-                if passwordRevealed {
-                    TextField("", text: $passwordPlain)
-                } else {
-                    SecureField("", text: $passwordPlain)
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                if let inheritedFrom {
+                    Text(String(format: t("Editor.InheritedFrom"), inheritedFrom))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .textFieldStyle(.roundedBorder)
-            .font(.system(.callout, design: .monospaced))
-            .disabled(inheriting)
-            .foregroundStyle(inheriting ? .secondary : .primary)
-            .onChange(of: passwordPlain) { _, newValue in
-                guard !loadingPassword, !inheriting else { return }
-                // Encryption failing would leave `sealed` nil; keep whatever is stored
-                // rather than replacing a good password with an empty attribute.
-                guard let sealed = newValue.isEmpty ? "" : model.encrypt(newValue) else { return }
-                node.attributes["Password"] = sealed
-                node.attributes["InheritPassword"] = "false"
-                model.markDirty()
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 12)
+            control
+            if let chain {
+                chain
+            } else {
+                Color.clear.frame(width: InheritChain.width, height: 1)
             }
-            Button { passwordRevealed.toggle() } label: {
-                Image(systemName: passwordRevealed ? "eye.slash" : "eye").font(.caption)
+        }
+    }
+}
+
+/// The chain at the end of a row whose value can come from a folder, filled while it does.
+/// A click gives the row a value of its own, or hands it back to the folder.
+struct InheritChain: View {
+    static let width: CGFloat = 24
+
+    let inheriting: Bool
+    /// The folder the value comes from while inheriting; otherwise the parent, which it
+    /// would come from.
+    let folder: String
+    /// The smaller one of the panel under the tree.
+    let compact: Bool
+    let toggle: () -> Void
+
+    @State private var hovering = false
+
+    init(inheriting: Bool, folder: String, compact: Bool = false, toggle: @escaping () -> Void) {
+        self.inheriting = inheriting
+        self.folder = folder
+        self.compact = compact
+        self.toggle = toggle
+    }
+
+    var body: some View {
+        let help = String(format: t(inheriting ? "Editor.Chain.Inherited" : "Editor.Chain.Own"), folder)
+        Button(action: toggle) {
+            Image(systemName: "link")
+                .font(.system(size: compact ? 10 : 12, weight: .semibold))
+                .foregroundStyle(inheriting ? Color.accentColor : Color.secondary.opacity(hovering ? 1 : 0.55))
+                .frame(width: compact ? 20 : Self.width, height: compact ? 18 : 22)
+                .background(
+                    RoundedRectangle(cornerRadius: compact ? 5 : 6)
+                        .fill(inheriting ? Color.accentColor.opacity(0.15)
+                                         : (hovering ? Color.primary.opacity(0.07) : Color.clear)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+/// A page in the sidebar: its symbol on a coloured square, as System Settings draws them.
+private struct SidebarPageButton: View {
+    let page: EditorSheet.Page
+    let selected: Bool
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: page.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(page.tint, in: RoundedRectangle(cornerRadius: 5))
+                Text(page.label)
+                    .lineLimit(1)
+                    .foregroundStyle(selected ? Color.white : Color.primary)
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.borderless)
-            .help(t(passwordRevealed ? "Editor.HidePassword" : "Editor.ShowPassword"))
-            copyButton(t("StatusBar.Pass"), passwordPlain)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(selected ? Color.accentColor : (hovering ? Color.primary.opacity(0.06) : Color.clear)))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
+}
 
-    private func domainValue(_ node: MRNGNode) -> String {
-        node.attributes["InheritDomain"] == "true"
-            ? (node.resolved("Domain", inheritKey: "InheritDomain") ?? "")
-            : (node.attributes["Domain"] ?? "")
-    }
+/// Every icon of the set at once, each with its name.
+private struct IconGrid: View {
+    let selected: String
+    let pick: (String) -> Void
 
-    private func rowLabel(_ icon: String, _ text: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon).frame(width: 13).foregroundStyle(.secondary).font(.caption)
-            Text(text).font(.caption).foregroundStyle(.secondary)
-                .frame(width: 46, alignment: .leading)
-        }
-    }
-
-    @ViewBuilder private func copyButton(_ label: String, _ value: String) -> some View {
-        if !value.isEmpty {
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(value, forType: .string)
-                showCopied(label)
-            } label: {
-                Image(systemName: "doc.on.doc").font(.caption)
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 6), spacing: 2) {
+            ForEach(IconLibrary.names, id: \.self) { name in
+                IconCell(name: name, selected: name == selected) { pick(name) }
             }
-            .buttonStyle(.borderless)
-            .help(String(format: t("StatusBar.CopyHint"), label.lowercased()))
         }
+        .padding(8)
+        .frame(width: 410)
     }
+}
 
-    private func showCopied(_ label: String) {
-        let msg = String(format: t("StatusBar.Copied"), label)
-        flash = msg
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            if flash == msg { flash = nil }
+private struct IconCell: View {
+    let name: String
+    let selected: Bool
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                if let img = IconLibrary.image(name) {
+                    // The set is drawn at 16 points: doubled pixel for pixel, not blurred.
+                    Image(nsImage: img).resizable().interpolation(.none).frame(width: 32, height: 32)
+                }
+                Text(name)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .padding(.top, 6)
+            .padding(.bottom, 4)
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(selected ? Color.accentColor.opacity(0.18)
+                                   : (hovering ? Color.primary.opacity(0.06) : Color.clear)))
+            .contentShape(Rectangle())
         }
-    }
-
-    private func hostString(_ node: MRNGNode) -> String {
-        let h = node.hostname
-        return h.isEmpty ? "" : "\(h):\(node.port)"
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(name)
     }
 }

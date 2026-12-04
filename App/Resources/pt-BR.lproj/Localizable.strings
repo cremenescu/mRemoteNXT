@@ -130,7 +130,6 @@
 "StatusBar.Host" = "Host";
 "StatusBar.User" = "Usuário";
 "StatusBar.Domain" = "Domínio";
-"StatusBar.InheritedHint" = "Herdado da pasta — desmarque a caixa Herdar no editor para defini-lo aqui.";
 "StatusBar.Pass" = "Senha";
 "StatusBar.Copied" = "%@ copiado";
 "StatusBar.CopyHint" = "Copiar %@";
@@ -139,15 +138,13 @@
 "StatusBar.OnePasswordHint" = "A senha é lida deste item do 1Password sempre que a conexão é aberta.";
 "StatusBar.CopyFromOnePassword" = "Copiar a senha do 1Password";
 "StatusBar.Elements" = "%d itens";
+"StatusBar.PortInheritedFrom" = "Porta herdada de %@";
 
 /* Editor sheet */
 "Editor.Category.General" = "Geral";
 "Editor.Category.Connection" = "Conexão";
 "Editor.Category.Credentials" = "Credenciais";
-"Editor.Category.Appearance" = "Aparência";
 "Editor.Category.Advanced" = "Avançado";
-"Editor.FolderSettings" = "Configurações da pasta";
-"Editor.ConnectionSettings" = "Configurações da conexão";
 "Editor.Discard" = "Descartar";
 "Editor.ApplyClose" = "Aplicar e fechar";
 "Editor.Field.Name" = "Nome";
@@ -174,16 +171,27 @@
 "Editor.Field.Username" = "Usuário";
 "Editor.Field.Domain" = "Domínio";
 "Editor.Field.Password" = "Senha";
-"Editor.ContainerNote" = "Pastas não têm conexão própria. Estas configurações são herdadas pelos itens filhos.";
-"Editor.ItemsCount" = "%d itens";
-"Editor.AdvancedNote" = "Atributos brutos do nó (somente leitura por enquanto).";
+"Editor.AdvancedNote" = "Somente leitura: os atributos como estão no arquivo, para o que as páginas não mostram.";
 "Editor.CopyPassword" = "Copiar senha";
 "Editor.PastePassword" = "Colar senha";
 "Editor.ShowPassword" = "Mostrar senha";
 "Editor.HidePassword" = "Ocultar senha";
-"Editor.Inherit" = "Herdar";
-"Editor.InheritHelp" = "Usar o valor da pasta pai";
-"Editor.InheritNoParent" = "Nenhuma pasta pai para herdar";
+"Editor.Page.LocalResources" = "Recursos locais";
+"Editor.Page.Gateway" = "Gateway";
+"Editor.Page.RDPDisplay" = "Tela RDP";
+"Editor.Page.RDPLocalResources" = "Recursos locais RDP";
+"Editor.Page.RDPGateway" = "Gateway RDP";
+"Editor.Page.VNCDisplay" = "Tela VNC";
+"Editor.Group.Defaults" = "Padrões das conexões da pasta";
+"Editor.FolderDefaults" = "Padrões para os itens da pasta; cada um pode manter o próprio valor.";
+"Editor.FolderConnectionNote" = "Uma pasta não tem endereço próprio: estes são os valores de que partem suas conexões.";
+"Editor.PortFollows" = "Porta %1$@ → %2$@: era a padrão do %3$@.";
+"Editor.Route" = "Rota";
+"Editor.Field.Tool" = "Ferramenta";
+"Editor.InheritedFrom" = "Herdado de %@";
+"Editor.Chain.Inherited" = "Herdado de %@. Clique para dar a ele um valor próprio.";
+"Editor.Chain.Own" = "Valor próprio. Clique para herdar de %@.";
+"Editor.AdvancedSearch" = "Pesquisar em %d atributos";
 
 /* Connection / save */
 "Connection.NewConnectionName" = "Nova conexão";
@@ -340,18 +348,18 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Editor.Field.VNCAuthMode" = "Autenticação";
 "Editor.VNC.AuthVNC" = "VNC";
 "Editor.VNC.AuthWin" = "Windows";
-"Editor.VNC.AuthHint" = "VNC: a senha do servidor, ou nenhuma. Para um Mac, com nome de usuário, é usada a autenticação do próprio Mac. Windows: uma conta do Windows, para o MS-Logon do UltraVNC. Uma escolha que não corresponde ao servidor termina em erro de autenticação.";
+"Editor.VNC.AuthHint" = "Windows é o MS-Logon do UltraVNC. Para um Mac, VNC com nome de usuário usa a autenticação do próprio Mac.";
 "Editor.Field.VNCSmartSizeMode" = "Escala";
 "Editor.VNC.SmartSAspect" = "Ajustada à aba, mantendo as proporções";
 "Editor.VNC.SmartSFree" = "Livre (mostrada mantendo as proporções)";
 "Editor.VNC.SmartSNo" = "Nenhuma (um pixel remoto por ponto)";
-"Editor.VNC.ScalingHint" = "A escala livre esticaria a área de trabalho e deformaria o texto, por isso é mostrada mantendo as proporções. O menu da aba muda a escala para a sessão aberta; o valor daqui é o usado da próxima vez.";
+"Editor.VNC.ScalingHint" = "O menu da aba a muda para a sessão aberta; este é o valor usado da próxima vez.";
 "Editor.Field.VNCColors" = "Cores";
 "Editor.VNC.ColNormal" = "Normais";
 "Editor.VNC.Col8Bit" = "8 bits (256 cores)";
 "Editor.Field.VNCEncoding" = "Codificação";
-"Editor.VNC.EncodingHint" = "Pedida ao servidor primeiro; um servidor que não a tem escolhe outra, e a compressão fica com ele. ZlibHex, que o mRemoteNXT não decodifica, pede ZRLE.";
-"Editor.GatewayHint" = "O host pode incluir uma porta (gateway.example.com:8443); caso contrário, 443. Para que todas as conexões de uma pasta usem o mesmo gateway, configure-o na pasta e deixe as conexões herdarem.";
+"Editor.VNC.EncodingHint" = "Pedida ao servidor primeiro; um servidor que não a tem escolhe outra.";
+"Editor.GatewayHint" = "O host pode incluir uma porta (gateway.example.com:8443); caso contrário, 443.";
 "Gateway.MessageTitle" = "Mensagem do Gateway de Área de Trabalho Remota — %@";
 "Gateway.Accept" = "Aceitar";
 "Gateway.Decline" = "Recusar";
@@ -394,7 +402,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Editor.Resolution.SmartSize" = "Tamanho inteligente";
 "Editor.Resolution.Fullscreen" = "Tela cheia";
 "Editor.Field.AutomaticResize" = "Acompanhar a janela ao redimensionar";
-"Editor.ResolutionHint" = "Ajustar à janela: a área de trabalho assume o tamanho da aba. Tamanho inteligente: o tamanho da aba ao conectar, escalado depois. Tela cheia: a resolução da tela, escalada na aba e 1:1 em tela cheia. Um tamanho fixo é escalado na aba.";
+"Editor.ResolutionHint" = "Tamanho inteligente: o tamanho da aba ao conectar, escalado depois.";
 "Editor.ResolutionFixedNote" = "O mRemoteNG 1.78 abre um tamanho fixo como Tamanho inteligente e o perde ao salvar o arquivo.";
 "Settings.OptimizeForRetina" = "Otimizar RDP para Retina";
 "Settings.OptimizeForRetinaNote" = "Ligado: a área de trabalho remota recebe cada pixel de uma tela Retina, e o Windows ajusta a escala da interface. Desligado: roda no tamanho em pontos — um quarto dos pixels a enviar, e tudo desenhado maior. Vale para sessões abertas depois.";
@@ -467,7 +475,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Error.ExternalAppMissing" = "Não há ferramenta externa chamada “%@”. Adicione uma com esse nome em Ajustes › Ferramentas externas, ou escolha outra nas configurações da conexão.";
 "Editor.Field.ExternalApp" = "Aplicativo externo";
 "Editor.ExternalAppNone" = "Nenhum";
-"Editor.ExternalAppHint" = "Executa essa ferramenta externa (Ajustes › Ferramentas externas) com o host, o usuário, a porta e a senha da conexão, numa aba de terminal. O nome é comparado como no mRemoteNG, então um arquivo do Windows volta a funcionar assim que existir aqui uma ferramenta com o mesmo nome.";
+"Editor.ExternalAppHint" = "Executa essa ferramenta externa com o host, o usuário, a porta e a senha da conexão, numa aba de terminal.";
 "Settings.TabHoverPreview" = "Pré-visualização ao vivo quando o ponteiro para sobre uma aba";
 "Settings.TabHoverPreviewNote" = "Mostra uma pequena imagem ao vivo de uma aba que não está na tela, depois que o ponteiro para sobre ela por um instante. Nunca toma o teclado nem um clique.";
 

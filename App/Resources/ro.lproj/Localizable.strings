@@ -124,7 +124,6 @@
 "StatusBar.Host" = "Host";
 "StatusBar.User" = "User";
 "StatusBar.Domain" = "Domeniu";
-"StatusBar.InheritedHint" = "Mostenit de la folder — scoate bifa de mostenire din editor ca sa il setezi aici.";
 "StatusBar.Pass" = "Pass";
 "StatusBar.Copied" = "%@ copiat";
 "StatusBar.CopyHint" = "Copiaza %@";
@@ -133,15 +132,13 @@
 "StatusBar.OnePasswordHint" = "Parola se citeste din acest item 1Password la fiecare deschidere a conexiunii.";
 "StatusBar.CopyFromOnePassword" = "Copiaza parola din 1Password";
 "StatusBar.Elements" = "%d el.";
+"StatusBar.PortInheritedFrom" = "Port mostenit de la %@";
 
 /* Editor */
 "Editor.Category.General" = "General";
 "Editor.Category.Connection" = "Conexiune";
 "Editor.Category.Credentials" = "Credentiale";
-"Editor.Category.Appearance" = "Aspect";
 "Editor.Category.Advanced" = "Avansat";
-"Editor.FolderSettings" = "Setari folder";
-"Editor.ConnectionSettings" = "Setari conexiune";
 "Editor.Discard" = "Renunta";
 "Editor.ApplyClose" = "Aplica si inchide";
 "Editor.Field.Name" = "Nume";
@@ -168,16 +165,27 @@
 "Editor.Field.Username" = "Utilizator";
 "Editor.Field.Domain" = "Domeniu";
 "Editor.Field.Password" = "Parola";
-"Editor.ContainerNote" = "Folderele nu au conexiune proprie. Aceste setari se mostenesc de copii.";
-"Editor.ItemsCount" = "%d elemente";
-"Editor.AdvancedNote" = "Atributele brute ale nodului (read-only pentru moment).";
+"Editor.AdvancedNote" = "Doar de citit: atributele asa cum le are fisierul, pentru ce nu arata paginile.";
 "Editor.CopyPassword" = "Copiaza parola";
 "Editor.PastePassword" = "Lipeste parola";
 "Editor.ShowPassword" = "Arata parola";
 "Editor.HidePassword" = "Ascunde parola";
-"Editor.Inherit" = "Mosteneste";
-"Editor.InheritHelp" = "Foloseste valoarea din folderul parinte";
-"Editor.InheritNoParent" = "Nu exista folder parinte de la care sa mosteneasca";
+"Editor.Page.LocalResources" = "Resurse locale";
+"Editor.Page.Gateway" = "Gateway";
+"Editor.Page.RDPDisplay" = "Afisare RDP";
+"Editor.Page.RDPLocalResources" = "Resurse locale RDP";
+"Editor.Page.RDPGateway" = "Gateway RDP";
+"Editor.Page.VNCDisplay" = "Afisare VNC";
+"Editor.Group.Defaults" = "Implicite pentru conexiunile din folder";
+"Editor.FolderDefaults" = "Implicite pentru elementele din folder; fiecare isi poate pastra valoarea proprie.";
+"Editor.FolderConnectionNote" = "Un folder nu are adresa proprie: acestea sunt valorile de la care pornesc conexiunile lui.";
+"Editor.PortFollows" = "Port %1$@ → %2$@: era cel implicit pentru %3$@.";
+"Editor.Route" = "Traseu";
+"Editor.Field.Tool" = "Unealta";
+"Editor.InheritedFrom" = "Mostenit de la %@";
+"Editor.Chain.Inherited" = "Mostenit de la %@. Clic ca sa primeasca valoare proprie.";
+"Editor.Chain.Own" = "Valoare proprie. Clic ca sa mosteneasca de la %@.";
+"Editor.AdvancedSearch" = "Cauta printre atribute (%d)";
 
 /* Conexiune / salvare */
 "Connection.NewConnectionName" = "Conexiune noua";
@@ -342,18 +350,18 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Editor.Field.VNCAuthMode" = "Autentificare";
 "Editor.VNC.AuthVNC" = "VNC";
 "Editor.VNC.AuthWin" = "Windows";
-"Editor.VNC.AuthHint" = "VNC: parola serverului, sau niciuna. Spre un Mac, cu un user completat, se foloseste autentificarea Mac-ului. Windows: un cont Windows, pentru MS-Logon din UltraVNC. O alegere care nu se potriveste cu serverul se termina cu eroare de autentificare.";
+"Editor.VNC.AuthHint" = "Windows e MS-Logon din UltraVNC. Spre un Mac, VNC cu un user completat foloseste autentificarea Mac-ului.";
 "Editor.Field.VNCSmartSizeMode" = "Scalare";
 "Editor.VNC.SmartSAspect" = "Incadrata in tab, cu proportii";
 "Editor.VNC.SmartSFree" = "Libera (afisata cu proportii)";
 "Editor.VNC.SmartSNo" = "Fara (un pixel pe punct)";
-"Editor.VNC.ScalingHint" = "Scalarea libera ar intinde desktopul si ar deforma textul, asa ca e afisata cu proportii. Meniul tabului schimba scalarea pentru sesiunea deschisa; valoarea de aici e cea folosita data viitoare.";
+"Editor.VNC.ScalingHint" = "Meniul tabului o schimba pentru sesiunea deschisa; valoarea de aici e cea folosita data viitoare.";
 "Editor.Field.VNCColors" = "Culori";
 "Editor.VNC.ColNormal" = "Normale";
 "Editor.VNC.Col8Bit" = "8 biti (256 de culori)";
 "Editor.Field.VNCEncoding" = "Codare";
-"Editor.VNC.EncodingHint" = "Ceruta serverului prima; un server care n-o are alege alta, iar compresia ramane la el. ZlibHex, pe care mRemoteNXT nu il decodeaza, cere ZRLE.";
-"Editor.GatewayHint" = "Host-ul poate avea si port (gateway.example.com:8443); altfel 443. Ca toate conexiunile dintr-un folder sa treaca prin acelasi gateway, seteaza-l pe folder si lasa conexiunile sa mosteneasca.";
+"Editor.VNC.EncodingHint" = "Ceruta serverului prima; un server care n-o are alege alta.";
+"Editor.GatewayHint" = "Host-ul poate avea si port (gateway.example.com:8443); altfel 443.";
 "Gateway.MessageTitle" = "Mesaj de la Remote Desktop Gateway — %@";
 "Gateway.Accept" = "Accept";
 "Gateway.Decline" = "Refuz";
@@ -396,7 +404,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Editor.Resolution.SmartSize" = "Smart size";
 "Editor.Resolution.Fullscreen" = "Ecran complet";
 "Editor.Field.AutomaticResize" = "Urmeaza fereastra cand e redimensionata";
-"Editor.ResolutionHint" = "Potrivit ferestrei: desktopul ia marimea tabului. Smart size: marimea tabului la conectare, scalata dupa aceea. Ecran complet: rezolutia ecranului, scalata in tab si 1:1 in full screen. O marime fixa se scaleaza in tab.";
+"Editor.ResolutionHint" = "Smart size: marimea tabului la conectare, scalata dupa aceea.";
 "Editor.ResolutionFixedNote" = "mRemoteNG 1.78 o deschide ca Smart size si o pierde cand salveaza.";
 "Settings.OptimizeForRetina" = "Optimizeaza RDP pentru Retina";
 "Settings.OptimizeForRetinaNote" = "Pornit: desktopul remote primeste fiecare pixel al unui ecran Retina, iar Windows isi scaleaza interfata pe masura. Oprit: ruleaza la marimea in puncte — un sfert din pixeli de trimis si totul desenat mai mare. Se aplica sesiunilor deschise de acum incolo.";
@@ -469,7 +477,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Error.ExternalAppMissing" = "Nu exista niciun tool extern numit „%@”. Adauga unul cu acest nume in Setari › Unelte externe sau alege altul in setarile conexiunii.";
 "Editor.Field.ExternalApp" = "Aplicatie externa";
 "Editor.ExternalAppNone" = "Niciuna";
-"Editor.ExternalAppHint" = "Ruleaza acel tool extern (Setari › Unelte externe) cu host-ul, userul, portul si parola conexiunii, intr-un tab de terminal. Numele se potriveste ca in mRemoteNG, deci un fisier de pe Windows merge din nou de indata ce exista aici un tool cu acelasi nume.";
+"Editor.ExternalAppHint" = "Ruleaza acel tool extern cu host-ul, userul, portul si parola conexiunii, intr-un tab de terminal.";
 "Settings.TabHoverPreview" = "Preview live cand cursorul sta pe un tab";
 "Settings.TabHoverPreviewNote" = "Arata o imagine mica, live, a unui tab care nu e pe ecran, dupa ce cursorul sta putin pe el. Nu ia niciodata tastatura sau click-ul.";
 
