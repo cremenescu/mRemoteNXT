@@ -161,6 +161,26 @@ bool rdpprobe_asks_on_terminal(RDPCore *core) {
     return core->context->instance->AuthenticateEx == client_cli_authenticate_ex;
 }
 
+// MARK: - Reconnecting
+
+static int appReconnectPauseMs = -1;   // the app's values, kept at the first change
+static ULONGLONG appReconnectSettleMs;
+
+void rdpprobe_shorten_reconnect_timing(int pauseMs, int settleMs) {
+    if (appReconnectPauseMs < 0) {
+        appReconnectPauseMs = reconnectPauseMs;
+        appReconnectSettleMs = reconnectSettleMs;
+    }
+    reconnectPauseMs = pauseMs;
+    reconnectSettleMs = (ULONGLONG)settleMs;
+}
+
+void rdpprobe_restore_reconnect_timing(void) {
+    if (appReconnectPauseMs < 0) return;
+    reconnectPauseMs = appReconnectPauseMs;
+    reconnectSettleMs = appReconnectSettleMs;
+}
+
 // MARK: - Reasons
 
 #define ERROR_NAME(e) { #e, e }
