@@ -118,11 +118,10 @@ mRemoteNXT**. The first copy that finds it off says so:
 
 - 1Password settings in a schema 2.6 file: mRemoteNG 1.76 does not know them and drops
   them when it saves.
-- Schema 2.5 and older (mRemoteNG before 1.76): their legacy encryption is not read, so
-  saved passwords and whole-file encryption from those files do not open.
 - `Panel` inheritance across multiple levels — partial.
-- RDP: sound redirect; drive redirection is one shared folder rather than
-  whole drives.
+- RDP: printers, smart cards, ports and the microphone are not redirected, and the
+  clipboard is always shared (`RedirectClipboard` is not read); drive redirection is one
+  shared folder rather than whole drives.
 - VNC: a connection set to go through a proxy is not opened (the tab says why); the
   clipboard carries text only; QEMU's anonymous TLS needs a `dh-params.pem` in its
   credentials folder.
