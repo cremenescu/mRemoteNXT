@@ -8,9 +8,27 @@ public enum ConfConsError: Error {
     case fileNotReadable
     case noRootElement
     case fullFileEncryptionUnsupported
-    /// The whole file is encrypted and the password tried does not open it. `protected` and
-    /// `iterations` are the file's own, to check a candidate against before trying again.
-    case passwordRequired(protected: String, iterations: Int)
+    /// The whole file is encrypted and the password tried does not open it. The check is
+    /// the file's own, to try a candidate against before opening it again.
+    case passwordRequired(PasswordCheck)
+}
+
+/// What a candidate master password has to open, for a file encrypted as a whole.
+public enum PasswordCheck {
+    /// The root `Protected` value of a file in the AES-GCM scheme (ConfVersion 2.6 and later).
+    case sealed(protected: String, iterations: Int)
+    /// A file mRemoteNG 1.75 or older encrypted as a whole: no XML at all, one legacy blob.
+    case legacyFile(blob: String)
+
+    public func accepts(_ password: String) -> Bool {
+        switch self {
+        case .sealed(let protected, let iterations):
+            return MRNGCrypto.passwordIsCorrect(protectedBase64: protected, password: password,
+                                                iterations: iterations)
+        case .legacyFile(let blob):
+            return ConfConsParser.openLegacyFile(blob, password: password) != nil
+        }
+    }
 }
 
 /// SAX parser for confCons.xml (mRemoteNG format, ConfVersion 2.x).
@@ -52,6 +70,17 @@ public final class ConfConsParser: NSObject, XMLParserDelegate {
     }
 
     public static func parse(data: Data, password: String = MRNGCrypto.defaultPassword) throws -> ConfCons {
+        var data = data
+        // mRemoteNG 1.75 and older, told to encrypt the complete file, wrote no XML at all:
+        // the whole document, root included, is one legacy blob (what its
+        // XmlConnectionsDecryptor.LegacyFullFileDecrypt opens).
+        let legacyBlob = legacyFileBlob(data)
+        if let legacyBlob {
+            guard let xml = openLegacyFile(legacyBlob, password: password) else {
+                throw ConfConsError.passwordRequired(.legacyFile(blob: legacyBlob))
+            }
+            data = Data(xml.utf8)
+        }
         let header = try run(data)
         var delegate = header
         if header.fullFileEncryption {
@@ -61,8 +90,8 @@ public final class ConfConsParser: NSObject, XMLParserDelegate {
             if !blob.isEmpty {
                 guard let inner = MRNGCrypto.decrypt(base64: blob, password: password,
                                                      iterations: header.kdfIterations) else {
-                    throw ConfConsError.passwordRequired(protected: header.protectedValue,
-                                                         iterations: header.kdfIterations)
+                    throw ConfConsError.passwordRequired(.sealed(protected: header.protectedValue,
+                                                                 iterations: header.kdfIterations))
                 }
                 let wrapped = "<?xml version=\"1.0\" encoding=\"utf-8\"?><mrng:Connections xmlns:mrng=\"http://mremoteng.org\">"
                     + inner + "</mrng:Connections>"
@@ -79,7 +108,28 @@ public final class ConfConsParser: NSObject, XMLParserDelegate {
             roots: delegate.roots
         )
         doc.repairedDuplicateIDs = delegate.repairedDuplicateIDs
+        // Kept encrypted as a whole when it is saved, in the current scheme, as it was asked for.
+        if legacyBlob != nil { doc.fullFileEncryption = true }
         return doc
+    }
+
+    /// The blob, when `data` is a whole file that mRemoteNG 1.75 or older encrypted, not XML:
+    /// base64 text and nothing else, where XML would start with "<".
+    static func legacyFileBlob(_ data: Data) -> String? {
+        guard var text = String(data: data, encoding: .utf8) else { return nil }
+        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base64 = CharacterSet(charactersIn:
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=").union(.whitespacesAndNewlines)
+        guard !text.isEmpty, text.unicodeScalars.allSatisfy(base64.contains) else { return nil }
+        return text
+    }
+
+    /// The XML inside a whole-file legacy blob, or nil when `password` does not open it.
+    public static func openLegacyFile(_ blob: String, password: String) -> String? {
+        guard let xml = MRNGCrypto.legacyDecrypt(base64: blob, password: password) else { return nil }
+        // A wrong password whose padding happens to come out valid gives garbage, not a document.
+        return xml.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("<") ? xml : nil
     }
 
     public func parser(_ parser: XMLParser, didStartElement elementName: String,

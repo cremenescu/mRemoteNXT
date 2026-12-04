@@ -258,6 +258,8 @@
 "Master.FailedTitle" = "Mot de passe principal inchangé";
 "Master.FailedUnreadable" = "%d mot(s) de passe enregistré(s) n'ont pas pu être déchiffrés avec la phrase secrète actuelle, ils ne peuvent donc pas être rechiffrés avec la nouvelle. Rien n'a été modifié — le faire quand même aurait rendu ces mots de passe irrécupérables.";
 "Master.FailedEncrypt" = "Un mot de passe n'a pas pu être chiffré, rien n'a donc été modifié.";
+"Legacy.UnreadableTitle" = "Certains mots de passe n'ont pas pu être lus";
+"Legacy.Unreadable" = "Ce fichier a été enregistré par mRemoteNG 1.75 ou antérieur, avec son ancien chiffrement. %d mot(s) de passe enregistré(s) n'ont pas pu être déchiffrés avec le mot de passe principal et ont été laissés vides, pour que mRemoteNG puisse encore lire le fichier une fois enregistré. Les connexions :";
 "Error.EncryptionFailed" = "le contenu n'a pas pu être chiffré";
 "Cert.Title" = "Le certificat de %@ ne peut pas être vérifié";
 "Cert.Body" = "Le serveur a présenté un certificat auquel le système ne fait pas confiance — attendu sur un équipement à certificat auto-signé, mais c'est aussi à cela que ressemble une connexion interceptée.

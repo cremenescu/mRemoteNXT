@@ -258,6 +258,8 @@
 "Master.FailedTitle" = "Nie zmieniono hasla glownego";
 "Master.FailedUnreadable" = "Nie udalo sie odszyfrowac %d zapisanych hasel biezacym haslem glownym, wiec nie moga zostac zaszyfrowane nowym. Nic nie zmieniono — zmiana uczynilaby te hasla nie do odzyskania.";
 "Master.FailedEncrypt" = "Nie udalo sie zaszyfrowac hasla, wiec nic nie zmieniono.";
+"Legacy.UnreadableTitle" = "Nie udało się odczytać niektórych haseł";
+"Legacy.Unreadable" = "Ten plik zapisał mRemoteNG 1.75 lub starszy, w starym szyfrowaniu. Nie udało się odszyfrować hasłem głównym %d zapisanych haseł; zostawiono je puste, aby po zapisaniu pliku mRemoteNG nadal mógł go odczytać. Połączenia:";
 "Error.EncryptionFailed" = "nie udalo sie zaszyfrowac zawartosci";
 "Cert.Title" = "Nie mozna zweryfikowac certyfikatu dla %@";
 "Cert.Body" = "Serwer przedstawil certyfikat, ktoremu system nie ufa — normalne dla urzadzenia z certyfikatem self-signed, ale tak samo wyglada przechwycone polaczenie.

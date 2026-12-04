@@ -10,6 +10,7 @@ import CommonCrypto
 /// (EncryptionEngine="AES", BlockCipherMode="GCM").
 /// Blob layout (after base64-decode): [salt 16B][nonce 16B][ciphertext ...][tag 16B].
 /// Key: PBKDF2-HMAC-SHA1(password, salt, iterations) -> 32B. AAD = salt.
+/// The scheme of mRemoteNG 1.75 and older is only read, at the end of this file.
 public enum MRNGCrypto {
     /// Default passphrase used by mRemoteNG when the user has not set a custom one.
     public static let defaultPassword = "mR3m"
@@ -100,5 +101,54 @@ public enum MRNGCrypto {
     private static func randomBytes(_ count: Int) -> Data {
         var g = SystemRandomNumberGenerator()
         return Data((0..<count).map { _ in UInt8.random(in: UInt8.min...UInt8.max, using: &g) })
+    }
+
+    // MARK: - mRemoteNG 1.75 and older (ConfVersion below 2.6)
+
+    /// Decrypt a value written by mRemoteNG 1.75 or older (its LegacyRijndaelCryptographyProvider):
+    /// AES-128-CBC with PKCS7 padding, the key the MD5 of the password's UTF-8 bytes, and the
+    /// blob [IV 16B][ciphertext] in base64. Only ever read: what is saved is always the
+    /// AES-GCM scheme above, as mRemoteNG itself does since 1.76.
+    ///
+    /// Nil when the blob is malformed or does not decrypt. A wrong password nearly always
+    /// fails on the padding, but about one time in 256 the padding comes out valid and the
+    /// result is garbage, so whether a password is the right one is for
+    /// `legacyPasswordIsCorrect` to say, which compares the whole marker.
+    public static func legacyDecrypt(base64: String, password: String) -> String? {
+        // .NET's Convert.FromBase64String skips whitespace, and so does this.
+        guard let blob = Data(base64Encoded: base64, options: .ignoreUnknownCharacters),
+              blob.count >= 32, blob.count % 16 == 0 else { return nil }
+        let key = Data(Insecure.MD5.hash(data: Data(password.utf8)))
+        let iv = Data(blob.prefix(16))
+        let body = Data(blob.dropFirst(16))
+        var out = Data(count: body.count + kCCBlockSizeAES128)
+        let capacity = out.count
+        var moved = 0
+        let status = out.withUnsafeMutableBytes { outBuf in
+            body.withUnsafeBytes { inBuf in
+                iv.withUnsafeBytes { ivBuf in
+                    key.withUnsafeBytes { keyBuf in
+                        CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES),
+                                CCOptions(kCCOptionPKCS7Padding),
+                                keyBuf.baseAddress, key.count, ivBuf.baseAddress,
+                                inBuf.baseAddress, body.count,
+                                outBuf.baseAddress, capacity, &moved)
+                    }
+                }
+            }
+        }
+        guard status == kCCSuccess, var text = String(data: out.prefix(moved), encoding: .utf8) else {
+            return nil
+        }
+        // mRemoteNG reads the plaintext through a StreamReader that drops a byte order mark.
+        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        return text
+    }
+
+    /// Whether `password` is the master password of a file saved by mRemoteNG 1.75 or older,
+    /// checked against its root `Protected` value: one of the two markers has to come back whole.
+    public static func legacyPasswordIsCorrect(protectedBase64: String, password: String) -> Bool {
+        let marker = legacyDecrypt(base64: protectedBase64, password: password)
+        return marker == protectedMarker || marker == unprotectedMarker
     }
 }

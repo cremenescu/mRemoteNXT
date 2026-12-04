@@ -258,6 +258,8 @@
 "Master.FailedTitle" = "Master password not changed";
 "Master.FailedUnreadable" = "%d stored password(s) could not be decrypted with the current passphrase, so they cannot be re-encrypted with the new one. Nothing was changed — changing it anyway would have left those passwords unrecoverable.";
 "Master.FailedEncrypt" = "A password could not be encrypted, so nothing was changed.";
+"Legacy.UnreadableTitle" = "Some passwords could not be read";
+"Legacy.Unreadable" = "This file was saved by mRemoteNG 1.75 or older, in its old encryption. %d stored password(s) did not decrypt with the master password and were left empty, so that mRemoteNG can still read the file once it is saved. The connections:";
 "Error.EncryptionFailed" = "the content could not be encrypted";
 "Cert.Title" = "The certificate for %@ cannot be verified";
 "Cert.Body" = "The server presented a certificate the system does not trust — expected on a device with a self-signed certificate, but also what an intercepted connection looks like.

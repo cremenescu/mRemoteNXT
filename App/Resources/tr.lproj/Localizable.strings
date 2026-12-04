@@ -258,6 +258,8 @@
 "Master.FailedTitle" = "Ana parola değiştirilmedi";
 "Master.FailedUnreadable" = "%d kayıtlı parola mevcut anahtar ifadeyle çözülemedi, bu nedenle yenisiyle tekrar şifrelenemez. Hiçbir şey değiştirilmedi — yine de değiştirmek bu parolaları kurtarılamaz hale getirirdi.";
 "Master.FailedEncrypt" = "Bir parola şifrelenemedi, bu nedenle hiçbir şey değiştirilmedi.";
+"Legacy.UnreadableTitle" = "Bazı parolalar okunamadı";
+"Legacy.Unreadable" = "Bu dosya mRemoteNG 1.75 veya daha eski bir sürümle, eski şifrelemesiyle kaydedilmiş. Kayıtlı %d parola ana parolayla çözülemedi ve boş bırakıldı; böylece dosya kaydedildikten sonra mRemoteNG onu okuyabilir. Bağlantılar:";
 "Error.EncryptionFailed" = "içerik şifrelenemedi";
 "Cert.Title" = "%@ için sertifika doğrulanamıyor";
 "Cert.Body" = "Sunucu, sistemin güvenmediği bir sertifika sundu — kendinden imzalı sertifikaya sahip bir aygıtta beklenen bir durumdur, ancak aynı zamanda araya girilmiş bir bağlantı gibi görünür.

@@ -258,6 +258,8 @@
 "Master.FailedTitle" = "Senha mestra não alterada";
 "Master.FailedUnreadable" = "%d senha(s) armazenada(s) não puderam ser descriptografadas com a senha atual, portanto não podem ser recriptografadas com a nova. Nada foi alterado — alterá-la mesmo assim teria tornado essas senhas irrecuperáveis.";
 "Master.FailedEncrypt" = "Uma senha não pôde ser criptografada, portanto nada foi alterado.";
+"Legacy.UnreadableTitle" = "Algumas senhas não puderam ser lidas";
+"Legacy.Unreadable" = "Este arquivo foi salvo pelo mRemoteNG 1.75 ou anterior, com a criptografia antiga. %d senha(s) armazenada(s) não foram descriptografadas com a senha mestra e ficaram vazias, para que o mRemoteNG ainda consiga ler o arquivo depois de salvo. As conexões:";
 "Error.EncryptionFailed" = "o conteúdo não pôde ser criptografado";
 "Cert.Title" = "O certificado de %@ não pode ser verificado";
 "Cert.Body" = "O servidor apresentou um certificado que o sistema não confia — esperado em um dispositivo com certificado autoassinado, mas também é o que uma conexão interceptada apresenta.

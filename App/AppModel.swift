@@ -581,24 +581,23 @@ final class AppModel: ObservableObject {
 
     /// A file encrypted as a whole whose password is not known yet: there is no tree to show
     /// until it is unlocked, only what is needed to check a candidate password.
-    private var lockedFile: (url: URL, protected: String, iterations: Int)?
+    private var lockedFile: (url: URL, check: PasswordCheck)?
 
     func load(url: URL, password: String? = nil) {
         do {
             let parsed: ConfCons
             do {
                 parsed = try ConfConsParser.parse(fileURL: url, password: password ?? MRNGCrypto.defaultPassword)
-            } catch ConfConsError.passwordRequired(let protected, let iterations) {
+            } catch ConfConsError.passwordRequired(let check) {
                 // The whole file is under a master password of its own: the one remembered
                 // for it, if it fits, otherwise ask — the tree itself is behind it this time.
-                if password == nil, let saved = MasterPasswordStore.password(for: url),
-                   MRNGCrypto.passwordIsCorrect(protectedBase64: protected, password: saved, iterations: iterations) {
+                if password == nil, let saved = MasterPasswordStore.password(for: url), check.accepts(saved) {
                     load(url: url, password: saved)
                     return
                 }
                 self.doc = nil
                 self.fileURL = url
-                self.lockedFile = (url, protected, iterations)
+                self.lockedFile = (url, check)
                 self.loadError = t("Error.FileLocked")
                 self.needsMasterPassword = url
                 return
@@ -619,18 +618,14 @@ final class AppModel: ObservableObject {
             self.masterPassword = password ?? MRNGCrypto.defaultPassword
             self.needsMasterPassword = nil
             if password == nil, !parsed.protected.isEmpty,
-               !MRNGCrypto.passwordIsCorrect(protectedBase64: parsed.protected,
-                                             password: MRNGCrypto.defaultPassword,
-                                             iterations: parsed.kdfIterations) {
-                if let saved = MasterPasswordStore.password(for: url),
-                   MRNGCrypto.passwordIsCorrect(protectedBase64: parsed.protected,
-                                                password: saved,
-                                                iterations: parsed.kdfIterations) {
+               !parsed.acceptsMasterPassword(MRNGCrypto.defaultPassword) {
+                if let saved = MasterPasswordStore.password(for: url), parsed.acceptsMasterPassword(saved) {
                     self.masterPassword = saved
                 } else {
                     self.needsMasterPassword = url
                 }
             }
+            if needsMasterPassword == nil { upgradeIfLegacy() }
         } catch {
             self.doc = nil
             self.loadError = String(format: t("Error.ParseFailed"), "\(error)")
@@ -670,8 +665,7 @@ final class AppModel: ObservableObject {
     @discardableResult
     func unlock(with candidate: String, remember: Bool) -> Bool {
         if doc == nil, let locked = lockedFile {
-            guard MRNGCrypto.passwordIsCorrect(protectedBase64: locked.protected, password: candidate,
-                                               iterations: locked.iterations) else { return false }
+            guard locked.check.accepts(candidate) else { return false }
             if remember { MasterPasswordStore.save(candidate, for: locked.url) }
             load(url: locked.url, password: candidate)
             guard doc != nil else { return false }
@@ -679,14 +673,45 @@ final class AppModel: ObservableObject {
             return true
         }
         guard let doc, !doc.protected.isEmpty else { return false }
-        guard MRNGCrypto.passwordIsCorrect(protectedBase64: doc.protected,
-                                           password: candidate,
-                                           iterations: doc.kdfIterations) else { return false }
+        guard doc.acceptsMasterPassword(candidate) else { return false }
         masterPassword = candidate
         needsMasterPassword = nil
         if remember, let url = fileURL { MasterPasswordStore.save(candidate, for: url) }
+        upgradeIfLegacy()
         treeVersion &+= 1
         return true
+    }
+
+    /// A file saved by mRemoteNG 1.75 or older keeps its passwords in the old scheme, which
+    /// nothing here writes. Once its master password is known they are sealed again in the
+    /// current one, in memory only: the file on disk changes when it is next saved, as it
+    /// does with mRemoteNG, and the backup made before that save keeps the old one.
+    private func upgradeIfLegacy() {
+        guard var upgraded = doc, upgraded.usesLegacyEncryption else { return }
+        // Nil only if sealing failed, which fixed-size keys and nonces leave no way for; nothing
+        // was changed then, and the passwords stay unreadable as they were before this.
+        guard let unreadable = upgraded.upgradeLegacyEncryption(password: masterPassword) else { return }
+        doc = upgraded
+        treeVersion &+= 1
+        guard !unreadable.isEmpty else { return }
+        let body = String(format: t("Legacy.Unreadable"), unreadable.count)
+            + "\n\n" + Self.names(of: unreadable.map(\.node))
+        // After the load has finished: this can run while the window is still coming up.
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = t("Legacy.UnreadableTitle")
+            alert.informativeText = body
+            alert.runModal()
+        }
+    }
+
+    /// The connections named in a message, each once, the first few of them.
+    private static func names(of nodes: [MRNGNode]) -> String {
+        var seen = Set<String>()
+        let unique = nodes.filter { seen.insert($0.id).inserted }.map(\.name)
+        let shown = unique.prefix(10).joined(separator: ", ")
+        return unique.count > 10 ? shown + ", …" : shown
     }
 
     /// Change the file's master password: every stored password is decrypted with the old
@@ -709,34 +734,27 @@ final class AppModel: ObservableObject {
         let old = masterPassword
         guard old != newPassword else { return false }
 
-        var converted: [(node: MRNGNode, sealed: String)] = []
-        var unreadable = 0
-        for node in doc.allNodes() {
-            let enc = node.attributes["Password"] ?? ""
-            guard !enc.isEmpty else { continue }
-            guard let plain = MRNGCrypto.decrypt(base64: enc, password: old,
-                                                 iterations: doc.kdfIterations) else {
-                unreadable += 1
-                continue
-            }
-            guard let sealed = MRNGCrypto.encrypt(plaintext: plain, password: newPassword,
-                                                  iterations: doc.kdfIterations) else {
-                reportMasterPasswordFailure(t("Master.FailedEncrypt"))
-                return false
-            }
-            converted.append((node, sealed))
+        // Every secret the file keeps, not only the connection passwords: a gateway password
+        // left behind stayed sealed under the old passphrase and could no longer be read.
+        let iterations = doc.kdfIterations
+        guard let plan = doc.resealSecrets(
+                open: { MRNGCrypto.decrypt(base64: $0, password: old, iterations: iterations) },
+                newPassword: newPassword, iterations: iterations) else {
+            reportMasterPasswordFailure(t("Master.FailedEncrypt"))
+            return false
         }
-        guard unreadable == 0 else {
-            reportMasterPasswordFailure(String(format: t("Master.FailedUnreadable"), unreadable))
+        guard plan.unreadable.isEmpty else {
+            reportMasterPasswordFailure(String(format: t("Master.FailedUnreadable"), plan.unreadable.count)
+                                        + "\n\n" + Self.names(of: plan.unreadable.map(\.node)))
             return false
         }
         guard let protectedBlob = MRNGCrypto.makeProtected(password: newPassword,
-                                                           iterations: doc.kdfIterations) else {
+                                                           iterations: iterations) else {
             reportMasterPasswordFailure(t("Master.FailedEncrypt"))
             return false
         }
 
-        for item in converted { item.node.attributes["Password"] = item.sealed }
+        plan.apply()
         doc.protected = protectedBlob
         self.doc = doc
         masterPassword = newPassword
