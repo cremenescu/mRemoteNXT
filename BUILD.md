@@ -24,7 +24,7 @@ brew install freerdp xcodegen
 (`HEADER_SEARCH_PATHS`, `LIBRARY_SEARCH_PATHS`).
 
 VNC is LibVNCClient, compiled from `Vendor/libvncclient` as part of the project.
-It links `openssl@3` and `jpeg-turbo`, which `freerdp` already brings in.
+It links `openssl@4` and `jpeg-turbo`, which `freerdp` already brings in.
 
 ## 2. Generate the Xcode project
 
@@ -35,6 +35,10 @@ xcodegen generate
 
 This produces `mRemoteNXT.xcodeproj` from `project.yml` + `Package.swift`.
 Re-run it whenever you add or remove files in `App/`.
+
+Of the generated project only
+`project.xcworkspace/xcshareddata/swiftpm/Package.resolved` is in git. It pins
+SwiftTerm and Sparkle, and `xcodegen generate` leaves it as it is.
 
 ## 3. Build
 

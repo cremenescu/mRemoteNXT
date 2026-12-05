@@ -2,7 +2,16 @@
 .build/
 .build-xcode/
 DerivedData/
-*.xcodeproj/
+# XcodeGen writes the project from project.yml. Only the package versions Xcode resolved
+# are kept, so every build gets the same SwiftTerm and Sparkle.
+*.xcodeproj/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/
+mRemoteNXT.xcodeproj/project.xcworkspace/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/
+mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 *.app/
 *.dmg
 
@@ -32,3 +41,9 @@ backups/
 
 ## Engine tests (xcodebuild test -scheme EngineTests -derivedDataPath .build-tests)
 .build-tests/
+
+## Checks, as CONTRIBUTING.md runs them locally and CI on GitHub
+.build-analyze/
+.build-asan/
+.build-ci/
+.build-codeql/

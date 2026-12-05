@@ -1,0 +1,7 @@
+# The Homebrew packages whose libraries ship inside mRemoteNXT.app, at the versions this
+# tree was last built and tested with. scripts/check-homebrew-versions.sh compares them
+# with Homebrew: CI warns on pull requests and fails its weekly run when one is behind.
+# Moving to a newer one: brew upgrade, build, run the tests, then change its line here.
+freerdp 3.34.1
+openssl@4 4.1.1
+jpeg-turbo 3.2.1

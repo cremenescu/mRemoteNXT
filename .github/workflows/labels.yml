@@ -1,0 +1,24 @@
+# Labels each pull request by the areas its files touch (.github/labeler.yml). The release
+# notes GitHub drafts are grouped by these labels (.github/release.yml).
+# pull_request_target, so pull requests from forks can be labelled too: it runs the
+# workflow and the labeler config as they are on the base branch and never checks out the
+# pull request's code.
+name: Labels
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: Area labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0

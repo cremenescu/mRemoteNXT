@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "SwiftTerm and Sparkle, the Swift packages the app pins in the Xcode project's Package.resolved. GitHub Actions are Dependabot's (.github/dependabot.yml); FreeRDP, OpenSSL and jpeg-turbo are checked by CI.",
+  "enabledManagers": ["custom.regex"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Version and commit of a package pinned in Package.resolved",
+      "managerFilePatterns": ["/(^|/)Package\\.resolved$/"],
+      "matchStrings": [
+        "\"location\" : \"https://github\\.com/(?<depName>migueldeicaza/SwiftTerm|sparkle-project/Sparkle)\",\\s*\"state\" : \\{\\s*\"revision\" : \"(?<currentDigest>[0-9a-f]{40})\",\\s*\"version\" : \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^v?(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "SwiftTerm 1.99.x are previews of 2.0: stay on 1.x until moving to 2.0 is decided",
+      "matchDepNames": ["migueldeicaza/SwiftTerm"],
+      "allowedVersions": "<1.99.0"
+    }
+  ],
+  "labels": ["dependencies"],
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "Dependencies:",
+  "commitMessageAction": "update",
+  "commitMessageTopic": "{{depName}}",
+  "schedule": ["before 6am on monday"],
+  "timezone": "Europe/Bucharest"
+}

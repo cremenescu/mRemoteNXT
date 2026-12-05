@@ -124,22 +124,24 @@ static char *gCertificatePem, *gKeyPem;
 static void make_certificate(void) {
     EVP_PKEY *key = EVP_RSA_gen(2048);
     X509 *cert = X509_new();
+    // A name of its own, set as both subject and issuer: OpenSSL 4 hands out the
+    // certificate's own names read-only.
+    X509_NAME *name = X509_NAME_new();
     BIO *certBio = BIO_new(BIO_s_mem()), *keyBio = BIO_new(BIO_s_mem());
-    if (key && cert && certBio && keyBio && X509_set_version(cert, 2) &&
+    if (key && cert && name && certBio && keyBio && X509_set_version(cert, 2) &&
         ASN1_INTEGER_set(X509_get_serialNumber(cert), 1) &&
         X509_gmtime_adj(X509_getm_notBefore(cert), -3600) &&
-        X509_gmtime_adj(X509_getm_notAfter(cert), 24 * 3600) && X509_set_pubkey(cert, key)) {
-        X509_NAME *name = X509_get_subject_name(cert);
-        if (X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, (const unsigned char *)"localhost", -1, -1, 0) &&
-            X509_set_issuer_name(cert, name) && X509_sign(cert, key, EVP_sha256()) > 0 &&
-            PEM_write_bio_X509(certBio, cert) &&
-            PEM_write_bio_PrivateKey(keyBio, key, NULL, NULL, 0, NULL, NULL)) {
-            gCertificatePem = bio_text(certBio);
-            gKeyPem = bio_text(keyBio);
-        }
+        X509_gmtime_adj(X509_getm_notAfter(cert), 24 * 3600) && X509_set_pubkey(cert, key) &&
+        X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, (const unsigned char *)"localhost", -1, -1, 0) &&
+        X509_set_subject_name(cert, name) && X509_set_issuer_name(cert, name) &&
+        X509_sign(cert, key, EVP_sha256()) > 0 && PEM_write_bio_X509(certBio, cert) &&
+        PEM_write_bio_PrivateKey(keyBio, key, NULL, NULL, 0, NULL, NULL)) {
+        gCertificatePem = bio_text(certBio);
+        gKeyPem = bio_text(keyBio);
     }
     BIO_free(certBio);
     BIO_free(keyBio);
+    X509_NAME_free(name);
     X509_free(cert);
     EVP_PKEY_free(key);
 }
@@ -355,11 +357,14 @@ static void *session_main(void *arg) {
         }
         // TLS only, as a Windows host without NLA: the client's logon arrives in the Client
         // Info PDU, where the server can see it. Like Windows, it says why a session ended to
-        // any client whose core data asks for it (RNS_UD_CS_SUPPORT_ERRINFO_PDU).
+        // any client whose core data asks for it (RNS_UD_CS_SUPPORT_ERRINFO_PDU). NLA's
+        // extended form (HYBRID_EX) is turned off on its own: FreeRDP 3.34's server picks it
+        // whenever the client offers it, even with NLA off, and then fails the logon.
         if (keys && freerdp_settings_set_bool(settings, FreeRDP_RdpSecurity, FALSE) &&
             freerdp_settings_set_bool(settings, FreeRDP_SupportErrorInfoPdu, TRUE) &&
             freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, TRUE) &&
             freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, FALSE) &&
+            freerdp_settings_set_bool(settings, FreeRDP_ExtSecurity, FALSE) &&
             freerdp_settings_set_bool(settings, FreeRDP_SupportEdgeActionV1, server->options.modern) &&
             freerdp_settings_set_bool(settings, FreeRDP_SupportEdgeActionV2, server->options.modern) &&
             freerdp_settings_set_uint32(settings, FreeRDP_ColorDepth, 32)) {

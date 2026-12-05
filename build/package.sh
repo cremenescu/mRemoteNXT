@@ -157,15 +157,27 @@ done < "$QUEUE_FILE"
 # NLA needs to authenticate against non-AD (workgroup) Windows hosts such as an
 # EC2 Windows instance; without it RDP dies at NLA with a misleading
 # ERRCONNECT_CONNECT_TRANSPORT_FAILED. RDPClient.initCrypto points OpenSSL's
-# module search path at Frameworks/ at launch.
-OSSL_LEGACY_SRC="$(resolve /opt/homebrew/lib/ossl-modules/legacy.dylib)"
+# module search path at Frameworks/ at launch. Taken from openssl@4, the OpenSSL
+# that FreeRDP and project.yml link: a provider only loads into the libcrypto it
+# was built for.
+OSSL_LEGACY_PATH=/opt/homebrew/opt/openssl@4/lib/ossl-modules/legacy.dylib
+OSSL_LEGACY_SRC="$(resolve "$OSSL_LEGACY_PATH")"
 if [ -f "$OSSL_LEGACY_SRC" ]; then
   cp "$OSSL_LEGACY_SRC" "$FRAMEWORKS/legacy.dylib"
   chmod u+w "$FRAMEWORKS/legacy.dylib"
   echo "    Bundled OpenSSL legacy provider (MD4 for NTLM): legacy.dylib"
 else
-  echo "ERROR: OpenSSL legacy provider not found at /opt/homebrew/lib/ossl-modules/legacy.dylib"
-  echo "       RDP NTLM auth to non-AD Windows hosts would break. Install openssl@3 (brew install openssl@3)."
+  echo "ERROR: OpenSSL legacy provider not found at $OSSL_LEGACY_PATH"
+  echo "       RDP NTLM auth to non-AD Windows hosts would break. Install openssl@4 (brew install openssl@4)."
+  exit 1
+fi
+
+# One OpenSSL in the app. FreeRDP, LibVNCClient and RDPCore.c share it, and the legacy
+# provider above loads into it. A second libcrypto here means some bundled dylib still
+# links another OpenSSL: two copies in one process, with MD4 available in only one.
+CRYPTO_LIBS="$(cd "$FRAMEWORKS" && ls libcrypto.*.dylib 2>/dev/null | tr '\n' ' ')"
+if [ "$CRYPTO_LIBS" != "libcrypto.4.dylib " ]; then
+  echo "ERROR: expected exactly one libcrypto (libcrypto.4.dylib) in Frameworks, found: ${CRYPTO_LIBS:-none}"
   exit 1
 fi
 

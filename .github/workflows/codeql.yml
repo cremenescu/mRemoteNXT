@@ -1,0 +1,67 @@
+# CodeQL over the C code: the RDP and VNC engines (App/RDP, App/VNC) and LibVNCClient
+# (Vendor/libvncclient), as the engine tests compile them: that target builds all of it, and
+# no Swift. Alerts go to the Security tab.
+#
+# Unlike CI, this job stays on macOS 26 with Xcode 26: CodeQL traces a build through system
+# binaries that macOS 27 and Xcode 27 no longer ship for Intel, so it cannot trace one there
+# (https://github.blog/changelog/2026-10-19-codeql-changes-for-macos-27-xcode-27-and-swift-6-4/).
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  schedule:
+    - cron: "29 4 * * 2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze C
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: c-cpp
+          build-mode: manual
+
+      # The tracer runs the build under Rosetta, where xcodebuild's own Mac is an Intel one:
+      # a Debug build for it compiles x86_64 only, against Homebrew libraries that are arm64
+      # here. A generic destination with ARCHS=arm64 builds for Apple silicon either way.
+      - name: Build the engine tests
+        run: >-
+          xcodebuild build-for-testing -project mRemoteNXT.xcodeproj -scheme EngineTests
+          -configuration Debug -derivedDataPath .build-codeql
+          -destination generic/platform=macOS
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
+          COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:c-cpp
