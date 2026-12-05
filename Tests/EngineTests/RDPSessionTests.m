@@ -1,0 +1,666 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * mRemoteNXT — Copyright (c) 2026 Razvan Cremenescu
+ * See LICENSE for full text.
+ */
+
+// The RDP engine (App/RDP/RDPCore.c) in real sessions, against RDPTestServer: an RDP server
+// in this process, on FreeRDP's own server library, speaking TLS on 127.0.0.1. What the app
+// is told (size, pictures, pointer, reconnects, why it ended) and what the server receives
+// (the logon, mouse and keyboard as Windows decodes them).
+
+#import <XCTest/XCTest.h>
+
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include "RDPCore.h"
+#include "RDPTestServer.h"
+
+// MS-RDPBCGR values the tests spell out.
+enum {
+    kErrorInfoByAdmin = 0x01, kErrorInfoIdleTimeout = 0x03, kErrorInfoTakenOver = 0x05,
+    kErrorInfoLogoff = 0x0C,
+    kKeyExtended = 0x0100, kKeyRelease = 0x8000,
+    kSupportsErrorInfo = 0x0001,   // RNS_UD_CS_SUPPORT_ERRINFO_PDU, client core data
+};
+
+static NSString *const kNoErrorInfo =
+    @"The engine leaves FreeRDP's SupportErrorInfoPdu off, so the server is never asked why a session ended";
+
+// MARK: - What the app is told
+
+/// The engine's callbacks, collected. Every field is read and written with `lock` held.
+@interface RDPSession : NSObject {
+@public
+    NSLock *lock;
+    int connected;
+    int width, height;                       // of the latest onConnected
+    NSData *image;                           // the latest picture, B G R A
+    int imageWidth, imageHeight, imageStride;
+    NSMutableArray<NSString *> *pointer;     // "shape 32x32 at 3,5", "hidden", "default"
+    NSData *pointerPixels;                   // of the latest shape, B G R A
+    NSMutableArray<NSNumber *> *reconnecting;
+    int legacySuggested;
+    int ended;
+    NSString *error;
+    NSString *reasonKey;
+}
+@end
+
+@implementation RDPSession
+- (instancetype)init {
+    if ((self = [super init])) {
+        lock = [NSLock new];
+        pointer = [NSMutableArray array];
+        reconnecting = [NSMutableArray array];
+    }
+    return self;
+}
+@end
+
+static void s_connected(void *ctx, int width, int height) {
+    RDPSession *e = (__bridge RDPSession *)ctx;
+    [e->lock lock];
+    e->connected++;
+    e->width = width;
+    e->height = height;
+    [e->lock unlock];
+}
+
+static void s_image(void *ctx, const uint8_t *bgra, int width, int height, int stride) {
+    @autoreleasepool {
+        RDPSession *e = (__bridge RDPSession *)ctx;
+        NSData *copy = [NSData dataWithBytes:bgra length:(NSUInteger)stride * (NSUInteger)height];
+        [e->lock lock];
+        e->image = copy;
+        e->imageWidth = width;
+        e->imageHeight = height;
+        e->imageStride = stride;
+        [e->lock unlock];
+    }
+}
+
+static void s_disconnected(void *ctx, const char *error, const char *reasonKey) {
+    @autoreleasepool {
+        RDPSession *e = (__bridge RDPSession *)ctx;
+        NSString *err = error ? ([NSString stringWithUTF8String:error] ?: @"<not UTF-8>") : nil;
+        NSString *reason = reasonKey ? @(reasonKey) : nil;
+        [e->lock lock];
+        e->ended++;
+        e->error = err;
+        e->reasonKey = reason;
+        [e->lock unlock];
+    }
+}
+
+static void s_reconnecting(void *ctx, int attempt) {
+    RDPSession *e = (__bridge RDPSession *)ctx;
+    [e->lock lock];
+    [e->reconnecting addObject:@(attempt)];
+    [e->lock unlock];
+}
+
+static void s_legacy(void *ctx) {
+    RDPSession *e = (__bridge RDPSession *)ctx;
+    [e->lock lock];
+    e->legacySuggested++;
+    [e->lock unlock];
+}
+
+static void s_pointer_shape(void *ctx, const uint8_t *bgra, int width, int height, int hotX, int hotY) {
+    @autoreleasepool {
+        RDPSession *e = (__bridge RDPSession *)ctx;
+        NSData *copy = [NSData dataWithBytes:bgra length:(NSUInteger)width * (NSUInteger)height * 4];
+        NSString *line = [NSString stringWithFormat:@"shape %dx%d at %d,%d", width, height, hotX, hotY];
+        [e->lock lock];
+        e->pointerPixels = copy;
+        [e->pointer addObject:line];
+        [e->lock unlock];
+    }
+}
+
+static void s_pointer_hidden(void *ctx) {
+    RDPSession *e = (__bridge RDPSession *)ctx;
+    [e->lock lock];
+    [e->pointer addObject:@"hidden"];
+    [e->lock unlock];
+}
+
+static void s_pointer_default(void *ctx) {
+    RDPSession *e = (__bridge RDPSession *)ctx;
+    [e->lock lock];
+    [e->pointer addObject:@"default"];
+    [e->lock unlock];
+}
+
+typedef struct {
+    const char *host;
+    int port;
+    const char *user, *domain, *password;
+    int width, height, scale;
+    int legacyGraphics;
+} SessionArgs;
+
+/// A port on 127.0.0.1 that nothing listens on: the system hands one out, and it is let go.
+static int closed_port(void) {
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in a = { .sin_len = sizeof a, .sin_family = AF_INET };
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t len = sizeof a;
+    int port = -1;
+    if (s >= 0 && bind(s, (struct sockaddr *)&a, sizeof a) == 0 &&
+        getsockname(s, (struct sockaddr *)&a, &len) == 0)
+        port = ntohs(a.sin_port);
+    if (s >= 0) close(s);
+    return port;
+}
+
+/// What the server received, one line per event: "mouse 0x0800 100,200", "key 0x1C down ext",
+/// "unicode 0x0103 up". Of the keyboard flags only release and extended are kept: they are
+/// all a fast-path keyboard event carries.
+static NSArray<NSString *> *render_input(const RDPTestInput *events, int count) {
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (int i = 0; i < count; i++) {
+        const RDPTestInput *e = &events[i];
+        const char *direction = (e->flags & kKeyRelease) ? "up" : "down";
+        switch (e->kind) {
+        case RDPTEST_MOUSE:
+            [lines addObject:[NSString stringWithFormat:@"mouse 0x%04X %u,%u", e->flags, e->x, e->y]];
+            break;
+        case RDPTEST_KEY:
+            [lines addObject:[NSString stringWithFormat:@"key 0x%02X %s%s", e->code, direction,
+                                                        (e->flags & kKeyExtended) ? " ext" : ""]];
+            break;
+        case RDPTEST_UNICODE:
+            [lines addObject:[NSString stringWithFormat:@"unicode 0x%04X %s", e->code, direction]];
+            break;
+        }
+    }
+    return lines;
+}
+
+/// width x height pixels, every one different, alpha included.
+static NSData *pattern(int width, int height, uint8_t seed) {
+    NSMutableData *d = [NSMutableData dataWithLength:(NSUInteger)width * (NSUInteger)height * 4];
+    uint8_t *p = d.mutableBytes;
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++) {
+            uint8_t *px = p + ((size_t)y * width + x) * 4;
+            px[0] = (uint8_t)(seed + x * 7);           // B
+            px[1] = (uint8_t)(seed + y * 11);          // G
+            px[2] = (uint8_t)(seed ^ (x * 3 + y * 5)); // R
+            px[3] = (uint8_t)(0x20 + ((x + y) * 9) % 0xE0);   // A
+        }
+    return d;
+}
+
+@interface RDPSessionTests : XCTestCase {
+    RDPTestServer *_server;
+    RDPCore *_core;
+    RDPSession *_events;
+}
+@end
+
+@implementation RDPSessionTests
+
+- (void)setUp {
+    _events = [RDPSession new];
+}
+
+- (void)tearDown {
+    [self close];
+    rdptest_free(_server);
+    _server = NULL;
+}
+
+// MARK: - Helpers
+
+- (void)startServer:(RDPTestServerOptions)options {
+    _server = rdptest_start(options);
+    XCTAssert(_server != NULL, @"the test server did not start");
+}
+
+- (void)connect:(void (^)(SessionArgs *a))adjust {
+    SessionArgs a = {
+        .host = "127.0.0.1", .port = _server ? rdptest_port(_server) : 0,
+        .user = "tester", .domain = "LAB", .password = "s3cret",
+        .width = 800, .height = 600, .scale = 100,
+    };
+    if (adjust) adjust(&a);
+    RDPCoreCallbacks cb = {0};
+    cb.onConnected = s_connected;
+    cb.onImage = s_image;
+    cb.onDisconnected = s_disconnected;
+    cb.onReconnecting = s_reconnecting;
+    cb.onLegacyGraphicsSuggested = s_legacy;
+    cb.onCursorShape = s_pointer_shape;
+    cb.onCursorHidden = s_pointer_hidden;
+    cb.onCursorDefault = s_pointer_default;
+    _core = rdpcore_create(a.host, a.port, a.user, a.domain, a.password, a.width, a.height, a.scale,
+                           NULL, a.legacyGraphics, cb, (__bridge void *)_events);
+    XCTAssert(_core != NULL);
+    rdpcore_start(_core);
+}
+
+/// Stops the engine as closing the tab does, waits for it to end and frees it.
+- (void)close {
+    if (!_core) return;
+    rdpcore_stop(_core);
+    // Waited for here, polled, so that freeing (which joins the engine's thread) does not
+    // block the test on a thread of lower QoS.
+    [self waitForEnd:10];
+    rdpcore_free(_core);
+    _core = NULL;
+}
+
+/// Polled: the engine's and the server's threads run at a lower QoS than the test's, and a
+/// blocking wait on them is reported as a priority inversion.
+- (BOOL)waitUntil:(BOOL (^)(RDPSession *e))condition seconds:(double)seconds {
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    for (;;) {
+        [_events->lock lock];
+        BOOL met = condition(_events);
+        [_events->lock unlock];
+        if (met) return YES;
+        if (deadline.timeIntervalSinceNow <= 0) return NO;
+        usleep(2000);
+    }
+}
+
+- (BOOL)waitForEnd:(double)seconds {
+    return [self waitUntil:^BOOL(RDPSession *e) { return e->ended > 0; } seconds:seconds];
+}
+
+/// Until the app is told the session is up and the server has it on the desktop; YES = both.
+- (BOOL)waitForSession {
+    [self waitUntil:^BOOL(RDPSession *e) { return e->connected > 0 || e->ended > 0; } seconds:20];
+    [_events->lock lock];
+    BOOL up = _events->connected > 0;
+    NSString *why = _events->reasonKey, *error = _events->error;
+    [_events->lock unlock];
+    if (!up) {
+        NSLog(@"Not connected: %@ (%@)", why, error);
+        return NO;
+    }
+    return rdptest_wait_for_desktop(_server, 10);
+}
+
+/// Input the engine sends before its side of the connection is through can be dropped on
+/// the way. Moves to 1,1 go out until the server has seen one, then everything is cleared:
+/// what the server reads from then on is what the test sent.
+- (BOOL)syncInput {
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+    RDPTestInput buffer[64];
+    for (;;) {
+        rdpcore_mouse_move(_core, 1, 1);
+        usleep(20000);
+        if (rdptest_take_input(_server, buffer, 64) > 0) break;
+        if (deadline.timeIntervalSinceNow <= 0) return NO;
+    }
+    usleep(100000);
+    while (rdptest_take_input(_server, buffer, 64) > 0) {}
+    return YES;
+}
+
+/// What the server received, waited for until `count` events are in.
+- (NSArray<NSString *> *)serverInput:(NSUInteger)count {
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+    RDPTestInput buffer[256];
+    while (lines.count < count && deadline.timeIntervalSinceNow > 0) {
+        int n = rdptest_take_input(_server, buffer, 256);
+        [lines addObjectsFromArray:render_input(buffer, n)];
+        if (n == 0) usleep(5000);
+    }
+    usleep(100000);   // anything more than expected shows up too
+    [lines addObjectsFromArray:render_input(buffer, rdptest_take_input(_server, buffer, 256))];
+    // Moves left over from syncInput.
+    while (lines.count && [lines.firstObject isEqualToString:@"mouse 0x0800 1,1"]) [lines removeObjectAtIndex:0];
+    return lines;
+}
+
+/// Whether the latest picture shows `bgra` (w x h, top row first) at x, y. Alpha is not
+/// compared: the desktop has none.
+- (BOOL)picture:(NSData *)bgra x:(int)x y:(int)y width:(int)w height:(int)h {
+    if (!_events->image || x + w > _events->imageWidth || y + h > _events->imageHeight) return NO;
+    const uint8_t *have = _events->image.bytes, *want = bgra.bytes;
+    for (int row = 0; row < h; row++)
+        for (int col = 0; col < w; col++) {
+            const uint8_t *a = have + (size_t)(y + row) * (size_t)_events->imageStride + (size_t)(x + col) * 4;
+            const uint8_t *b = want + ((size_t)row * w + col) * 4;
+            if (a[0] != b[0] || a[1] != b[1] || a[2] != b[2]) return NO;
+        }
+    return YES;
+}
+
+- (NSArray<NSString *> *)pointerEvents:(NSUInteger)count {
+    [self waitUntil:^BOOL(RDPSession *e) { return e->pointer.count >= count; } seconds:10];
+    usleep(100000);
+    [_events->lock lock];
+    NSArray<NSString *> *events = [_events->pointer copy];
+    [_events->lock unlock];
+    return events;
+}
+
+/// The session ends without the user asking, for `reasonKey`, and is not tried again.
+- (void)expectEnd:(NSString *)reasonKey {
+    XCTAssertTrue([self waitForEnd:20], @"the session did not end");
+    [_events->lock lock];
+    NSString *reason = _events->reasonKey, *error = _events->error;
+    NSArray *reconnecting = [_events->reconnecting copy];
+    [_events->lock unlock];
+    XCTAssertEqualObjects(reason, reasonKey, @"error: %@", error);
+    XCTAssertEqualObjects(reconnecting, @[]);
+}
+
+// MARK: - Coming up
+
+- (void)testTheSessionComesUpAtTheSizeAskedFor {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:^(SessionArgs *a) { a->width = 1024; a->height = 640; }];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertEqual(_events->width, 1024);
+    XCTAssertEqual(_events->height, 640);
+    RDPTestLogon logon;
+    XCTAssertTrue(rdptest_logon(_server, &logon));
+    XCTAssertEqual(logon.width, 1024);
+    XCTAssertEqual(logon.height, 640);
+
+    rdpcore_stop(_core);
+    XCTAssertTrue([self waitForEnd:10]);
+    XCTAssertNil(_events->error, @"closed by the user: nothing to report");
+    XCTAssertNil(_events->reasonKey);
+    XCTAssertEqualObjects(_events->reconnecting, @[]);
+}
+
+/// With TLS and no NLA the logon travels in the Client Info PDU, so the server sees exactly
+/// what the engine sent. INFO_AUTOLOGON is what tells Windows to use it instead of showing
+/// its own logon screen.
+- (void)testTheAccountReachesTheServer {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:^(SessionArgs *a) {
+        a->user = "Ana.Pop";
+        a->domain = "CORP";
+        a->password = "s3cret pa\xC8\x99\xC4\x83";   // ends in U+0219 U+0103, as UTF-8
+    }];
+    XCTAssertTrue([self waitForSession]);
+    RDPTestLogon logon;
+    XCTAssertTrue(rdptest_logon(_server, &logon));
+    XCTAssertEqualObjects(@(logon.user), @"Ana.Pop");
+    XCTAssertEqualObjects(@(logon.domain), @"CORP");
+    XCTAssertEqualObjects(@(logon.password), @"s3cret pașă");
+    XCTAssertTrue(logon.automatic, @"the server would ask for the password again");
+}
+
+- (void)testAPictureFromTheServerReachesTheApp {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    NSData *tile = pattern(24, 16, 0x31);
+    XCTAssertTrue(rdptest_paint(_server, 40, 30, 24, 16, tile.bytes));
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return [self picture:tile x:40 y:30 width:24 height:16]; }
+                          seconds:10], @"the picture never showed the tile");
+    // A second one elsewhere, the first one staying.
+    NSData *other = pattern(8, 8, 0xA0);
+    XCTAssertTrue(rdptest_paint(_server, 792, 592, 8, 8, other.bytes));
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) {
+        return [self picture:other x:792 y:592 width:8 height:8] && [self picture:tile x:40 y:30 width:24 height:16];
+    } seconds:10]);
+    XCTAssertEqual(_events->imageWidth, 800);
+    XCTAssertEqual(_events->imageHeight, 600);
+}
+
+// MARK: - Mouse and keyboard
+
+- (void)testMouseAndKeyboardReachTheServerAsWindowsReadsThem {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertTrue([self syncInput], @"no input reached the server");
+
+    rdpcore_mouse_move(_core, 100, 200);
+    for (int button = 1; button <= 3; button++) {
+        rdpcore_mouse_button(_core, button, true, 100, 200);
+        rdpcore_mouse_button(_core, button, false, 101, 201);
+    }
+    rdpcore_scroll(_core, -3, 50, 60);
+    rdpcore_scroll(_core, 1, 50, 60);
+    rdpcore_key_special(_core, RDPCORE_KEY_ENTER, true);
+    rdpcore_key_special(_core, RDPCORE_KEY_ENTER, false);
+    rdpcore_key_special(_core, RDPCORE_KEY_LEFT, true);
+    rdpcore_key_special(_core, RDPCORE_KEY_LEFT, false);
+    rdpcore_key_scancode(_core, 0x1D, false, true);    // Ctrl
+    rdpcore_key_scancode(_core, 0x2E, false, true);    // C
+    rdpcore_key_scancode(_core, 0x2E, false, false);
+    rdpcore_key_scancode(_core, 0x1D, false, false);
+    rdpcore_key_unicode(_core, 0x0103, true);          // ă
+    rdpcore_key_unicode(_core, 0x0103, false);
+
+    NSArray *expected = @[
+        @"mouse 0x0800 100,200",
+        @"mouse 0x9000 100,200", @"mouse 0x1000 101,201",
+        @"mouse 0xA000 100,200", @"mouse 0x2000 101,201",
+        @"mouse 0xC000 100,200", @"mouse 0x4000 101,201",
+        // Three notches down: two, then one, each a signed nine-bit rotation (-240, -120).
+        @"mouse 0x0310 50,60", @"mouse 0x0388 50,60",
+        @"mouse 0x0278 50,60",
+        @"key 0x1C down", @"key 0x1C up",
+        @"key 0x4B down ext", @"key 0x4B up ext",
+        @"key 0x1D down", @"key 0x2E down", @"key 0x2E up", @"key 0x1D up",
+        @"unicode 0x0103 down", @"unicode 0x0103 up",
+    ];
+    XCTAssertEqualObjects([self serverInput:expected.count], expected);
+}
+
+// MARK: - The pointer
+
+- (void)testThePointerShapesTheServerSends {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    NSData *arrow = pattern(32, 32, 0x10), *beam = pattern(16, 16, 0x80);
+
+    XCTAssertTrue(rdptest_pointer(_server, 0, 32, 32, 3, 5, arrow.bytes));
+    XCTAssertTrue(rdptest_cached_pointer(_server, 0));      // the same shape again: not passed on
+    XCTAssertTrue(rdptest_system_pointer(_server, true));
+    XCTAssertTrue(rdptest_cached_pointer(_server, 0));      // after the hidden one it is news again
+    XCTAssertTrue(rdptest_system_pointer(_server, false));
+    XCTAssertTrue(rdptest_pointer(_server, 1, 16, 16, 0, 0, beam.bytes));
+    XCTAssertTrue(rdptest_cached_pointer(_server, 1));
+    XCTAssertTrue(rdptest_cached_pointer(_server, 0));
+    XCTAssertTrue(rdptest_system_pointer(_server, true));   // marks the end
+
+    NSArray *expected = @[
+        @"shape 32x32 at 3,5", @"hidden", @"shape 32x32 at 3,5", @"default",
+        @"shape 16x16 at 0,0", @"shape 32x32 at 3,5", @"hidden",
+    ];
+    XCTAssertEqualObjects([self pointerEvents:expected.count], expected);
+    // The pixels as the server drew them: top row first, alpha straight (RDPClient
+    // premultiplies them itself).
+    XCTAssertEqualObjects(_events->pointerPixels, arrow);
+}
+
+// MARK: - Graphics pipeline on older Windows
+
+- (void)testAnOlderServerGetsTheSessionRedoneWithoutTheGraphicsPipeline {
+    [self startServer:(RDPTestServerOptions){ .modern = false }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return e->legacySuggested > 0; } seconds:5]);
+    usleep(200000);
+    XCTAssertEqual(_events->legacySuggested, 1);
+}
+
+- (void)testAWindows10ServerKeepsTheGraphicsPipeline {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    usleep(300000);
+    XCTAssertEqual(_events->legacySuggested, 0);
+}
+
+- (void)testASessionWithoutThePipelineIsNotToldAgain {
+    [self startServer:(RDPTestServerOptions){ .modern = false }];
+    [self connect:^(SessionArgs *a) { a->legacyGraphics = 1; }];
+    XCTAssertTrue([self waitForSession]);
+    usleep(300000);
+    XCTAssertEqual(_events->legacySuggested, 0);
+}
+
+// MARK: - The server changing things
+
+- (void)testTheServerChangingTheDesktopSize {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertTrue(rdptest_resize(_server, 1280, 720));
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return e->connected >= 2; } seconds:10]);
+    XCTAssertEqual(_events->width, 1280);
+    XCTAssertEqual(_events->height, 720);
+    // And it still paints, at the new size.
+    XCTAssertTrue(rdptest_wait_for_desktop(_server, 10));
+    NSData *tile = pattern(16, 16, 0x55);
+    XCTAssertTrue(rdptest_paint(_server, 1264, 704, 16, 16, tile.bytes));
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return [self picture:tile x:1264 y:704 width:16 height:16]; }
+                          seconds:10]);
+}
+
+// MARK: - How a session ends
+
+- (void)testSigningOutEndsTheSessionForGood {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertTrue(rdptest_end(_server, kErrorInfoLogoff));
+    [self expectEnd:@"RDP.Reason.SignedOut"];
+    usleep(500000);
+    XCTAssertEqual(rdptest_connections(_server), 1, @"a sign-out must not be reconnected");
+}
+
+/// Windows says why it ended a session (idle, taken over, an administrator) in a Set Error
+/// Info PDU, which it sends only to a client whose core data carries
+/// RNS_UD_CS_SUPPORT_ERRINFO_PDU (MS-RDPBCGR 2.2.5.1.1). Drop XCTExpectFailure once the
+/// engine asks for it.
+- (void)testTheEngineAsksWhyASessionEnds {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    RDPTestLogon logon;
+    XCTAssertTrue(rdptest_logon(_server, &logon));
+    XCTExpectFailureInBlock(kNoErrorInfo, ^{
+        XCTAssertTrue(logon.clientCapabilities & kSupportsErrorInfo, @"earlyCapabilityFlags 0x%04X",
+                      logon.clientCapabilities);
+    });
+}
+
+/// The other side of the test above: told nothing, the client reads the bare disconnect PDU as
+/// a sign-out, so all three end as "signed out". None of them is reconnected, which is right
+/// either way. Drop XCTExpectFailure once the engine asks why.
+- (void)testWhatTheServerSaysIsPassedOn {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    const struct { uint32_t info; NSString *key; } cases[] = {
+        { kErrorInfoIdleTimeout, @"RDP.Reason.IdleTimeout" },
+        { kErrorInfoTakenOver, @"RDP.Reason.TakenOver" },
+        { kErrorInfoByAdmin, @"RDP.Reason.ByAdmin" },
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        _events = [RDPSession new];
+        [self connect:nil];
+        XCTAssertTrue([self waitForSession]);
+        XCTAssertTrue(rdptest_end(_server, cases[i].info));
+        XCTAssertTrue([self waitForEnd:20], @"the session did not end");
+        [_events->lock lock];
+        NSString *reason = _events->reasonKey, *error = _events->error;
+        NSArray *reconnecting = [_events->reconnecting copy];
+        [_events->lock unlock];
+        NSString *expected = cases[i].key;
+        XCTExpectFailureInBlock(kNoErrorInfo, ^{
+            XCTAssertEqualObjects(reason, expected, @"error: %@", error);
+        });
+        XCTAssertEqualObjects(reconnecting, @[]);
+        [self close];
+    }
+    usleep(500000);
+    XCTAssertEqual(rdptest_connections(_server), 3, @"none of them is reconnected");
+}
+
+/// RDPView takes the "Reconnecting" notice down at the next picture, so a picture is what
+/// has to come through the new connection.
+- (void)testADroppedConnectionComesBackByItself {
+    [self startServer:(RDPTestServerOptions){ .modern = true, .hangUpFirstSession = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:20];
+    while (rdptest_activations(_server) < 2 && deadline.timeIntervalSinceNow > 0) usleep(5000);
+    XCTAssertEqual(rdptest_activations(_server), 2, @"the session did not come back");
+    XCTAssertEqual(rdptest_connections(_server), 2);
+    XCTAssertTrue(rdptest_wait_for_desktop(_server, 10));
+    // "Reconnecting" first, then "attempt 1 of 10".
+    XCTAssertEqualObjects(_events->reconnecting, (@[ @0, @1 ]));
+    XCTAssertEqual(_events->ended, 0, @"error: %@", _events->error);
+    RDPTestLogon logon;
+    XCTAssertTrue(rdptest_logon(_server, &logon));
+    XCTAssertEqualObjects(@(logon.user), @"tester");
+    NSData *tile = pattern(16, 16, 0x66);
+    XCTAssertTrue(rdptest_paint(_server, 0, 0, 16, 16, tile.bytes));
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return [self picture:tile x:0 y:0 width:16 height:16]; }
+                          seconds:10], @"no picture after the reconnect");
+}
+
+/// A server that takes every session and drops it straight after (the network between is
+/// fine; the session is not) is reconnected to at once, every time: each try "works", so the
+/// count of failed tries that would space them out and end them never grows. Drop
+/// XCTExpectFailure once the engine backs off.
+- (void)testAServerThatDropsEverySessionIsNotHammered {
+    [self startServer:(RDPTestServerOptions){ .modern = true, .hangUpEverySession = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return e->connected > 0 || e->ended > 0; } seconds:20]);
+    usleep(3000000);
+    const int connections = rdptest_connections(_server);
+    XCTExpectFailureInBlock(@"Every reconnect that gets through resets the engine's count of tries, "
+                            @"so a server that drops each session at once is reconnected to without pause", ^{
+        XCTAssertLessThanOrEqual(connections, 4, @"connections in three seconds");
+    });
+    // Closing the tab still ends it.
+    NSDate *asked = [NSDate date];
+    rdpcore_stop(_core);
+    XCTAssertTrue([self waitForEnd:10]);
+    XCTAssertLessThan(-asked.timeIntervalSinceNow, 3.0);
+    XCTAssertNil(_events->error);
+}
+
+// MARK: - Getting nowhere
+
+- (void)testAPortNothingListensOnIsUnreachable {
+    const int port = closed_port();
+    [self connect:^(SessionArgs *a) { a->port = port; }];
+    [self expectEnd:@"RDP.Reason.Unreachable"];
+}
+
+- (void)testAHostThatDoesNotExistIsNotFound {
+    [self connect:^(SessionArgs *a) { a->host = "no-such-host.invalid"; a->port = 3389; }];
+    [self expectEnd:@"RDP.Reason.HostNotFound"];
+}
+
+/// The connection is taken, then nothing is ever said: closing the tab must not wait for it.
+- (void)testAServerThatNeverAnswersCanStillBeClosed {
+    int listener = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in a = { .sin_len = sizeof a, .sin_family = AF_INET };
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t len = sizeof a;
+    XCTAssertTrue(listener >= 0 && bind(listener, (struct sockaddr *)&a, sizeof a) == 0 && listen(listener, 4) == 0 &&
+                  getsockname(listener, (struct sockaddr *)&a, &len) == 0);
+    const int port = ntohs(a.sin_port);
+    [self connect:^(SessionArgs *args) { args->port = port; }];
+    usleep(500000);   // the client now waits for the server's answer to its first PDU
+    NSDate *asked = [NSDate date];
+    rdpcore_stop(_core);
+    XCTAssertTrue([self waitForEnd:10]);
+    XCTAssertLessThan(-asked.timeIntervalSinceNow, 2.0, @"closing a tab must not wait for the server");
+    XCTAssertNil(_events->reasonKey, @"error: %@", _events->error);
+    close(listener);
+}
+
+@end
