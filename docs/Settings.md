@@ -42,4 +42,4 @@ The commands that can be run on a connection. See [External tools](External-Tool
 
 ## Language
 
-The interface is in English, French, Polish, Brazilian Portuguese, Romanian and Turkish. It follows the system language unless you pick one, and switches without a restart.
+The interface is in English, Czech, French, Polish, Brazilian Portuguese, Romanian and Turkish. It follows the system language unless you pick one, and switches without a restart.
