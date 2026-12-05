@@ -21,17 +21,8 @@ public struct OnePasswordCLI {
     /// Looks where Homebrew and the 1Password installer put op, then along PATH — which in an
     /// app started from the Finder is only the system's, so `path` can carry the shell's.
     public static func find(path: String? = ProcessInfo.processInfo.environment["PATH"],
-                            fixed: [String] = ["/opt/homebrew/bin", "/usr/local/bin"]) -> URL? {
-        let fromPath = (path ?? "").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
-        for dir in fixed + fromPath {
-            let candidate = URL(fileURLWithPath: dir).appendingPathComponent("op")
-            var isDir: ObjCBool = false
-            if FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isDir), !isDir.boolValue,
-               FileManager.default.isExecutableFile(atPath: candidate.path) {
-                return candidate
-            }
-        }
-        return nil
+                            fixed: [String] = Executables.homebrewDirectories) -> URL? {
+        Executables.find("op", path: path, fixed: fixed)
     }
 
     /// PATH as the user's shell has it. The shell is started as a terminal would start it,
