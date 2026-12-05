@@ -4,7 +4,7 @@
 
 SSH and Telnet tabs run the system's own `ssh` and `telnet` in a terminal inside the tab, so your `~/.ssh/config`, known hosts, keys and agent all apply as they do in Terminal.
 
-Telnet runs `/usr/bin/telnet`, which current macOS versions no longer include, so a Telnet connection does not open there for now.
+macOS no longer includes `telnet`; install it with `brew install telnet`. The app finds it where Homebrew puts it, and a Telnet tab says so when it is missing.
 
 A password stored for the connection is typed for you when `ssh` asks for it, once, while the session is signing in. Nothing extra needs installing for that.
 

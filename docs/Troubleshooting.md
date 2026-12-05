@@ -24,7 +24,7 @@
 
 ## SSH and Telnet
 
-**A Telnet connection does not open.** The app runs `/usr/bin/telnet`, which current macOS versions no longer include.
+**A Telnet tab says telnet was not found.** macOS no longer includes it. Install it with `brew install telnet`, then reconnect the tab.
 
 **The Option key types the wrong thing in the terminal.** Check **Use Option as Meta key** in Settings: off for layouts that type `@`, `[` or `{` with Option, on for Emacs-style Meta.
 

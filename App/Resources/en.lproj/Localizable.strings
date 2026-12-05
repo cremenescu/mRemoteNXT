@@ -529,3 +529,6 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.OnePasswordInstall" = "1. Install op, with Homebrew or from 1Password:";
 "Settings.OnePasswordIntegrate" = "2. In 1Password, Settings › Developer, turn on “Integrate with 1Password CLI”.";
 "Settings.OnePasswordAgent" = "3. For items that are SSH keys, turn on the SSH agent there as well.";
+
+/* Telnet tab when no telnet program is installed */
+"Telnet.NotFound" = "telnet was not found. macOS no longer includes it; install it with Homebrew: brew install telnet. Then reconnect this tab.";

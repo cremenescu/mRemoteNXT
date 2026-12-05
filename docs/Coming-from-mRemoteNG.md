@@ -27,7 +27,6 @@ mRemoteNXT reads and writes the same `confCons.xml`, so one file can be used on 
 - VNC: proxies are not supported; the clipboard carries text only.
 - External applications open graphical programs in their own window, not inside the tab.
 - `Panel` inheritance across several folder levels is partial.
-- Telnet needs `/usr/bin/telnet`, which current macOS versions no longer include.
 - Quick Connect (`ssh://user@host:port`) from the command line.
 - Schemas newer than 2.9 are untested.
 
