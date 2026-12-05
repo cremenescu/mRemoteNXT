@@ -25,19 +25,37 @@ For security issues, do **not** open a public issue. See
 Use the **Feature request** template. Be concrete about the problem
 you're trying to solve — that's more useful than just a wish-list item.
 
+## How changes land
+
+- `develop` is the default branch, where work happens. `main` holds exactly
+  the latest release.
+- Every change reaches `develop` through a pull request, the maintainer's own
+  included. Neither branch takes direct pushes, force pushes or deletions.
+- A pull request is built and tested before it is merged. Changes to how the
+  app connects or looks (RDP, VNC, SSH, the interface) are also tried in the
+  app first; tests, CI and documentation go in once the checks pass.
+- Pull requests with a tidy history are merged with a merge commit, so every
+  commit stays as written; pull requests with a messy history are squashed
+  into one commit.
+- A release is a pull request from `develop` to `main`, a tag on `main`, a
+  signed and notarized `.dmg` on the
+  [Releases](https://github.com/cremenescu/mRemoteNXT/releases) page and an
+  update offered in the app through Sparkle.
+
 ## Sending a pull request
 
 1. Build the project locally first — see [BUILD.md](BUILD.md).
-2. Keep the change focused: one feature or fix per PR. Easier to review,
+2. Branch from `develop`, and name the branch after the change:
+   `fix/<area>-<what>`, `feat/…`, `docs/…`, `test/…`, `ci/…` or `deps/…`,
+   for example `fix/rdp-no-password`.
+3. Keep the change focused: one feature or fix per PR. Easier to review,
    easier to revert if something breaks.
-3. Commit messages: use the
-   [Conventional Commits](https://www.conventionalcommits.org/) style
-   already used in this repo. Examples in `git log`:
-   - `feat: add VNC protocol support`
-   - `fix: HelpView crash when no LanguageManager in environment`
-   - `docs: clarify install steps in README`
-   - `build: bundle libssh2 in the .dmg`
-4. Follow the existing code conventions:
+4. Commit messages: a subject that names the area and says what the change
+   does, then a body that says why. Examples from `git log`:
+   - `RDP sound: keep the queue fed, so sound plays past the first pause`
+   - `VNC engine: certificates checked by IP address too, and TLS failures without log noise`
+   - `README: credentials from 1Password`
+5. Follow the existing code conventions:
    - Identifiers in English, comments in English.
    - SPDX license header at the top of every new source file:
      `// SPDX-License-Identifier: GPL-2.0-or-later`
@@ -46,10 +64,12 @@ you're trying to solve — that's more useful than just a wish-list item.
      `App/Resources/en.lproj/Localizable.strings`. English is the source of
      truth; the other languages fall back to it for any key they are missing,
      so adding a key does not break them.
-5. Run the app locally and make sure your change actually works in the
-   bundle (not just in unit tests).
-6. Open the PR against `main` with a short description of what changed
-   and why.
+6. Run the app locally and make sure your change actually works in the
+   bundle (not just in unit tests). A change to the RDP or VNC engine should
+   also pass the engine tests:
+   `xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests`.
+7. Open the PR against `develop` with a short description of what changed,
+   why, and how you tested it.
 
 I review PRs personally and won't always be fast. If a PR sits for more
 than a couple of weeks, ping me on the PR or by email
@@ -63,7 +83,7 @@ Adding a language is one folder and no code.
    `App/Resources/<code>.lproj/Localizable.strings`, where `<code>` is the
    two-letter language code (`tr`, `de`, `es`).
 2. Translate the values on the right of each `=`. Leave the keys alone.
-3. Open a pull request.
+3. Open a pull request against `develop`.
 
 That is the whole procedure. The app discovers the languages in its bundle at
 runtime, so the new one appears in Settings by itself, listed under its own
