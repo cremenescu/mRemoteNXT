@@ -41,6 +41,11 @@ you're trying to solve — that's more useful than just a wish-list item.
   signed and notarized `.dmg` on the
   [Releases](https://github.com/cremenescu/mRemoteNXT/releases) page and an
   update offered in the app through Sparkle.
+- The documentation lives in `docs/` and changes through pull requests like the
+  code. Before a release it is brought up to date with what the release
+  changes. After a merge into `develop` a workflow copies it to the
+  [Wiki](https://github.com/cremenescu/mRemoteNXT/wiki), which is only a mirror:
+  edit `docs/`, not the Wiki.
 
 ## Sending a pull request
 
