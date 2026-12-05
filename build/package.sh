@@ -70,14 +70,16 @@ xcodegen generate >/dev/null
 echo "==> Building Release (sign mode: $SIGN_MODE)"
 if [ "$SIGN_MODE" = "developer-id" ]; then
     # Build unsigned; we sign by hand after install_name_tool surgery anyway.
+    # SwiftTerm runs a build tool plugin (SwiftTermBuildInfoPlugin); xcodebuild refuses an
+    # unapproved plugin outside the Xcode UI, so it is let through here as it is in CI.
     # Hardened Runtime is enabled at codesign time via --options runtime.
     xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
-      -configuration Release -derivedDataPath "$BUILD_DIR" \
+      -configuration Release -derivedDataPath "$BUILD_DIR" -skipPackagePluginValidation \
       CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES \
       build >/dev/null
 else
     xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
-      -configuration Release -derivedDataPath "$BUILD_DIR" \
+      -configuration Release -derivedDataPath "$BUILD_DIR" -skipPackagePluginValidation \
       CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES \
       build >/dev/null
 fi
