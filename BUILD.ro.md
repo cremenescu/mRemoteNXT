@@ -36,6 +36,10 @@ xcodegen generate
 Asta produce `mRemoteNXT.xcodeproj` din `project.yml` + `Package.swift`.
 Re-ruleaza ori de cate ori adaugi/sterge fisiere in `App/`.
 
+Din proiectul generat doar
+`project.xcworkspace/xcshareddata/swiftpm/Package.resolved` e in git. El fixeaza
+versiunile SwiftTerm si Sparkle, iar `xcodegen generate` il lasa neatins.
+
 ## 3. Build
 
 ### Din linia de comanda

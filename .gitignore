@@ -2,7 +2,16 @@
 .build/
 .build-xcode/
 DerivedData/
-*.xcodeproj/
+# XcodeGen writes the project from project.yml. Only the package versions Xcode resolved
+# are kept, so every build gets the same SwiftTerm and Sparkle.
+*.xcodeproj/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/
+mRemoteNXT.xcodeproj/project.xcworkspace/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/
+mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 *.app/
 *.dmg
 

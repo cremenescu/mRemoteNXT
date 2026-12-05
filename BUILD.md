@@ -36,6 +36,10 @@ xcodegen generate
 This produces `mRemoteNXT.xcodeproj` from `project.yml` + `Package.swift`.
 Re-run it whenever you add or remove files in `App/`.
 
+Of the generated project only
+`project.xcworkspace/xcshareddata/swiftpm/Package.resolved` is in git. It pins
+SwiftTerm and Sparkle, and `xcodegen generate` leaves it as it is.
+
 ## 3. Build
 
 ### Command line
