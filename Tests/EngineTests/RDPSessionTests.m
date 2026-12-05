@@ -23,6 +23,8 @@
 enum {
     kErrorInfoByAdmin = 0x01, kErrorInfoIdleTimeout = 0x03, kErrorInfoTakenOver = 0x05,
     kErrorInfoLogoff = 0x0C,
+    // Not defined by FreeRDP (3.34); Windows sends them when it shuts down or restarts.
+    kErrorInfoServerShutdown = 0x19, kErrorInfoServerReboot = 0x1A,
     kKeyExtended = 0x0100, kKeyRelease = 0x8000,
     kSupportsErrorInfo = 0x0001,   // RNS_UD_CS_SUPPORT_ERRINFO_PDU, client core data
 };
@@ -573,6 +575,8 @@ static NSData *pattern(int width, int height, uint8_t seed) {
         { kErrorInfoIdleTimeout, @"RDP.Reason.IdleTimeout" },
         { kErrorInfoTakenOver, @"RDP.Reason.TakenOver" },
         { kErrorInfoByAdmin, @"RDP.Reason.ByAdmin" },
+        { kErrorInfoServerShutdown, @"RDP.Reason.ServerShutdown" },
+        { kErrorInfoServerReboot, @"RDP.Reason.ServerReboot" },
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         _events = [RDPSession new];
@@ -589,7 +593,8 @@ static NSData *pattern(int width, int height, uint8_t seed) {
         [self close];
     }
     usleep(500000);
-    XCTAssertEqual(rdptest_connections(_server), 3, @"none of them is reconnected");
+    XCTAssertEqual(rdptest_connections(_server), (int)(sizeof cases / sizeof cases[0]),
+                   @"none of them is reconnected");
 }
 
 /// RDPView takes the "Reconnecting" notice down at the next picture, so a picture is what
