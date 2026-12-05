@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: mailto:razvan@cremenescu.ro
+    url: https://github.com/cremenescu/mRemoteNXT/security/advisories/new
     about: Please report security issues privately, NOT via public issues. See SECURITY.md.
   - name: General question or feedback
     url: mailto:razvan@cremenescu.ro

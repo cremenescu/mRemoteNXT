@@ -152,6 +152,14 @@ install required — FreeRDP and friends are bundled inside the app.
 See [BUILD.md](BUILD.md). Requires Xcode, Homebrew, `freerdp`,
 `xcodegen`. Run `./build/package.sh` to produce your own `.dmg`.
 
+## Contributing
+
+Bug reports, translations and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md)
+has the details. Work happens on `develop`, the default branch, and every change reaches
+it through a pull request, the maintainer's own included. `main` holds exactly the latest
+release: at release time `develop` goes into it through a pull request, and the release is
+tagged there.
+
 ## License
 
 **GPL-2.0-or-later**. See [LICENSE](LICENSE).

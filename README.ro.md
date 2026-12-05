@@ -129,6 +129,14 @@ App-ul e **semnat cu Developer ID si notarizat de Apple**, deci porneste
 fara niciun warning Gatekeeper si fara workaround cu `xattr`. Pentru build
 local vezi [BUILD.md](BUILD.md).
 
+## Cum contribui
+
+Rapoartele de bug, traducerile si pull request-urile sunt binevenite; detaliile sunt in
+[CONTRIBUTING.md](CONTRIBUTING.md). Lucrul se face pe `develop`, ramura implicita, iar
+orice schimbare ajunge acolo printr-un pull request, inclusiv cele ale autorului. `main`
+are exact ultimul release: la release, `develop` intra in `main` printr-un pull request,
+iar tag-ul se pune acolo.
+
 ## Licenta
 
 **GPL-2.0-or-later**. Vezi [LICENSE](LICENSE).
