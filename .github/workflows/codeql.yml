@@ -1,0 +1,57 @@
+# CodeQL over the C code: the RDP and VNC engines (App/RDP, App/VNC) and LibVNCClient
+# (Vendor/libvncclient), as the app build compiles them. Alerts go to the Security tab.
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  schedule:
+    - cron: "29 4 * * 2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze C
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: c-cpp
+          build-mode: manual
+
+      - name: Build the app
+        run: >-
+          xcodebuild build -project mRemoteNXT.xcodeproj -scheme mRemoteNXT
+          -configuration Debug -derivedDataPath .build-codeql
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+          COMPILER_INDEX_STORE_ENABLE=NO
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:c-cpp

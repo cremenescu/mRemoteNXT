@@ -1,0 +1,79 @@
+# Area labels, set by .github/workflows/labels.yml from the files a pull request touches.
+# A pull request can get several; the release notes put it under the first section whose
+# label it carries (.github/release.yml).
+
+rdp:
+  - changed-files:
+      - any-glob-to-any-file:
+          - App/RDP/**
+          - App/RDPView.swift
+          - App/RDPLaunch.swift
+          - Tests/EngineTests/RDP*
+
+vnc:
+  - changed-files:
+      - any-glob-to-any-file:
+          - App/VNC/**
+          - App/VNCView.swift
+          - Vendor/libvncclient/**
+          - Tests/EngineTests/VNC*
+
+ssh:
+  - changed-files:
+      - any-glob-to-any-file:
+          - App/TerminalView.swift
+          - App/TerminalThemes.swift
+
+ui:
+  - changed-files:
+      - all-globs-to-any-file:
+          - App/*.swift
+          - "!App/RDPView.swift"
+          - "!App/RDPLaunch.swift"
+          - "!App/VNCView.swift"
+          - "!App/TerminalView.swift"
+          - "!App/TerminalThemes.swift"
+  - changed-files:
+      - any-glob-to-any-file:
+          - App/Resources/Icons/**
+          - mRemoteNXT.icon/**
+
+translations:
+  - changed-files:
+      - any-glob-to-any-file:
+          - App/Resources/*.lproj/**
+
+build:
+  - changed-files:
+      - any-glob-to-any-file:
+          - project.yml
+          - Package.swift
+          - build/**
+          - .gitignore
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/Package.resolved"
+          - build/homebrew-versions.txt
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - Tests/**
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/workflows/**
+          - .github/dependabot.yml
+          - .github/labeler.yml
+          - .github/renovate.json
+          - scripts/check-*
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.md"
+          - NOTICE
+          - .github/ISSUE_TEMPLATE/**

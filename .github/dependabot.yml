@@ -1,0 +1,16 @@
+# Dependabot keeps the GitHub Actions in .github/workflows current, one pull request a week
+# for all of them. The Swift packages are Renovate's (.github/renovate.json); FreeRDP,
+# OpenSSL and jpeg-turbo are checked by CI against build/homebrew-versions.txt.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [ci, dependencies]
+    commit-message:
+      prefix: CI
