@@ -617,14 +617,13 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
 }
 
 /// The whole UltraVNC MS-Logon II exchange, the server's arithmetic done with 64-bit
-/// integers. Fails today: LibVNCClient works the exchange out with OpenSSL's Diffie-Hellman,
-/// and OpenSSL 3 refuses a modulus under 512 bits ("modulus too small"), so the client gives
-/// up before it answers and the user is told the logon failed. Drop XCTExpectFailure once
-/// the logon works.
+/// integers. The modulus is the largest 64-bit prime, so sums inside the client's arithmetic
+/// go past 64 bits. (LibVNCClient used OpenSSL's Diffie-Hellman here, which OpenSSL 3 refuses
+/// for a modulus under 512 bits: the logon failed before the account was sent.)
 - (void)testMSLogonIISendsTheAccountEncrypted {
-    XCTExpectFailure(@"OpenSSL 3 refuses the 64-bit Diffie-Hellman that MS-Logon II is built on");
     static const uint64_t gen = 5, mod = 0xFFFFFFFFFFFFFFC5ull, secret = 0x2F6A93C15D7E0B48ull;
     __block NSString *user, *password;
+    __block uint64_t clientHalf = 0;
     [self serve:^(FakeVNC *s) {
         char version[13];
         uint8_t chosen = 0, numbers[24], pub[8], name[256], pass[64], key[8];
@@ -636,6 +635,7 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
         if (!fakevnc_send(s, numbers, sizeof numbers)) return;
         if (!fakevnc_recv(s, pub, 8) || !fakevnc_recv(s, name, sizeof name) || !fakevnc_recv(s, pass, sizeof pass))
             return;
+        clientHalf = get_be64(pub);
         put_be64(key, powmod64(get_be64(pub), secret, mod));
         NSData *n = mslogon_decrypt(key, name, sizeof name), *p = mslogon_decrypt(key, pass, sizeof pass);
         user = n ? c_field(n.bytes, n.length) : nil;
@@ -654,6 +654,33 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertTrue(fakevnc_wait(_server, 10));
     XCTAssertEqualObjects(user, @"tester");
     XCTAssertEqualObjects(password, @"pa55word");
+    XCTAssertGreaterThan(clientHalf, 1ull, @"the client's secret exponent came out as 0");
+    XCTAssertLessThan(clientHalf, mod);
+}
+
+/// A modulus of 0 or 1 makes the exchange meaningless (0 would divide by zero): the client
+/// stops there, before the account goes out.
+- (void)testMSLogonIIRefusesAModulusBelowTwo {
+    __block BOOL sentAccount = NO;
+    [self serve:^(FakeVNC *s) {
+        char version[13];
+        uint8_t chosen = 0, numbers[24] = { 0 }, pub[8];
+        const uint8_t types[] = { 113 };
+        if (!fakevnc_version(s, "RFB 003.008\n", version) || !fakevnc_offer(s, types, 1, &chosen)) return;
+        put_be64(numbers, 5);   // the modulus (bytes 8-15) stays 0
+        put_be64(numbers + 16, 3);
+        if (!fakevnc_send(s, numbers, sizeof numbers)) return;
+        sentAccount = fakevnc_recv(s, pub, 8);
+    }];
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->auth = VNCCORE_AUTH_WINDOWS;
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertTrue([self waitForEnd:10]);
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertFalse(sentAccount);
+    XCTAssertEqual(_events->connected, 0);
 }
 
 - (void)testMacWithoutAccountNameNeedsOne {

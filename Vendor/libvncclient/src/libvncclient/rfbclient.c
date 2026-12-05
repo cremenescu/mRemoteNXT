@@ -695,23 +695,29 @@ rfbPowM64(uint64_t b, uint64_t e, uint64_t m)
 static rfbBool
 HandleUltraMSLogonIIAuth(rfbClient *client)
 {
-  uint8_t gen[8], mod[8], resp[8], pub[8], priv[8];
-  uint8_t username[256], password[64], key[8];
+  /* mRemoteNXT: the Diffie-Hellman is worked out with 64-bit integers, as HandleMSLogonAuth
+   * does, rather than with dh_generate_keypair and dh_compute_shared_key. UltraVNC's numbers
+   * are 64-bit, and OpenSSL 3 refuses a modulus under 512 bits ("modulus too small"), so
+   * the logon failed before the account was sent. */
+  uint64_t gen, mod, resp, priv = 0, pub, key;
+  uint8_t username[256], password[64];
   rfbCredential *cred;
 
-  if (!ReadFromRFBServer(client, (char *)gen, sizeof(gen))) return FALSE;
-  if (!ReadFromRFBServer(client, (char *)mod, sizeof(mod))) return FALSE;
-  if (!ReadFromRFBServer(client, (char *)resp, sizeof(resp))) return FALSE;
-
-  if(!dh_generate_keypair(priv, pub, gen, sizeof(gen), mod, sizeof(priv))) {
-      rfbClientErr("HandleUltraMSLogonIIAuth: generating keypair failed\n");
+  if (!ReadFromRFBServer(client, (char *)&gen, 8)) return FALSE;
+  if (!ReadFromRFBServer(client, (char *)&mod, 8)) return FALSE;
+  if (!ReadFromRFBServer(client, (char *)&resp, 8)) return FALSE;
+  gen = rfbClientSwap64IfLE(gen);
+  mod = rfbClientSwap64IfLE(mod);
+  resp = rfbClientSwap64IfLE(resp);
+  if (mod < 2) {
+      rfbClientErr("HandleUltraMSLogonIIAuth: the server sent a modulus below 2\n");
       return FALSE;
   }
 
-  if(!dh_compute_shared_key(key, priv, resp, mod, sizeof(key))) {
-      rfbClientErr("HandleUltraMSLogonIIAuth: creating shared key failed\n");
-      return FALSE;
-  }
+  random_bytes(&priv, sizeof(priv));
+  /* rfbMulM64 keeps its results below the modulus only when its inputs are. */
+  pub = rfbClientSwap64IfLE(rfbPowM64(gen % mod, priv, mod));
+  key = rfbClientSwap64IfLE(rfbPowM64(resp % mod, priv, mod));
 
   if (!client->GetCredential)
   {
@@ -733,10 +739,10 @@ HandleUltraMSLogonIIAuth(rfbClient *client)
   strncpy((char *)password, cred->userCredential.password, sizeof(password)-1);
   FreeUserCredential(cred);
 
-  rfbClientEncryptBytes2(username, sizeof(username), (unsigned char *)key);
-  rfbClientEncryptBytes2(password, sizeof(password), (unsigned char *)key);
+  rfbClientEncryptBytes2(username, sizeof(username), (unsigned char *)&key);
+  rfbClientEncryptBytes2(password, sizeof(password), (unsigned char *)&key);
 
-  if (!WriteToRFBServer(client, (char *)pub, sizeof(pub))) return FALSE;
+  if (!WriteToRFBServer(client, (char *)&pub, 8)) return FALSE;
   if (!WriteToRFBServer(client, (char *)username, sizeof(username))) return FALSE;
   if (!WriteToRFBServer(client, (char *)password, sizeof(password))) return FALSE;
 
