@@ -100,6 +100,9 @@ typedef struct {
     RDPCore *core;
 } mrngContext;
 
+// What a connection lacked when FreeRDP asked for its account (RDPCore.missingAccount).
+enum { MRNG_HAS_ACCOUNT, MRNG_NO_PASSWORD, MRNG_NO_USER };
+
 struct RDPCore {
     rdpContext *context; // created by freerdp_client_context_new
     pthread_t thread;
@@ -150,6 +153,7 @@ struct RDPCore {
     ULONGLONG reconnectedAt;       // GetTickCount64() when the last one got through, 0 = never
     bool pauseBeforeTry;           // the session that came back dropped again straight away
     bool keptDropping;             // gave up on sessions that dropped each time they came back
+    int missingAccount;            // MRNG_NO_PASSWORD / MRNG_NO_USER: why it stopped signing in
     const void *lastPointer;       // last shape handed up, to skip repeats
 
     RDPCoreCallbacks cb;
@@ -238,6 +242,48 @@ static SSIZE_T mrng_retry_dialog(freerdp *instance, const char *what, size_t cur
         if (!mrng_pause(core, reconnectPauseMs)) return -1;
     }
     return reconnectPauseMs;
+}
+
+// FreeRDP asks here for the account: with Network Level Authentication, RDSTLS or an RD
+// Gateway when the connection lacks a user name or password, and with TLS or Standard RDP
+// Security every time. The app has no window to ask in, and FreeRDP's own prompt reads a
+// terminal the app does not have, so a missing account ends the connection with a sentence
+// that says what to add. Without NLA nothing is missing: Windows signs in on its own screen.
+static BOOL mrng_authenticate_ex(freerdp *instance, char **username, char **password, char **domain,
+                                 rdp_auth_reason reason) {
+    (void)domain;
+    RDPCore *core = coreFromContext(instance->context);
+    switch (reason) {
+    case AUTH_TLS:
+    case AUTH_RDP:
+        return TRUE;
+    case AUTH_NLA:
+    case AUTH_RDSTLS:
+    case GW_AUTH_HTTP:
+    case GW_AUTH_RDG:
+    case GW_AUTH_RPC:
+        if (!*password || !**password) {
+            if (core) core->missingAccount = MRNG_NO_PASSWORD;
+            return FALSE;
+        }
+        if (!*username || !**username) {
+            if (core) core->missingAccount = MRNG_NO_USER;
+            return FALSE;
+        }
+        return TRUE;
+    default:
+        return FALSE;   // a smart card or FIDO PIN, which the app does not offer
+    }
+}
+
+// The sentence for a connection that ended on FreeRDP's error err: what the connection
+// lacked, when that is why it stopped, else the error's own.
+static const char *mrng_end_key(RDPCore *core, UINT32 err) {
+    switch (core->missingAccount) {
+    case MRNG_NO_PASSWORD: return "RDP.Reason.NoPassword";
+    case MRNG_NO_USER: return "RDP.Reason.NoUser";
+    default: return mrng_reason_key(err);
+    }
 }
 
 static BOOL mrng_window_events(freerdp *instance) {
@@ -707,7 +753,9 @@ static void *thread_proc(void *arg) {
         const char *name = freerdp_get_last_error_name(err);
         char msg[256];
         snprintf(msg, sizeof(msg), "Connection failed: %s", name ? name : "unknown");
-        notifyDisconnected(core, msg, mrng_reason_key(err));
+        // A missing account is said in full by the sentence; FreeRDP's code for it,
+        // ERRCONNECT_CONNECT_CANCELLED, would only suggest someone cancelled.
+        notifyDisconnected(core, core->missingAccount ? NULL : msg, mrng_end_key(core, err));
         return NULL;
     }
 
@@ -748,7 +796,7 @@ static void *thread_proc(void *arg) {
     char buf[256];
     if (!core->stopRequested) {
         UINT32 err = freerdp_get_last_error(core->context);
-        key = core->keptDropping ? "RDP.Reason.Closed" : mrng_reason_key(err);
+        key = core->keptDropping ? "RDP.Reason.Closed" : mrng_end_key(core, err);
         if (err != FREERDP_ERROR_SUCCESS) {
             const char *name = freerdp_get_last_error_name(err);
             snprintf(buf, sizeof(buf), "Disconnected: %s", name ? name : "unknown");
@@ -774,6 +822,7 @@ static BOOL mrng_client_new(freerdp *instance, rdpContext *context) {
     instance->VerifyChangedCertificateEx = mrng_verify_changed_cert_ex;
     instance->PresentGatewayMessage = mrng_present_gateway_message;
     instance->RetryDialog = mrng_retry_dialog;
+    instance->AuthenticateEx = mrng_authenticate_ex;
     PubSub_SubscribeChannelConnected(context->pubSub, on_channel_connected);
     PubSub_SubscribeChannelDisconnected(context->pubSub, on_channel_disconnected);
     return TRUE;

@@ -433,6 +433,8 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "RDP.Reason.Unreachable" = "Calculatorul nu a raspuns pe portul de Remote Desktop — e oprit sau il blocheaza un firewall.";
 "RDP.Reason.TLS" = "Conexiunea securizata cu calculatorul nu a putut fi stabilita.";
 "RDP.Reason.Closed" = "Serverul a inchis sesiunea.";
+"RDP.Reason.NoPassword" = "Serverul cere o parola, iar conexiunea nu are.";
+"RDP.Reason.NoUser" = "Serverul cere un user, iar conexiunea nu are.";
 "VNC.Connecting" = "Conectare la %@…";
 "VNC.Reason.HostNotFound" = "Numele host-ului nu a putut fi gasit.";
 "VNC.Reason.Unreachable" = "Calculatorul nu a raspuns pe portul VNC — e oprit, nu ruleaza un server VNC sau il blocheaza un firewall.";

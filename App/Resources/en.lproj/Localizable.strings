@@ -431,6 +431,8 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "RDP.Reason.Unreachable" = "The computer did not answer on its Remote Desktop port — it is off, or a firewall is in the way.";
 "RDP.Reason.TLS" = "The secure connection to the computer could not be set up.";
 "RDP.Reason.Closed" = "The server closed the session.";
+"RDP.Reason.NoPassword" = "The server asks for a password, and the connection has none.";
+"RDP.Reason.NoUser" = "The server asks for a user name, and the connection has none.";
 "VNC.Connecting" = "Connecting to %@…";
 "VNC.Reason.HostNotFound" = "That host name could not be found.";
 "VNC.Reason.Unreachable" = "The computer did not answer on its VNC port — it is off, no VNC server is running, or a firewall is in the way.";

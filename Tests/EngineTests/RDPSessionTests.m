@@ -393,6 +393,19 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     XCTAssertTrue(logon.automatic, @"the server would ask for the password again");
 }
 
+/// The test server takes TLS, as a Windows with Network Level Authentication off does: there
+/// the session comes up without a password, at Windows' own sign-in screen, and the server is
+/// not asked to sign in by itself.
+- (void)testWithoutAPasswordWindowsOwnSignInComesUp {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:^(SessionArgs *a) { a->password = NULL; }];
+    XCTAssertTrue([self waitForSession]);
+    RDPTestLogon logon;
+    XCTAssertTrue(rdptest_logon(_server, &logon));
+    XCTAssertEqualObjects(@(logon.user), @"tester");
+    XCTAssertFalse(logon.automatic);
+}
+
 - (void)testAPictureFromTheServerReachesTheApp {
     [self startServer:(RDPTestServerOptions){ .modern = true }];
     [self connect:nil];
