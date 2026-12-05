@@ -731,6 +731,7 @@ struct VNCContainer: NSViewRepresentable {
         // it is shown.
         let host = SessionHostView(content: view, hiddenSizing: .whenActive)
         host.isActive = isActive
+        SessionFullScreen.register(host, for: session.id)
         return host
     }
 
@@ -739,9 +740,10 @@ struct VNCContainer: NSViewRepresentable {
         view.ensureStarted()
         view.fits = session.vncFitsNow
         view.viewOnly = session.vncViewOnlyNow
-        view.isActiveTab = isActive
+        // A session out in full screen is on screen whichever tab is picked here.
+        view.isActiveTab = isActive || host.isLent
         host.isActive = isActive
-        guard isActive else { return }
+        guard isActive, !host.isLent else { return }
         DispatchQueue.main.async {
             guard let w = view.window else { return }
             // Don't steal focus while the user is typing in a text field (e.g. search).

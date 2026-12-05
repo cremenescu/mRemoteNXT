@@ -143,8 +143,13 @@ final class AppModel: ObservableObject {
     private var extendingSelection = false
     @Published var searchText: String = ""
     @Published var sessions: [Session] = [] {
-        didSet { persistSessionState() }
+        didSet {
+            persistSessionState()
+            SessionFullScreen.sessionsChanged(in: self)
+        }
     }
+    /// Sessions out of their tabs, each alone in full screen; kept by SessionFullScreen.
+    @Published var fullScreenSessionIDs: Set<UUID> = []
     @Published var selectedSessionID: UUID? {
         didSet {
             // Whatever changed the tab — a click, a shortcut, a closed tab — the preview of
@@ -1247,6 +1252,8 @@ final class AppModel: ObservableObject {
 
     func sessionEnded(_ id: UUID) {
         endedSessions.insert(id)
+        // Back in its tab, with the reason it ended on it and Reconnect in the tab's menu.
+        SessionFullScreen.leave(id)
     }
 
     func connect(_ node: MRNGNode) {
@@ -1280,6 +1287,7 @@ final class AppModel: ObservableObject {
         selectedSessionID = session.id
         selectedPanel = session.panel
         startReading(session)
+        if opensInFullScreen(session) { SessionFullScreen.request(session.id, model: self) }
     }
 
     /// Distinct panels (in first-seen order) among the currently open sessions.
@@ -1309,6 +1317,29 @@ final class AppModel: ObservableObject {
         beforeFullScreen = nil
         sidebarVisibility = saved.sidebar
         tabBarsHidden = saved.tabBarsHidden
+    }
+
+    /// The tab menu's Full screen: one session alone in a Space of its own, or back in its
+    /// tab. The window's own full screen above takes every tab along; this takes one.
+    func setFullScreen(_ session: Session, _ on: Bool) {
+        if on {
+            SessionFullScreen.request(session.id, model: self)
+        } else {
+            SessionFullScreen.leave(session.id)
+        }
+    }
+
+    /// A connection set to Full screen (mRemoteNG's Fullscreen resolution, or screen mode 2
+    /// in an .rdp file) opens that way, and goes back to it on every reconnect.
+    private func opensInFullScreen(_ session: Session) -> Bool {
+        session.kind == .rdp && session.node.resolution == "Fullscreen"
+    }
+
+    /// Brings a session's tab forward, in its panel.
+    func showSession(_ id: UUID) {
+        guard let session = sessions.first(where: { $0.id == id }) else { return }
+        selectedSessionID = id
+        selectedPanel = session.panel
     }
 
     /// The next or previous tab, in the order the tab bars show them, panels included —
@@ -1352,6 +1383,8 @@ final class AppModel: ObservableObject {
     /// `fromFile`: logons to take from the file although they are in 1Password.
     func reconnect(_ session: Session, fromFile: Set<LogonPart> = []) {
         guard let idx = sessions.firstIndex(where: { $0.id == session.id }) else { return }
+        // A session out in full screen goes back out once it is connected again.
+        let wasOut = SessionFullScreen.isOut(session.id)
         stopReading(session.id)
         // The password is read again, from the node or from 1Password, instead of reusing the
         // one captured when the tab was first opened. Editing the credentials of a failed
@@ -1375,6 +1408,7 @@ final class AppModel: ObservableObject {
         selectedSessionID = fresh.id
         selectedPanel = fresh.panel
         startReading(fresh)
+        if wasOut || opensInFullScreen(fresh) { SessionFullScreen.request(fresh.id, model: self) }
     }
 
     func duplicate(_ session: Session) {

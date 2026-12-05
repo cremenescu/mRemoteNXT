@@ -452,6 +452,10 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Context.VNCScale" = "Scalare";
 "Context.VNCViewOnly" = "Doar vizualizare";
 "Context.ConnectionInfo" = "Informatii conexiune…";
+"Context.FullScreen" = "Full screen";
+"FullScreen.Away" = "In full screen";
+"FullScreen.AwayNote" = "Sesiunea are un Space al ei. ⌃⌘F acolo o aduce inapoi in acest tab, la fel si butonul de mai jos.";
+"FullScreen.BringBack" = "Adu-o inapoi";
 "Info.Title" = "Informatii conexiune — %@";
 "Info.Copy" = "Copiaza";
 "Info.Computer" = "Calculator";

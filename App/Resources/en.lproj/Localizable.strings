@@ -450,6 +450,10 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Context.VNCScale" = "Scale to fit";
 "Context.VNCViewOnly" = "View only";
 "Context.ConnectionInfo" = "Connection Info…";
+"Context.FullScreen" = "Full screen";
+"FullScreen.Away" = "In full screen";
+"FullScreen.AwayNote" = "This session has a Space of its own. ⌃⌘F there brings it back to this tab, and so does the button below.";
+"FullScreen.BringBack" = "Bring it back";
 "Info.Title" = "Connection Info — %@";
 "Info.Copy" = "Copy";
 "Info.Computer" = "Computer";

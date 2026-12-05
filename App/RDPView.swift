@@ -261,8 +261,9 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         case "SmartSize":
             return .smart
         case "Fullscreen":
-            // What mstsc would take for the whole screen: the screen's pixels. Shown scaled in
-            // a tab, 1:1 once the window is in full screen.
+            // What mstsc would take for the whole screen: the screen's pixels, 1:1 in full
+            // screen, where the session goes by itself as it opens (SessionFullScreen). Shown
+            // scaled once it is brought back to its tab.
             let screen = window?.screen ?? NSScreen.main
             let s = screen?.backingScaleFactor ?? 2
             let f = screen?.frame.size ?? CGSize(width: 1920, height: 1080)
@@ -879,17 +880,19 @@ struct RDPContainer: NSViewRepresentable {
         view.isActiveTab = isActive
         let host = SessionHostView(content: view, hiddenSizing: .whenSettled)
         host.isActive = isActive
+        SessionFullScreen.register(host, for: session.id)
         return host
     }
 
     func updateNSView(_ host: SessionHostView<RDPNSView>, context: Context) {
         let view = host.content
         view.ensureStarted()
-        // Only the tab on screen may set the cursor or hear the mouse.
-        view.isActiveTab = isActive
+        // Only the session on screen may set the cursor or hear the mouse: the tab on screen,
+        // or a session out in full screen, whichever tab is picked here.
+        view.isActiveTab = isActive || host.isLent
         // The host sizes the desktop view only while it is on screen; tell it which that is.
         host.isActive = isActive
-        guard isActive else { return }
+        guard isActive, !host.isLent else { return }
         DispatchQueue.main.async {
             guard let w = view.window else { return }
             // Don't steal focus while the user is typing in a text field (e.g. search).
