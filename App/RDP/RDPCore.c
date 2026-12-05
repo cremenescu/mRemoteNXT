@@ -54,9 +54,10 @@ void rdpcore_init_crypto(const char *modules_dir) {
     static int done = 0;
     if (done) return;
     done = 1;
-    // OpenSSL 3 moved MD4 into the "legacy" provider — a separate loadable
-    // module (legacy.dylib) that is neither built into libcrypto nor activated
-    // by default. NLA/CredSSP against a standalone (workgroup) Windows host —
+    // OpenSSL 3 moved MD4 into the "legacy" provider, and OpenSSL 4 keeps it
+    // there — a separate loadable module (legacy.dylib) that is neither built
+    // into libcrypto nor activated by default. NLA/CredSSP against a
+    // standalone (workgroup) Windows host —
     // e.g. an EC2 Windows instance with no AD/Kerberos — authenticates with
     // NTLM, which computes the NT hash with MD4. Without the legacy provider
     // WinPR logs "Failed to initialize digest md4", the security context comes

@@ -24,7 +24,7 @@ brew install freerdp xcodegen
 (`HEADER_SEARCH_PATHS`, `LIBRARY_SEARCH_PATHS`).
 
 VNC is LibVNCClient, compiled from `Vendor/libvncclient` as part of the project.
-It links `openssl@3` and `jpeg-turbo`, which `freerdp` already brings in.
+It links `openssl@4` and `jpeg-turbo`, which `freerdp` already brings in.
 
 ## 2. Generate the Xcode project
 

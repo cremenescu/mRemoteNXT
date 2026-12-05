@@ -99,11 +99,11 @@ targets:
         HEADER_SEARCH_PATHS:
           - /opt/homebrew/opt/freerdp/include/freerdp3
           - /opt/homebrew/opt/freerdp/include/winpr3
-          - /opt/homebrew/opt/openssl@3/include
+          - /opt/homebrew/opt/openssl@4/include
           - $(SRCROOT)/Vendor/libvncclient/include
         LIBRARY_SEARCH_PATHS:
           - /opt/homebrew/opt/freerdp/lib
-          - /opt/homebrew/opt/openssl@3/lib
+          - /opt/homebrew/opt/openssl@4/lib
           - /opt/homebrew/opt/jpeg-turbo/lib
         OTHER_LDFLAGS:
           - -lfreerdp-client3
@@ -156,7 +156,7 @@ targets:
         HEADER_SEARCH_PATHS:
           - $(SRCROOT)/Vendor/libvncclient/include
           - $(SRCROOT)/Vendor/libvncclient/src/common
-          - /opt/homebrew/opt/openssl@3/include
+          - /opt/homebrew/opt/openssl@4/include
           - /opt/homebrew/opt/jpeg-turbo/include
 
   # File Provider extension: shows what a remote session copied as placeholder files, and
@@ -233,11 +233,11 @@ targets:
           - $(SRCROOT)/App/VNC
           - /opt/homebrew/opt/freerdp/include/freerdp3
           - /opt/homebrew/opt/freerdp/include/winpr3
-          - /opt/homebrew/opt/openssl@3/include
+          - /opt/homebrew/opt/openssl@4/include
           - $(SRCROOT)/Vendor/libvncclient/include
         LIBRARY_SEARCH_PATHS:
           - /opt/homebrew/opt/freerdp/lib
-          - /opt/homebrew/opt/openssl@3/lib
+          - /opt/homebrew/opt/openssl@4/lib
           - /opt/homebrew/opt/jpeg-turbo/lib
         OTHER_LDFLAGS:
           - $(inherited)
