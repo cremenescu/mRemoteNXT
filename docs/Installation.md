@@ -2,7 +2,7 @@
 
 ## Requirements
 
-macOS 14 (Sonoma) or newer, on a Mac with Apple silicon. The app is built for Apple silicon only.
+macOS 26 (Tahoe) or newer, on a Mac with Apple silicon. The app is built for Apple silicon only.
 
 ## From the release
 

@@ -77,8 +77,6 @@ open /Applications/mRemoteNXT.app
   `ls /opt/homebrew/opt/freerdp/include/freerdp3/freerdp/freerdp.h`.
 - **`Cannot find type 'MRNGCore' in scope`** — run `xcodegen generate` after
   you add new files into `App/`.
-- **Deployment-target warning** (e.g. `dylib built for macOS 26`) — benign;
-  the brew dylibs are built for macOS 26 but the app runs fine.
 
 ## 6. Crypto validation (optional, CLI)
 

@@ -69,7 +69,7 @@ portugheza braziliana, romana si turca.
 
 ## Instalare
 
-Cere macOS 14 (Sonoma) sau mai nou, pe Apple silicon.
+Cere macOS 26 (Tahoe) sau mai nou, pe Apple silicon.
 
 Descarca ultimul `.dmg` din
 [Releases](https://github.com/cremenescu/mRemoteNXT/releases), deschide-l,
