@@ -65,15 +65,62 @@ you're trying to solve — that's more useful than just a wish-list item.
      truth; the other languages fall back to it for any key they are missing,
      so adding a key does not break them.
 6. Run the app locally and make sure your change actually works in the
-   bundle (not just in unit tests). A change to the RDP or VNC engine should
-   also pass the engine tests:
-   `xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests`.
+   bundle (not just in unit tests). Then run the checks below that your
+   change touches: a change to the RDP or VNC engine should pass the engine
+   tests, with and without Address Sanitizer.
 7. Open the PR against `develop` with a short description of what changed,
    why, and how you tested it.
 
 I review PRs personally and won't always be fast. If a PR sits for more
 than a couple of weeks, ping me on the PR or by email
 (`razvan@cremenescu.ro`).
+
+## Checks on every pull request
+
+GitHub runs these on every pull request, and again on `develop` and `main`
+after a merge:
+
+- **Build and test** builds the app, then runs the engine tests (RDP and VNC
+  sessions against servers started inside the test process) and the core
+  tests.
+- **Clang analyzer** runs the static analyzer over the C and Objective-C and
+  fails on any finding outside `Vendor/`. LibVNCClient, in `Vendor/`, is kept
+  as upstream released it, so its findings are only listed.
+- **Engine tests under Address Sanitizer** runs the engine tests again, built
+  with ASan.
+- **Translations** checks every `Localizable.strings` against English: it has
+  to parse, repeat no key, have no key English lacks and keep the format
+  specifiers of the English string.
+- **Homebrew versions** compares FreeRDP, OpenSSL and jpeg-turbo with the
+  versions in `build/homebrew-versions.txt`. A newer one in Homebrew is a
+  warning on a pull request, not a failure.
+- **CodeQL** looks for security problems in the C code. Its alerts go to the
+  repository's Security tab.
+
+The same checks locally, after `xcodegen generate`:
+
+```bash
+xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-tests
+swift test
+scripts/check-analyzer.sh
+xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-asan -enableAddressSanitizer YES
+scripts/check-translations.py
+```
+
+Every Monday CI also builds and tests `main`, the code of the latest release,
+against that week's Homebrew and Xcode, and fails when Homebrew has moved past
+the versions in `build/homebrew-versions.txt` on `develop`.
+
+### Dependencies
+
+SwiftTerm and Sparkle are pinned in
+`mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
+the one file of the generated Xcode project kept in git, so every build gets
+the same versions. FreeRDP, OpenSSL and jpeg-turbo come from Homebrew, and
+`build/homebrew-versions.txt` names the versions the tree is built and tested
+with. An update is a pull request of its own (`deps/…`), with the same checks:
+Renovate opens them for SwiftTerm and Sparkle, Dependabot for the GitHub
+Actions.
 
 ## Translating
 
@@ -83,7 +130,10 @@ Adding a language is one folder and no code.
    `App/Resources/<code>.lproj/Localizable.strings`, where `<code>` is the
    two-letter language code (`tr`, `de`, `es`).
 2. Translate the values on the right of each `=`. Leave the keys alone.
-3. Open a pull request against `develop`.
+3. Run `scripts/check-translations.py`. It is the check the pull request
+   will run, and it names every key and format specifier that does not
+   match English.
+4. Open a pull request against `develop`.
 
 That is the whole procedure. The app discovers the languages in its bundle at
 runtime, so the new one appears in Settings by itself, listed under its own
