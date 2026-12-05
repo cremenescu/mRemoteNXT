@@ -1,5 +1,10 @@
 # CodeQL over the C code: the RDP and VNC engines (App/RDP, App/VNC) and LibVNCClient
-# (Vendor/libvncclient), as the app build compiles them. Alerts go to the Security tab.
+# (Vendor/libvncclient), as the engine tests compile them: that target builds all of it, and
+# no Swift. Alerts go to the Security tab.
+#
+# Unlike CI, this job stays on macOS 26 with Xcode 26: CodeQL traces a build through system
+# binaries that macOS 27 and Xcode 27 no longer ship for Intel, so it cannot trace one there
+# (https://github.blog/changelog/2026-10-19-codeql-changes-for-macos-27-xcode-27-and-swift-6-4/).
 name: CodeQL
 
 on:
@@ -19,13 +24,13 @@ concurrency:
 jobs:
   analyze:
     name: Analyze C
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     permissions:
       contents: read
       security-events: write
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
       HOMEBREW_NO_ENV_HINTS: "1"
     steps:
@@ -44,13 +49,13 @@ jobs:
           languages: c-cpp
           build-mode: manual
 
-      - name: Build the app
+      - name: Build the engine tests
         run: >-
-          xcodebuild build -project mRemoteNXT.xcodeproj -scheme mRemoteNXT
+          xcodebuild build-for-testing -project mRemoteNXT.xcodeproj -scheme EngineTests
           -configuration Debug -derivedDataPath .build-codeql
           -onlyUsePackageVersionsFromResolvedFile
           -skipPackagePluginValidation -skipMacroValidation
-          COMPILER_INDEX_STORE_ENABLE=NO
+          COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
 
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
