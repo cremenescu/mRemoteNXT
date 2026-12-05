@@ -94,8 +94,9 @@ after a merge:
 - **Homebrew versions** compares FreeRDP, OpenSSL and jpeg-turbo with the
   versions in `build/homebrew-versions.txt`. A newer one in Homebrew is a
   warning on a pull request, not a failure.
-- **CodeQL** looks for security problems in the C code. Its alerts go to the
-  repository's Security tab.
+- **CodeQL** looks for security problems, in two jobs: **Analyze C** over the
+  RDP and VNC engines and LibVNCClient, **Analyze Swift** over the app. Its
+  alerts go to the repository's Security tab.
 
 The same checks locally, after `xcodegen generate`:
 
