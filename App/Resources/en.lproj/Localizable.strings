@@ -53,6 +53,9 @@
 "Settings.RowHeight" = "Row height: %d";
 "Settings.ShowProtocol" = "Show protocol type (RDP/SSH) in list";
 "Settings.CloseTabOnDisconnect" = "Close tab on disconnect (RDP)";
+"Settings.RDPReconnectWhenAvailable" = "Reconnect automatically when disconnected from the server (RDP)";
+"Settings.RDPReconnectBringsTabToFront" = "Bring a tab that reconnected by itself to the front (RDP)";
+"Settings.RDPReconnectWhenAvailableNote" = "The disconnected tab waits until the server takes connections again, for example after a restart, and then reconnects. Not after you sign out or disconnect yourself, or when the logon or certificate is refused. Each tab can also turn it on or off where it shows the disconnect.";
 "Settings.RestoreSessions" = "Reopen last session's connections on launch";
 "Settings.Autosave" = "Save changes automatically";
 "Settings.AutosaveOff" = "Off";
@@ -412,6 +415,10 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.Interpolation.Sharp" = "Sharp pixels";
 "Settings.InterpolationNote" = "Only matters when the desktop is drawn at another size than it arrives in — smart size, a fixed resolution, or Retina optimization off.";
 "RDP.Disconnected" = "Disconnected.";
+"RDP.ReconnectNow" = "Reconnect";
+"RDP.ReconnectWhenAvailable" = "Reconnect automatically when the server is available";
+"RDP.WaitingForServer" = "Waiting for %@ to accept connections…";
+"RDP.RetryingThroughGateway" = "Trying again through the gateway every %d seconds…";
 "RDP.Reconnecting" = "The connection to %@ dropped — reconnecting…";
 "RDP.ReconnectingAttempt" = "Reconnecting to %@ — attempt %d of %d…";
 "RDP.Reason.ByAdmin" = "The session was ended from the server, by an administrator or a management tool.";
