@@ -952,11 +952,13 @@ struct SessionTabView: View {
             Button(t("Context.Disconnect")) { model.closeSession(session.id) }
             if session.kind == .rdp {
                 Divider()
+                fullScreenToggle
                 Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
                 Button(t("Context.ConnectionInfo")) { ConnectionInfoWindow.show(session) }
             }
             if session.kind == .vnc {
                 Divider()
+                fullScreenToggle
                 Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
                     .disabled(session.vncViewOnlyNow)
                 // For this tab only; the connection's own value stays in the editor.
@@ -981,6 +983,13 @@ struct SessionTabView: View {
                 Button(t("Context.CopyPassword")) { model.copyPassword(session) }
             }
         }
+    }
+
+    /// The session alone in full screen, in a Space of its own (SessionFullScreen).
+    private var fullScreenToggle: some View {
+        Toggle(t("Context.FullScreen"), isOn: Binding(
+            get: { model.fullScreenSessionIDs.contains(session.id) },
+            set: { model.setFullScreen(session, $0) }))
     }
 }
 
@@ -1023,6 +1032,7 @@ struct SessionView: View {
                 model.reconnect(session, fromFile: session.fromFile)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { away }
         case .vnc:
             VNCContainer(session: session, isActive: isActive, onDisconnect: {
                 if model.closeTabOnDisconnect { model.closeSession(session.id) }
@@ -1030,6 +1040,7 @@ struct SessionView: View {
                 model.sessionEnded(session.id)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { away }
         case .http:
             HTTPContainer(session: session)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1040,6 +1051,13 @@ struct SessionView: View {
                         : String(format: t("Error.ExternalAppMissing"), session.node.externalApp))
         case .unsupported:
             unsupported(String(format: t("Error.NotImplemented"), session.node.protocolType))
+        }
+    }
+
+    /// Over the tab while its session is out in full screen.
+    @ViewBuilder private var away: some View {
+        if model.fullScreenSessionIDs.contains(session.id) {
+            SessionAwayView(sessionID: session.id)
         }
     }
 
