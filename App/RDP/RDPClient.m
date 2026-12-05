@@ -240,6 +240,37 @@ static bool core_onGatewayMessage(void *ctx, bool consentMandatory, const char *
     return accepted || !consentMandatory;
 }
 
+// A TLS certificate to judge. Same shape as the gateway message: the RDP thread waits
+// while the main thread asks, and a session being torn down stops the wait (as a refusal).
+static bool core_onVerifyCertificate(void *ctx, const char *pem, const char *host,
+                                     uint16_t port, uint32_t flags) {
+    RDPClient *self = (__bridge RDPClient *)ctx;
+    if (![self.delegate respondsToSelector:
+            @selector(rdpClient:verifyCertificatePEM:host:port:isGateway:reply:)])
+        return false;
+    NSString *pemText = [NSString stringWithUTF8String:pem ? pem : ""] ?: @"";
+    NSString *hostText = [NSString stringWithUTF8String:host ? host : ""] ?: @"";
+    const BOOL isGateway = (flags & RDPCORE_CERT_GATEWAY) != 0;
+    dispatch_semaphore_t sema = dispatch_semaphore_create(0);
+    __block BOOL accepted = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id<RDPClientDelegate> delegate = self.delegate;
+        if (!delegate) { dispatch_semaphore_signal(sema); return; }
+        __block BOOL replied = NO;
+        [delegate rdpClient:self verifyCertificatePEM:pemText host:hostText port:port
+                  isGateway:isGateway reply:^(BOOL accept) {
+            if (replied) return;
+            replied = YES;
+            accepted = accept;
+            dispatch_semaphore_signal(sema);
+        }];
+    });
+    while (dispatch_semaphore_wait(sema, dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC)) != 0) {
+        if ([self isStopping]) return false;
+    }
+    return accepted;
+}
+
 static void core_onLegacyGraphicsSuggested(void *ctx) {
     RDPClient *self = (__bridge RDPClient *)ctx;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -366,6 +397,7 @@ static void core_onClipboardChannelClosed(void *ctx) {
         .onCursorHidden = core_onCursorHidden,
         .onCursorDefault = core_onCursorDefault,
         .onGatewayMessage = core_onGatewayMessage,
+        .onVerifyCertificate = core_onVerifyCertificate,
     };
     // core holds a +1 retain on self for the lifetime of the connection
     // (released in core_onDisconnected).

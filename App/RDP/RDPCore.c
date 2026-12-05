@@ -156,6 +156,7 @@ struct RDPCore {
     bool keptDropping;             // gave up on sessions that dropped each time they came back
     int missingAccount;            // MRNG_NO_PASSWORD / MRNG_NO_USER: why it stopped signing in
     const void *lastPointer;       // last shape handed up, to skip repeats
+    int certificateRejected;       // a TLS certificate was refused: the reason to report
 
     RDPCoreCallbacks cb;
     void *ctx;
@@ -278,8 +279,9 @@ static BOOL mrng_authenticate_ex(freerdp *instance, char **username, char **pass
 }
 
 // The sentence for a connection that ended on FreeRDP's error err: what the connection
-// lacked, when that is why it stopped, else the error's own.
+// lacked, or the certificate it refused, when that is why it stopped, else the error's own.
 static const char *mrng_end_key(RDPCore *core, UINT32 err) {
+    if (core->certificateRejected) return "RDP.Reason.CertificateRejected";
     switch (core->missingAccount) {
     case MRNG_NO_PASSWORD: return "RDP.Reason.NoPassword";
     case MRNG_NO_USER: return "RDP.Reason.NoUser";
@@ -699,30 +701,32 @@ static BOOL mrng_post_connect(freerdp *instance) {
 
 static void mrng_post_disconnect(freerdp *instance) { gdi_free(instance); }
 
-static DWORD mrng_verify_cert_ex(freerdp *instance, const char *host, UINT16 port,
-                                 const char *common_name, const char *subject,
-                                 const char *issuer, const char *fingerprint, DWORD flags) {
-    (void)instance; (void)host; (void)port; (void)common_name;
-    (void)subject; (void)issuer; (void)fingerprint; (void)flags;
-    return 2; // accept and remember (self-signed on LAN)
-}
-
-// Called when a host's TLS certificate DIFFERS from the one we stored on a
-// previous connection — typically a host that was reinstalled/rebuilt and
-// regenerated its self-signed RDP cert. Without this callback FreeRDP falls
-// back to its default handler, which prompts on stdin; a GUI app has no stdin,
-// so it rejects and the connect aborts with ERRCONNECT_PRE_CONNECT_FAILED.
-// Same policy as first-time certs: accept and remember (admin tool on a trusted
-// LAN, hosts we manage ourselves).
-static DWORD mrng_verify_changed_cert_ex(freerdp *instance, const char *host, UINT16 port,
-                                         const char *common_name, const char *subject,
-                                         const char *issuer, const char *new_fingerprint,
-                                         const char *old_subject, const char *old_issuer,
-                                         const char *old_fingerprint, DWORD flags) {
-    (void)instance; (void)host; (void)port; (void)common_name;
-    (void)subject; (void)issuer; (void)new_fingerprint;
-    (void)old_subject; (void)old_issuer; (void)old_fingerprint; (void)flags;
-    return 2; // accept and remember the new cert
+// Certificate checking is left to the app (ExternalCertificateManagement): FreeRDP hands
+// over the full chain and uses neither its own trust store nor its known_hosts file. The app
+// checks the chain against the system's trust settings and remembers what the user accepted
+// (RDPCertificateTrust). Return values: 1 = accept and store, 2 = accept for this session,
+// 0 = reject. Storing is the app's business, so acceptance is always 2; FreeRDP still
+// remembers the accepted certificate for the life of this connection, so an automatic
+// reconnect to the same certificate does not ask again.
+static int mrng_verify_x509(freerdp *instance, const BYTE *data, size_t length,
+                            const char *hostname, UINT16 port, DWORD flags) {
+    RDPCore *core = coreFromContext(instance->context);
+    // Refused once already: FreeRDP may retry the same gateway over another transport
+    // (RDG over HTTP, then RPC); do not ask the same question again.
+    if (core && core->certificateRejected) return 0;
+    if (!core || !core->cb.onVerifyCertificate || !data || !length) {
+        if (core) core->certificateRejected = 1;
+        return 0;
+    }
+    // data is PEM text but not guaranteed to be NUL-terminated.
+    char *pem = calloc(length + 1, 1);
+    if (!pem) return 0;
+    memcpy(pem, data, length);
+    const bool ok = core->cb.onVerifyCertificate(core->ctx, pem, hostname ? hostname : "",
+                                                 port, (uint32_t)flags);
+    free(pem);
+    if (!ok) core->certificateRejected = 1;
+    return ok ? 2 : 0;
 }
 
 // MARK: - Client entry points
@@ -819,8 +823,7 @@ static BOOL mrng_client_new(freerdp *instance, rdpContext *context) {
     instance->PreConnect = mrng_pre_connect;
     instance->PostConnect = mrng_post_connect;
     instance->PostDisconnect = mrng_post_disconnect;
-    instance->VerifyCertificateEx = mrng_verify_cert_ex;
-    instance->VerifyChangedCertificateEx = mrng_verify_changed_cert_ex;
+    instance->VerifyX509Certificate = mrng_verify_x509;
     instance->PresentGatewayMessage = mrng_present_gateway_message;
     instance->RetryDialog = mrng_retry_dialog;
     instance->AuthenticateEx = mrng_authenticate_ex;
@@ -995,18 +998,12 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveDelay, 60);
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveInterval, 15);
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveRetries, 4);
-    // Skip TLS certificate verification entirely. These are self-signed Windows
-    // hosts on a trusted LAN, reached by IP — so every cert is self-signed, the
-    // name never matches (CN is the FQDN, we connect by IP), and a reinstalled
-    // host presents a "changed" cert. FreeRDP's verification path chokes on that
-    // combination (self-signed + name-mismatch + changed): it fails internally
-    // (x509_utils_from_pem: BIO_new failed) before honouring the accept
-    // callbacks, aborting the connect. The app's policy is already accept-all
-    // (mrng_verify_cert_ex / mrng_verify_changed_cert_ex return 2), so ignoring
-    // verification outright is the reliable way to express that — same as mstsc
-    // "don't ask again" / mRemoteNG on a managed network. The Verify*Ex callbacks
-    // stay wired as a fallback if this is ever made configurable per-host.
-    freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, TRUE);
+    // TLS certificates are judged by the app (mrng_verify_x509), never skipped. Up to
+    // 0.10.0 this set IgnoreCertificate, which let anyone on the path impersonate the
+    // server and collect the NLA logon. FreeRDP's own known_hosts path is not used either:
+    // with self-signed certificates reached by IP it failed inside x509_utils_from_pem.
+    freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, FALSE);
+    freerdp_settings_set_bool(s, FreeRDP_ExternalCertificateManagement, TRUE);
     // Clipboard redirection (cliprdr). Enabling it makes client/common load the
     // channel; the handlers are wired in on_channel_connected.
     freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, TRUE);
