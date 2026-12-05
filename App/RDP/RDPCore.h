@@ -37,8 +37,10 @@ typedef struct {
     // error == NULL => closed by the user. reasonKey, when known, names a localized
     // explanation of why ("RDP.Reason.*"); error is FreeRDP's own wording, the fallback.
     void (*onDisconnected)(void *ctx, const char *error, const char *reasonKey);
-    // The connection dropped and is being re-established: attempt counts from 1. Fired
-    // before each try; the next onConnected means it worked, onDisconnected that it gave up.
+    // The connection dropped and is being re-established: 0 when it drops, then 1, 2, ...
+    // before each try, counting on across sessions that drop again straight after coming
+    // back. A session that comes back is not announced with onConnected (FreeRDP does not
+    // run PostConnect again): its next picture means it worked, onDisconnected that it gave up.
     void (*onReconnecting)(void *ctx, int attempt);
     // Clipboard (cliprdr). Buffers are valid only during the callback — copy synchronously.
     void (*onClipboardRemoteFormats)(void *ctx, bool hasText, bool hasImage); // remote copied something

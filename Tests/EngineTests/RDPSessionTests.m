@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "RDPCore.h"
+#include "RDPProbe.h"
 #include "RDPTestServer.h"
 
 // MS-RDPBCGR values the tests spell out.
@@ -25,9 +26,6 @@ enum {
     kKeyExtended = 0x0100, kKeyRelease = 0x8000,
     kSupportsErrorInfo = 0x0001,   // RNS_UD_CS_SUPPORT_ERRINFO_PDU, client core data
 };
-
-static NSString *const kNoErrorInfo =
-    @"The engine leaves FreeRDP's SupportErrorInfoPdu off, so the server is never asked why a session ended";
 
 // MARK: - What the app is told
 
@@ -213,6 +211,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     [self close];
     rdptest_free(_server);
     _server = NULL;
+    rdpprobe_restore_reconnect_timing();
 }
 
 // MARK: - Helpers
@@ -541,23 +540,20 @@ static NSData *pattern(int width, int height, uint8_t seed) {
 
 /// Windows says why it ended a session (idle, taken over, an administrator) in a Set Error
 /// Info PDU, which it sends only to a client whose core data carries
-/// RNS_UD_CS_SUPPORT_ERRINFO_PDU (MS-RDPBCGR 2.2.5.1.1). Drop XCTExpectFailure once the
-/// engine asks for it.
+/// RNS_UD_CS_SUPPORT_ERRINFO_PDU (MS-RDPBCGR 2.2.5.1.1).
 - (void)testTheEngineAsksWhyASessionEnds {
     [self startServer:(RDPTestServerOptions){ .modern = true }];
     [self connect:nil];
     XCTAssertTrue([self waitForSession]);
     RDPTestLogon logon;
     XCTAssertTrue(rdptest_logon(_server, &logon));
-    XCTExpectFailureInBlock(kNoErrorInfo, ^{
-        XCTAssertTrue(logon.clientCapabilities & kSupportsErrorInfo, @"earlyCapabilityFlags 0x%04X",
-                      logon.clientCapabilities);
-    });
+    XCTAssertTrue(logon.clientCapabilities & kSupportsErrorInfo, @"earlyCapabilityFlags 0x%04X",
+                  logon.clientCapabilities);
 }
 
-/// The other side of the test above: told nothing, the client reads the bare disconnect PDU as
-/// a sign-out, so all three end as "signed out". None of them is reconnected, which is right
-/// either way. Drop XCTExpectFailure once the engine asks why.
+/// The other side of the test above: what the server says reaches the app, each ending with
+/// its own reason, and none of them is reconnected. Told nothing, the client would read the
+/// bare disconnect PDU as a sign-out.
 - (void)testWhatTheServerSaysIsPassedOn {
     [self startServer:(RDPTestServerOptions){ .modern = true }];
     const struct { uint32_t info; NSString *key; } cases[] = {
@@ -575,10 +571,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
         NSString *reason = _events->reasonKey, *error = _events->error;
         NSArray *reconnecting = [_events->reconnecting copy];
         [_events->lock unlock];
-        NSString *expected = cases[i].key;
-        XCTExpectFailureInBlock(kNoErrorInfo, ^{
-            XCTAssertEqualObjects(reason, expected, @"error: %@", error);
-        });
+        XCTAssertEqualObjects(reason, cases[i].key, @"error: %@", error);
         XCTAssertEqualObjects(reconnecting, @[]);
         [self close];
     }
@@ -610,25 +603,63 @@ static NSData *pattern(int width, int height, uint8_t seed) {
 }
 
 /// A server that takes every session and drops it straight after (the network between is
-/// fine; the session is not) is reconnected to at once, every time: each try "works", so the
-/// count of failed tries that would space them out and end them never grows. Drop
-/// XCTExpectFailure once the engine backs off.
+/// fine; the session is not): each try gets through, yet each session that comes back and
+/// drops at once counts as a failed try, two seconds after the one before.
 - (void)testAServerThatDropsEverySessionIsNotHammered {
     [self startServer:(RDPTestServerOptions){ .modern = true, .hangUpEverySession = true }];
     [self connect:nil];
     XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return e->connected > 0 || e->ended > 0; } seconds:20]);
     usleep(3000000);
-    const int connections = rdptest_connections(_server);
-    XCTExpectFailureInBlock(@"Every reconnect that gets through resets the engine's count of tries, "
-                            @"so a server that drops each session at once is reconnected to without pause", ^{
-        XCTAssertLessThanOrEqual(connections, 4, @"connections in three seconds");
-    });
-    // Closing the tab still ends it.
+    XCTAssertLessThanOrEqual(rdptest_connections(_server), 4, @"connections in three seconds");
+    // Closing the tab still ends it, pause or not.
     NSDate *asked = [NSDate date];
     rdpcore_stop(_core);
     XCTAssertTrue([self waitForEnd:10]);
     XCTAssertLessThan(-asked.timeIntervalSinceNow, 3.0);
     XCTAssertNil(_events->error);
+}
+
+/// ... and once the ten tries are used up the tab says the server closed the session: the
+/// computer answered every time, so "did not answer on its port" would send the user to check
+/// the wrong thing.
+- (void)testAServerThatKeepsDroppingIsGivenUpOn {
+    rdpprobe_shorten_reconnect_timing(20, 30000);
+    [self startServer:(RDPTestServerOptions){ .modern = true, .hangUpEverySession = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForEnd:30], @"still reconnecting");
+    // The first drop starts the count; ten tries come back and drop again.
+    XCTAssertEqualObjects(_events->reconnecting, (@[ @0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10 ]));
+    XCTAssertEqual(rdptest_connections(_server), 11);
+    XCTAssertEqualObjects(_events->reasonKey, @"RDP.Reason.Closed", @"%@", _events->error);
+}
+
+/// A computer that goes away mid-session gets the ten tries too, and then the tab says it did
+/// not answer.
+- (void)testAComputerThatIsGoneIsGivenUpOn {
+    rdpprobe_shorten_reconnect_timing(20, 30000);
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    rdptest_free(_server);   // stops listening, then drops the session without a word
+    _server = NULL;
+    XCTAssertTrue([self waitForEnd:30], @"still reconnecting");
+    XCTAssertEqualObjects(_events->reconnecting, (@[ @0, @1, @2, @3, @4, @5, @6, @7, @8, @9, @10 ]));
+    XCTAssertEqualObjects(_events->reasonKey, @"RDP.Reason.Unreachable", @"%@", _events->error);
+}
+
+/// A session that came back and stayed up a while is a session that works: when it drops
+/// later, the count starts again rather than going on.
+- (void)testASessionThatStaysUpStartsTheCountAgain {
+    rdpprobe_shorten_reconnect_timing(20, 10);   // every session here stays up past that
+    [self startServer:(RDPTestServerOptions){ .modern = true, .hangUpEverySession = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return rdptest_connections(self->_server) > 13 || e->ended > 0; }
+                          seconds:20]);
+    XCTAssertGreaterThan(rdptest_connections(_server), 13, @"it gave up: %@", _events->reasonKey);
+    [_events->lock lock];
+    NSArray *reconnecting = [_events->reconnecting copy];
+    [_events->lock unlock];
+    XCTAssertEqualObjects([reconnecting subarrayWithRange:NSMakeRange(0, 4)], (@[ @0, @1, @0, @1 ]));
 }
 
 // MARK: - Getting nowhere

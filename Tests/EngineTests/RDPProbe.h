@@ -59,6 +59,14 @@ bool rdpprobe_dynamic_channel(RDPCore *core, const char *name, char *args, size_
 /// which reads the terminal: a GUI app has none.
 bool rdpprobe_asks_on_terminal(RDPCore *core);
 
+// MARK: - Reconnecting
+
+/// Shortens the engine's pause between reconnect tries and the time a session that came back
+/// has to stay up before its next drop starts the count again, so a test gets through all
+/// the tries in moments. rdpprobe_restore_reconnect_timing puts the app's values back.
+void rdpprobe_shorten_reconnect_timing(int pauseMs, int settleMs);
+void rdpprobe_restore_reconnect_timing(void);
+
 // MARK: - Why a session ended
 
 /// FreeRDP's error code for one of its names ("FREERDP_ERROR_LOGOFF_BY_USER"), UINT32_MAX

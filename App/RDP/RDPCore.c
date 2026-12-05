@@ -34,6 +34,7 @@
 #include <winpr/synch.h>
 #include <winpr/error.h>
 #include <winpr/wlog.h>
+#include <winpr/sysinfo.h>
 
 
 #include <openssl/provider.h>
@@ -146,6 +147,9 @@ struct RDPCore {
     UINT32 remoteClipDataId;   // the lock covering the latest remote file list, 0 = none
     int gfxNegotiated;             // this session advertised the graphics pipeline
     int reconnectAttempt;          // tries so far in the current automatic reconnect
+    ULONGLONG reconnectedAt;       // GetTickCount64() when the last one got through, 0 = never
+    bool pauseBeforeTry;           // the session that came back dropped again straight away
+    bool keptDropping;             // gave up on sessions that dropped each time they came back
     const void *lastPointer;       // last shape handed up, to skip repeats
 
     RDPCoreCallbacks cb;
@@ -197,15 +201,43 @@ static const char *mrng_reason_key(UINT32 err) {
     }
 }
 
-// Between reconnect attempts: tell the app which one is next, and stop when the tab closes.
+// A session that came back has to stay up this long before its next drop starts the count of
+// tries again; one that drops sooner counts as one more failed try, after the usual pause.
+// Otherwise a server that takes every session and drops it straight after is reconnected to
+// without pause and without end, since each try gets through. Variables so the tests can
+// shorten them.
+static ULONGLONG reconnectSettleMs = 30000;
+static int reconnectPauseMs = 2000;   // between tries
+
+// Waits a little at a time, so closing the tab still ends it at once. false = closed.
+static bool mrng_pause(RDPCore *core, int ms) {
+    for (int waited = 0; waited < ms && !core->stopRequested; waited += 10) Sleep(10);
+    return !core->stopRequested;
+}
+
+// Before each reconnect attempt: tell the app which one it is, give up once the tries are used
+// up (counted across sessions that dropped again straight away), and stop when the tab
+// closes. FreeRDP waits the delay returned here after an attempt that fails.
 static SSIZE_T mrng_retry_dialog(freerdp *instance, const char *what, size_t current, void *userarg) {
     (void)what; (void)userarg;
     RDPCore *core = coreFromContext(instance->context);
     if (!core || core->stopRequested) return -1;
     (void)current; // counted here: FreeRDP versions disagree on whether it starts at 0 or 1
+    const UINT32 tries = freerdp_settings_get_uint32(instance->context->settings,
+                                                     FreeRDP_AutoReconnectMaxRetries);
+    if (tries && core->reconnectAttempt >= (int)tries) {
+        // Out of tries. When the last one got through and the session dropped again, the
+        // computer does answer: what to tell is that the session keeps being closed.
+        core->keptDropping = core->pauseBeforeTry;
+        return -1;
+    }
     core->reconnectAttempt++;
     if (core->cb.onReconnecting) core->cb.onReconnecting(core->ctx, core->reconnectAttempt);
-    return 2000; // ms before this attempt
+    if (core->pauseBeforeTry) {
+        core->pauseBeforeTry = false;
+        if (!mrng_pause(core, reconnectPauseMs)) return -1;
+    }
+    return reconnectPauseMs;
 }
 
 static BOOL mrng_window_events(freerdp *instance) {
@@ -695,9 +727,16 @@ static void *thread_proc(void *arg) {
         // apart by the error info the server sent.
         const UINT32 info = freerdp_error_info(instance);
         if (info != ERRINFO_SUCCESS && info != ERRINFO_GRAPHICS_SUBSYSTEM_FAILED) break;
-        core->reconnectAttempt = 0;
-        if (core->cb.onReconnecting) core->cb.onReconnecting(core->ctx, 0);
+        // A session that came back and dropped again straight away is one more failed try;
+        // any other drop starts the count again.
+        if (core->reconnectedAt && GetTickCount64() - core->reconnectedAt < reconnectSettleMs) {
+            core->pauseBeforeTry = true;
+        } else {
+            core->reconnectAttempt = 0;
+            if (core->cb.onReconnecting) core->cb.onReconnecting(core->ctx, 0);
+        }
         if (!client_auto_reconnect_ex(instance, mrng_window_events)) break;
+        core->reconnectedAt = GetTickCount64();
         WLog_INFO("com.mrng.core", "reconnected");
     }
 
@@ -709,7 +748,7 @@ static void *thread_proc(void *arg) {
     char buf[256];
     if (!core->stopRequested) {
         UINT32 err = freerdp_get_last_error(core->context);
-        key = mrng_reason_key(err);
+        key = core->keptDropping ? "RDP.Reason.Closed" : mrng_reason_key(err);
         if (err != FREERDP_ERROR_SUCCESS) {
             const char *name = freerdp_get_last_error_name(err);
             snprintf(buf, sizeof(buf), "Disconnected: %s", name ? name : "unknown");
@@ -887,6 +926,11 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_bool(s, FreeRDP_GfxH264, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxAVC444v2, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
+    // Ask the server to say why it ends a session (RNS_UD_CS_SUPPORT_ERRINFO_PDU). Windows
+    // sends the Set Error Info PDU only to a client that asks (MS-RDPBCGR 2.2.5.1.1); without
+    // it an idle limit, a session taken over or an administrator's disconnect all read as a
+    // sign-out, and thread_proc tells an intended end from a dropped network by it.
+    freerdp_settings_set_bool(s, FreeRDP_SupportErrorInfoPdu, TRUE);
     // Come back by itself after a network blip, as mstsc does: up to ten tries, two seconds
     // apart (mrng_retry_dialog), each one shown over the session.
     freerdp_settings_set_bool(s, FreeRDP_AutoReconnectionEnabled, TRUE);
