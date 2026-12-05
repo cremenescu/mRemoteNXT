@@ -431,6 +431,8 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "RDP.Reason.Unreachable" = "L'ordinateur n'a pas répondu sur son port Bureau à distance — il est éteint ou un pare-feu bloque.";
 "RDP.Reason.TLS" = "La connexion sécurisée avec l'ordinateur n'a pas pu être établie.";
 "RDP.Reason.Closed" = "Le serveur a fermé la session.";
+"RDP.Reason.ServerShutdown" = "Le serveur s'arrête.";
+"RDP.Reason.ServerReboot" = "Le serveur redémarre. Reconnectez-vous une fois qu'il est de nouveau disponible.";
 "RDP.Reason.NoPassword" = "Le serveur demande un mot de passe, et la connexion n'en a pas.";
 "RDP.Reason.NoUser" = "Le serveur demande un nom d'utilisateur, et la connexion n'en a pas.";
 "VNC.Connecting" = "Connexion à %@…";
