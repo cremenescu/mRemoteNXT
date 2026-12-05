@@ -1,0 +1,63 @@
+# RDP
+
+RDP sessions run on FreeRDP inside the tab, with the graphics pipeline (H.264 and RemoteFX) when the server offers it, and classic bitmap updates for older servers.
+
+## Display
+
+Under **RDP display** in the connection editor:
+
+- **Resolution**: **Fit to window** follows the tab as it is resized; **Smart size** keeps the tab's size at connect time and scales the picture afterwards; **Full screen**; or a fixed size.
+- **Optimize RDP for Retina** (in [Settings](Settings.md)): on, Windows gets every pixel of a Retina display and scales its interface to match; off, it runs at the size in points, with a quarter of the pixels to send and everything drawn larger.
+- **Scaled RDP image** (Settings): Automatic, Smooth or Sharp pixels, for when the picture is drawn at another size than it arrives in.
+
+mRemoteNG 1.78 opens a fixed size as Smart size, and drops the fixed size when it saves the file.
+
+## Keyboard
+
+- The Mac keyboard layout is announced to Windows. With **Send keystrokes as key positions** on (the default), keys reach Windows as positions, which console programs such as PowerShell need. If a session types the wrong characters, Windows could not match the layout: turn the setting off and keys go as characters.
+- **Command acts as Ctrl**: ⌘C and ⌘V reach Windows as Ctrl+C and Ctrl+V. It can be both Command keys, or only the left or the right one, which leaves the other to the Mac.
+- **Option key sends Alt**: characters your layout types with Option, such as `@`, always arrive as those characters.
+- **Ctrl+Option+Delete** sends Ctrl+Alt+Del, and so does **Send Ctrl+Alt+Del** in the tab's menu.
+- **⌘W closes the tab**: turn it off and ⌘W reaches Windows as Ctrl+W.
+
+## Local resources
+
+Under **RDP local resources**:
+
+- **Sound**: play on this Mac, leave on the remote computer, or do not play.
+- **Share folder**: one folder of the Mac appears in Windows as a drive under `\\tsclient`, readable and writable from both sides. A connection can name its own folder; otherwise the one from Settings is used, and with none set nothing is shared.
+- **Clipboard**: text and files are shared in both directions.
+
+### Copying files from Windows to the Mac
+
+Files copied in Explorer paste into the Finder with ⌘V. Nothing travels until you paste, and a window shows the progress.
+
+They reach the Finder through a macOS file provider, which macOS keeps switched off until you allow it once: **System Settings › General › Login Items & Extensions › File Providers › mRemoteNXT**. The first copy that finds it off says so and offers to open System Settings.
+
+<img src="../examples/screenshots/file-provider-prompt.png" width="279" alt="The prompt shown when the file provider is switched off">
+
+Files copied in the Finder paste into Explorer the usual way.
+
+## Remote Desktop Gateway
+
+Under **RDP gateway**, with mRemoteNG's own per-connection settings:
+
+- **Use**: Never, Always, or Detect.
+- **Gateway**: the host, with a port if it is not 443 (`gateway.example.com:8443`).
+- **Logon**: the same credentials as the connection, or its own, which can also come from [1Password](Credentials.md#1password).
+
+A message the gateway shows before signing in appears in a window with Accept and Decline.
+
+## Disconnects and reconnecting
+
+When the connection drops, the tab reconnects on its own and shows each attempt. When the server ends the session, the tab says why: signed out, idle limit, another user took the session, wrong password, expired password, account locked, host not found, port not answering.
+
+**Close tab on disconnect** in Settings closes the tab instead of leaving it with the reason.
+
+## Logging
+
+**Diagnostic logging (RDP)** in Settings writes FreeRDP's log to `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`; **Show in Finder** opens the folder. Attach it to a bug report about an RDP connection.
+
+## Not supported yet
+
+Printers, smart cards, serial ports and the microphone are not redirected. The clipboard is always shared, since `RedirectClipboard` is not read. Drive redirection is one shared folder, not whole drives.

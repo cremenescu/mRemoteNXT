@@ -18,8 +18,10 @@ strict=0
 behind=0
 while read -r name pinned _; do
   case "$name" in "" | "#"*) continue ;; esac
-  current="$(curl -fsSL --retry 3 "https://formulae.brew.sh/api/formula/${name}.json" |
-    python3 -I -c 'import json, sys; print(json.load(sys.stdin)["versions"]["stable"])')"
+  # The JSON is fetched first and handed to Python as an argument: a curl piped straight
+  # into an interpreter reads, to OpenSSF Scorecard, as downloaded code being run.
+  formula="$(curl -fsSL --retry 3 "https://formulae.brew.sh/api/formula/${name}.json")"
+  current="$(python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])["versions"]["stable"])' "$formula")"
   if [ "$current" = "$pinned" ]; then
     echo "$name $pinned: current"
   else
