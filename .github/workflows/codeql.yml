@@ -49,12 +49,17 @@ jobs:
           languages: c-cpp
           build-mode: manual
 
+      # The tracer runs the build under Rosetta, where xcodebuild's own Mac is an Intel one:
+      # a Debug build for it compiles x86_64 only, against Homebrew libraries that are arm64
+      # here. A generic destination with ARCHS=arm64 builds for Apple silicon either way.
       - name: Build the engine tests
         run: >-
           xcodebuild build-for-testing -project mRemoteNXT.xcodeproj -scheme EngineTests
           -configuration Debug -derivedDataPath .build-codeql
+          -destination generic/platform=macOS
           -onlyUsePackageVersionsFromResolvedFile
           -skipPackagePluginValidation -skipMacroValidation
+          ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
           COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
 
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
