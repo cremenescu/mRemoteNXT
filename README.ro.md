@@ -18,7 +18,7 @@ cu tab-uri si paneluri.
 
 > Status: **beta**. Functional zilnic pe ~700 conexiuni reale, dar sunt
 > features lipsa si bug-uri care apar pe configuri exotice. Vezi
-> [Limitari cunoscute](#limitari-cunoscute).
+> [Ce NU merge inca](#ce-nu-merge-inca).
 
 ## Descarcari
 
@@ -102,11 +102,10 @@ mRemoteNXT**. Prima copiere care il gaseste oprit iti spune asta:
 
 - Setarile 1Password intr-un fisier cu schema 2.6: mRemoteNG 1.76 nu le cunoaste si le
   pierde cand salveaza.
-- Schema 2.5 si mai vechi (mRemoteNG inainte de 1.76): criptarea lor veche nu e citita,
-  deci parolele salvate si criptarea integrala din acele fisiere nu se deschid.
 - Tab inheritance pentru `Panel` peste niveluri multiple — partial.
-- RDP: redirect sunet; redirectarea de drive-uri e un singur folder partajat,
-  nu drive-uri intregi.
+- RDP: imprimantele, smart card-urile, porturile si microfonul nu sunt redirectate, iar
+  clipboard-ul e mereu comun (`RedirectClipboard` nu e citit); redirectarea de drive-uri
+  e un singur folder partajat, nu drive-uri intregi.
 - VNC: o conexiune setata sa treaca printr-un proxy nu se deschide (tab-ul spune de
   ce); clipboard-ul duce doar text; TLS-ul anonim din QEMU cere un `dh-params.pem` in
   folderul lui de credentiale.
