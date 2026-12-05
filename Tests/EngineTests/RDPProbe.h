@@ -59,6 +59,13 @@ bool rdpprobe_dynamic_channel(RDPCore *core, const char *name, char *args, size_
 /// which reads the terminal: a GUI app has none.
 bool rdpprobe_asks_on_terminal(RDPCore *core);
 
+/// Calls the engine's AuthenticateEx as FreeRDP does when it wants the account, for reason
+/// "nla", "rdstls", "gateway", "tls", "rdp" or "smartcard", with this user name and password
+/// (NULL = none). Returns the answer: true = go on. *endKey gets the sentence a connection
+/// stopped there shows (NULL = FreeRDP's own wording for ERRCONNECT_CONNECT_CANCELLED).
+bool rdpprobe_authenticate(RDPCore *core, const char *reason, const char *user,
+                           const char *password, const char **endKey);
+
 // MARK: - Reconnecting
 
 /// Shortens the engine's pause between reconnect tries and the time a session that came back

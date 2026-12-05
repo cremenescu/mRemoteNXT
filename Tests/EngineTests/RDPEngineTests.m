@@ -446,12 +446,62 @@ static int rotation_of(uint16_t flags) {
     XCTAssertEqual(rdpprobe_uint32(core, "FreeRDP_KeyboardLayout"), 0x418u);
 }
 
+/// FreeRDP's own prompt for a missing account (client_cli_authenticate_ex) reads the terminal,
+/// which a GUI app does not have: with no password saved the connection ended as
+/// ERRCONNECT_CONNECT_CANCELLED, a code with no sentence, and an app started from a terminal
+/// waited for a password typed there.
 - (void)testMissingPasswordIsNotAskedForOnATerminal {
-    XCTExpectFailure(@"RDPCore keeps FreeRDP's command-line prompt for missing credentials "
-                     @"(client_cli_authenticate_ex). A GUI app has no terminal: with no password saved the "
-                     @"connection ends as ERRCONNECT_CONNECT_CANCELLED, which has no sentence in the app, and "
-                     @"an app started from a terminal waits for a password typed there.");
     XCTAssertFalse(rdpprobe_asks_on_terminal(self.core));
+}
+
+/// Network Level Authentication, RDSTLS and an RD Gateway sign in before the session starts:
+/// without a password the connection stops there and says what to add.
+- (void)testAConnectionWithoutAPasswordStopsAndSaysSo {
+    for (NSString *reason in @[ @"nla", @"rdstls", @"gateway" ]) {
+        const char *key = NULL;
+        XCTAssertFalse(rdpprobe_authenticate(self.core, reason.UTF8String, "tester", NULL, &key), @"%@", reason);
+        XCTAssertEqualObjects(key ? @(key) : nil, @"RDP.Reason.NoPassword", @"%@", reason);
+        key = NULL;
+        XCTAssertFalse(rdpprobe_authenticate(self.core, reason.UTF8String, "tester", "", &key), @"%@", reason);
+        XCTAssertEqualObjects(key ? @(key) : nil, @"RDP.Reason.NoPassword", @"%@", reason);
+    }
+}
+
+/// The same for a missing user name; with neither, the password is what the sentence names.
+- (void)testAConnectionWithoutAUserNameStopsAndSaysSo {
+    const char *key = NULL;
+    XCTAssertFalse(rdpprobe_authenticate(self.core, "nla", NULL, "letmein", &key));
+    XCTAssertEqualObjects(key ? @(key) : nil, @"RDP.Reason.NoUser");
+    key = NULL;
+    XCTAssertFalse(rdpprobe_authenticate(self.core, "gateway", "", "letmein", &key));
+    XCTAssertEqualObjects(key ? @(key) : nil, @"RDP.Reason.NoUser");
+    key = NULL;
+    XCTAssertFalse(rdpprobe_authenticate(self.core, "nla", NULL, NULL, &key));
+    XCTAssertEqualObjects(key ? @(key) : nil, @"RDP.Reason.NoPassword");
+}
+
+/// With TLS or Standard RDP Security FreeRDP asks every time, and nothing is missing: an
+/// account it lacks is typed on Windows' own sign-in screen.
+- (void)testWithoutNLAWindowsSignsInOnItsOwnScreen {
+    for (NSString *reason in @[ @"tls", @"rdp" ]) {
+        const char *key = "unset";
+        XCTAssertTrue(rdpprobe_authenticate(self.core, reason.UTF8String, NULL, NULL, &key), @"%@", reason);
+        XCTAssertTrue(key == NULL, @"%@: %s", reason, key);
+        XCTAssertTrue(rdpprobe_authenticate(self.core, reason.UTF8String, "tester", "letmein", &key), @"%@", reason);
+    }
+}
+
+- (void)testASavedAccountGoesThrough {
+    for (NSString *reason in @[ @"nla", @"rdstls", @"gateway" ]) {
+        const char *key = "unset";
+        XCTAssertTrue(rdpprobe_authenticate(self.core, reason.UTF8String, "tester", "letmein", &key), @"%@", reason);
+        XCTAssertTrue(key == NULL, @"%@: %s", reason, key);
+    }
+}
+
+/// A smart card PIN has nowhere to be typed: the connection stops, on FreeRDP's own wording.
+- (void)testASmartCardPINIsNotAskedFor {
+    XCTAssertFalse(rdpprobe_authenticate(self.core, "smartcard", "tester", NULL, NULL));
 }
 
 // MARK: - Display control

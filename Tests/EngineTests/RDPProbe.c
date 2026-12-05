@@ -161,6 +161,28 @@ bool rdpprobe_asks_on_terminal(RDPCore *core) {
     return core->context->instance->AuthenticateEx == client_cli_authenticate_ex;
 }
 
+bool rdpprobe_authenticate(RDPCore *core, const char *reason, const char *user,
+                           const char *password, const char **endKey) {
+    static const struct { const char *name; rdp_auth_reason reason; } reasons[] = {
+        { "nla", AUTH_NLA }, { "rdstls", AUTH_RDSTLS }, { "gateway", GW_AUTH_RDG },
+        { "tls", AUTH_TLS }, { "rdp", AUTH_RDP }, { "smartcard", AUTH_SMARTCARD_PIN },
+    };
+    int found = -1;
+    for (size_t i = 0; i < sizeof(reasons) / sizeof(reasons[0]); i++)
+        if (strcmp(reasons[i].name, reason) == 0) found = (int)i;
+    if (found < 0) return false;
+    // FreeRDP hands the callback its own allocated copies and frees what comes back.
+    char *u = user ? strdup(user) : NULL, *p = password ? strdup(password) : NULL, *d = NULL;
+    core->missingAccount = MRNG_HAS_ACCOUNT;
+    freerdp *instance = core->context->instance;
+    const BOOL answer = instance->AuthenticateEx(instance, &u, &p, &d, reasons[found].reason);
+    free(u);
+    free(p);
+    free(d);
+    if (endKey) *endKey = mrng_end_key(core, FREERDP_ERROR_CONNECT_CANCELLED);
+    return answer;
+}
+
 // MARK: - Reconnecting
 
 static int appReconnectPauseMs = -1;   // the app's values, kept at the first change

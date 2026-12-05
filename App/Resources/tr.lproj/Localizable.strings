@@ -431,6 +431,8 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "RDP.Reason.Unreachable" = "Bilgisayar Uzak Masaüstü portunda yanıt vermedi — kapalı ya da bir güvenlik duvarı engelliyor.";
 "RDP.Reason.TLS" = "Bilgisayarla güvenli bağlantı kurulamadı.";
 "RDP.Reason.Closed" = "Sunucu oturumu kapattı.";
+"RDP.Reason.NoPassword" = "Sunucu bir parola istiyor, ancak bağlantıda parola yok.";
+"RDP.Reason.NoUser" = "Sunucu bir kullanıcı adı istiyor, ancak bağlantıda kullanıcı adı yok.";
 "VNC.Connecting" = "%@ sunucusuna bağlanılıyor…";
 "VNC.Reason.HostNotFound" = "Bu sunucu adı bulunamadı.";
 "VNC.Reason.Unreachable" = "Bilgisayar VNC portunda yanıt vermedi — kapalı, üzerinde VNC sunucusu çalışmıyor ya da bir güvenlik duvarı engelliyor.";
