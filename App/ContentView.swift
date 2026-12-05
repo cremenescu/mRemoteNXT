@@ -1030,6 +1030,11 @@ struct SessionView: View {
                 model.sessionEnded(session.id)
             }, onNeedsReconnect: {
                 model.reconnect(session, fromFile: session.fromFile)
+            }, onReconnect: { keepWaiting in
+                // From the disconnected tab: its checkbox travels with the new session.
+                var s = session
+                s.rdpReconnectWhenAvailable = keepWaiting
+                model.reconnect(s, fromFile: session.fromFile)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { away }

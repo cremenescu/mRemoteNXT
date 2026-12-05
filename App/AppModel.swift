@@ -40,6 +40,9 @@ struct Session: Identifiable {
     /// remote pixel per point, and whether it is only watched. nil = as the connection says.
     var vncFits: Bool? = nil
     var vncViewOnly: Bool? = nil
+    /// RDP, for this tab only: the "reconnect when available" checkbox as last set on the
+    /// disconnected tab, so it survives the reconnect. nil = as Settings says.
+    var rdpReconnectWhenAvailable: Bool? = nil
 
     enum LogonState: Equatable {
         case ready
@@ -1401,6 +1404,7 @@ final class AppModel: ObservableObject {
         // The tab menu's VNC choices are the tab's, so they outlast a reconnect.
         fresh.vncFits = session.vncFits
         fresh.vncViewOnly = session.vncViewOnly
+        fresh.rdpReconnectWhenAvailable = session.rdpReconnectWhenAvailable
         fresh.fromFile = fromFile
         prepare(&fresh)
         endedSessions.remove(session.id)

@@ -47,6 +47,8 @@
 "Settings.RowHeight" = "Inaltime rand: %d";
 "Settings.ShowProtocol" = "Arata tip protocol (RDP/SSH) in lista";
 "Settings.CloseTabOnDisconnect" = "Inchide tab-ul la deconectare (RDP)";
+"Settings.RDPReconnectWhenAvailable" = "Reconecteaza automat la deconectarea de la server (RDP)";
+"Settings.RDPReconnectWhenAvailableNote" = "Tab-ul deconectat asteapta pana cand serverul accepta din nou conexiuni, de exemplu dupa o repornire, si apoi se reconecteaza. Nu dupa ce te deloghezi sau te deconectezi singur si nici cand autentificarea sau certificatul sunt refuzate. Fiecare tab poate activa sau dezactiva asta acolo unde arata deconectarea.";
 "Settings.RestoreSessions" = "Redeschide conexiunile din sesiunea anterioara la pornire";
 "Settings.Autosave" = "Salveaza automat modificarile";
 "Settings.AutosaveOff" = "Oprit";
@@ -414,6 +416,10 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.Interpolation.Sharp" = "Pixeli exacti";
 "Settings.InterpolationNote" = "Conteaza doar cand desktopul e desenat la alta marime decat soseste — smart size, o rezolutie fixa sau optimizarea Retina oprita.";
 "RDP.Disconnected" = "Deconectat.";
+"RDP.ReconnectNow" = "Reconectare";
+"RDP.ReconnectWhenAvailable" = "Reconecteaza automat cand serverul este disponibil";
+"RDP.WaitingForServer" = "Se asteapta ca %@ sa accepte conexiuni…";
+"RDP.RetryingThroughGateway" = "Se reincearca prin gateway la fiecare %d secunde…";
 "RDP.Reconnecting" = "Conexiunea la %@ a cazut — se reconecteaza…";
 "RDP.ReconnectingAttempt" = "Reconectare la %@ — incercarea %d din %d…";
 "RDP.Reason.ByAdmin" = "Sesiunea a fost incheiata de pe server, de un administrator sau de o unealta de administrare.";

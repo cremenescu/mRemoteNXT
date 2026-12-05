@@ -112,6 +112,12 @@ final class Preferences: ObservableObject {
     @Published var closeTabOnDisconnect: Bool = false {
         didSet { UserDefaults.standard.set(closeTabOnDisconnect, forKey: "closeTabOnDisconnect") }
     }
+    /// Whether a disconnected RDP tab waits for the server and reconnects by itself, as
+    /// mRemoteNG's "Automatically try to reconnect when disconnected from server". Only the
+    /// starting value of the checkbox on the tab, which can be changed there per tab.
+    @Published var rdpReconnectWhenAvailable: Bool = false {
+        didSet { UserDefaults.standard.set(rdpReconnectWhenAvailable, forKey: "rdpReconnectWhenAvailable") }
+    }
     /// Reopen (and reconnect) the connections that were open when a window last closed.
     /// Default on. Restored per file, after the file loads.
     @Published var restoreSessions: Bool = true {
@@ -176,6 +182,7 @@ final class Preferences: ObservableObject {
         if let v = d.string(forKey: "lastWhatsNewBuild") { lastWhatsNewBuild = v }
         if let v = d.object(forKey: "updateTabTitleFromTerminal") as? Bool { updateTabTitleFromTerminal = v }
         if let v = d.object(forKey: "closeTabOnDisconnect") as? Bool { closeTabOnDisconnect = v }
+        if let v = d.object(forKey: "rdpReconnectWhenAvailable") as? Bool { rdpReconnectWhenAvailable = v }
         if let v = d.object(forKey: "restoreSessions") as? Bool { restoreSessions = v }
         if let v = d.object(forKey: "restoreWindows") as? Bool { restoreWindows = v }
         if let v = d.object(forKey: "autosaveMinutes") as? Int { autosaveMinutes = v }

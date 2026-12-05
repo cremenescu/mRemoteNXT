@@ -54,6 +54,11 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     /// Asks the app layer to reconnect this tab (used after learning that the server
     /// needs the legacy graphics path).
     var onNeedsReconnect: (() -> Void)?
+    /// Reconnects this tab from its disconnected screen; the argument is whether the new
+    /// session keeps waiting for the server (the panel's checkbox).
+    var onReconnect: ((Bool) -> Void)?
+    /// Reconnect button and "reconnect when available" checkbox, once the session has ended.
+    private var reconnectPanel: RDPReconnectPanel?
 
     private let session: Session
     private var didStart = false
@@ -200,6 +205,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         super.layout()
         if !didStart { startIfNeeded() } else { scheduleResize() }
         layoutNotice()
+        layoutReconnectPanel()
     }
 
     /// Read straight from the defaults rather than threaded down through the view tree:
@@ -579,8 +585,52 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         } else {
             showStatus(error ?? t("RDP.Disconnected"))
         }
+        let waiting = offerReconnect(reason: reason)
         onEnded?()
-        if didConnectOnce { onDisconnect?() }
+        // Closing the tab on disconnect would also end the wait for the server.
+        if didConnectOnce && !waiting { onDisconnect?() }
+    }
+
+    // MARK: - Reconnect from the disconnected tab
+
+    /// Endings that were meant (signing out, a session taken over, ended inside Windows, by
+    /// an administrator or at the idle limit) or that would only fail again (logon or
+    /// certificate refused, no account, no such host): waiting
+    /// for the server and reconnecting would be wrong or loop.
+    private static let reasonsNotToWaitFor: Set<String> = [
+        "RDP.Reason.SignedOut", "RDP.Reason.DisconnectedInside", "RDP.Reason.TakenOver",
+        "RDP.Reason.LoggedOffByAdmin", "RDP.Reason.ByAdmin", "RDP.Reason.IdleTimeout",
+        "RDP.Reason.Closed", "RDP.Reason.NoPassword", "RDP.Reason.NoUser",
+        "RDP.Reason.BadCredentials", "RDP.Reason.PasswordExpired", "RDP.Reason.AccountBlocked",
+        "RDP.Reason.NoRights", "RDP.Reason.Denied", "RDP.Reason.FreshCredentials",
+        "RDP.Reason.CertificateRejected", "RDP.Reason.HostNotFound",
+    ]
+
+    /// Puts the Reconnect button and the checkbox on the ended tab. Returns whether the tab
+    /// is now waiting for the server to reconnect by itself.
+    private func offerReconnect(reason: String?) -> Bool {
+        guard reconnectPanel == nil, onReconnect != nil else { return false }
+        let canWait = reason.map { !Self.reasonsNotToWaitFor.contains($0) } ?? true
+        let wanted = session.rdpReconnectWhenAvailable
+            ?? (UserDefaults.standard.object(forKey: "rdpReconnectWhenAvailable") as? Bool ?? false)
+        let node = session.node
+        let panel = RDPReconnectPanel(
+            host: node.hostname, port: node.port, viaGateway: node.hasGateway,
+            serverWentDown: reason == "RDP.Reason.ServerReboot" || reason == "RDP.Reason.ServerShutdown",
+            waiting: wanted && canWait)
+        panel.onReconnect = { [weak self] keepWaiting in self?.onReconnect?(keepWaiting) }
+        addSubview(panel)
+        reconnectPanel = panel
+        layoutReconnectPanel()
+        return wanted && canWait
+    }
+
+    private func layoutReconnectPanel() {
+        guard let panel = reconnectPanel else { return }
+        let size = panel.fittingSize
+        let top = (statusLayer?.frame.minY ?? bounds.midY) - 16
+        panel.frame = NSRect(x: (bounds.width - size.width) / 2, y: top - size.height,
+                             width: size.width, height: size.height).integral
     }
 
     // MARK: - Coordinates (aspect-fit view -> RDP desktop)
@@ -870,12 +920,14 @@ struct RDPContainer: NSViewRepresentable {
     var onDisconnect: () -> Void = {}
     var onEnded: () -> Void = {}
     var onNeedsReconnect: () -> Void = {}
+    var onReconnect: (Bool) -> Void = { _ in }
 
     func makeNSView(context: Context) -> SessionHostView<RDPNSView> {
         let view = RDPNSView(session: session)
         view.onDisconnect = onDisconnect
         view.onEnded = onEnded
         view.onNeedsReconnect = onNeedsReconnect
+        view.onReconnect = onReconnect
         SessionViews.shared.register(session.id, view)
         view.isActiveTab = isActive
         let host = SessionHostView(content: view, hiddenSizing: .whenSettled)
