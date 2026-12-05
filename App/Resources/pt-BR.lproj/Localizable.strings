@@ -431,6 +431,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "RDP.Reason.HostNotFound" = "Esse nome de host não foi encontrado.";
 "RDP.Reason.Unreachable" = "O computador não respondeu na porta da Área de Trabalho Remota — está desligado ou um firewall está bloqueando.";
 "RDP.Reason.TLS" = "Não foi possível estabelecer a conexão segura com o computador.";
+"RDP.Reason.CertificateRejected" = "A conexão foi interrompida porque o certificado do computador não era confiável.";
 "RDP.Reason.Closed" = "O servidor encerrou a sessão.";
 "RDP.Reason.ServerShutdown" = "O servidor está sendo desligado.";
 "RDP.Reason.ServerReboot" = "O servidor está reiniciando. Conecte-se novamente quando ele voltar.";

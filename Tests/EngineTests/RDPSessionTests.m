@@ -46,6 +46,8 @@ enum {
     int ended;
     NSString *error;
     NSString *reasonKey;
+    int certificatesAsked;                   // onVerifyCertificate calls
+    BOOL refuseCertificate;                  // what onVerifyCertificate answers
 }
 @end
 
@@ -93,6 +95,18 @@ static void s_disconnected(void *ctx, const char *error, const char *reasonKey) 
         e->reasonKey = reason;
         [e->lock unlock];
     }
+}
+
+// The test server's certificate is self-signed: the app would ask, the tests answer.
+static bool s_verify_certificate(void *ctx, const char *pem, const char *host, uint16_t port,
+                                 uint32_t flags) {
+    (void)host; (void)port; (void)flags;
+    RDPSession *e = (__bridge RDPSession *)ctx;
+    [e->lock lock];
+    e->certificatesAsked++;
+    BOOL refuse = e->refuseCertificate;
+    [e->lock unlock];
+    return pem && strstr(pem, "BEGIN CERTIFICATE") && !refuse;
 }
 
 static void s_reconnecting(void *ctx, int attempt) {
@@ -239,6 +253,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     cb.onCursorShape = s_pointer_shape;
     cb.onCursorHidden = s_pointer_hidden;
     cb.onCursorDefault = s_pointer_default;
+    cb.onVerifyCertificate = s_verify_certificate;
     _core = rdpcore_create(a.host, a.port, a.user, a.domain, a.password, a.width, a.height, a.scale,
                            NULL, a.legacyGraphics, cb, (__bridge void *)_events);
     XCTAssert(_core != NULL);
@@ -595,6 +610,22 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     usleep(500000);
     XCTAssertEqual(rdptest_connections(_server), (int)(sizeof cases / sizeof cases[0]),
                    @"none of them is reconnected");
+}
+
+/// A certificate the app turns down ends the session with its own reason, not as a
+/// connection error, and the account is never sent.
+- (void)testARefusedCertificateIsTheReason {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    _events->refuseCertificate = YES;
+    [self connect:nil];
+    XCTAssertTrue([self waitForEnd:20], @"the session did not end");
+    [_events->lock lock];
+    NSString *reason = _events->reasonKey, *error = _events->error;
+    int asked = _events->certificatesAsked, connected = _events->connected;
+    [_events->lock unlock];
+    XCTAssertEqualObjects(reason, @"RDP.Reason.CertificateRejected", @"error: %@", error);
+    XCTAssertEqual(asked, 1, @"asked once, not again for the same refusal");
+    XCTAssertEqual(connected, 0);
 }
 
 /// RDPView takes the "Reconnecting" notice down at the next picture, so a picture is what

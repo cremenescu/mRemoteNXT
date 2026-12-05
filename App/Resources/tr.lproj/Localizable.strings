@@ -431,6 +431,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "RDP.Reason.HostNotFound" = "Bu sunucu adı bulunamadı.";
 "RDP.Reason.Unreachable" = "Bilgisayar Uzak Masaüstü portunda yanıt vermedi — kapalı ya da bir güvenlik duvarı engelliyor.";
 "RDP.Reason.TLS" = "Bilgisayarla güvenli bağlantı kurulamadı.";
+"RDP.Reason.CertificateRejected" = "Bilgisayarın sertifikasına güvenilmediği için bağlantı durduruldu.";
 "RDP.Reason.Closed" = "Sunucu oturumu kapattı.";
 "RDP.Reason.ServerShutdown" = "Sunucu kapatılıyor.";
 "RDP.Reason.ServerReboot" = "Sunucu yeniden başlatılıyor. Tekrar açıldığında yeniden bağlanın.";
