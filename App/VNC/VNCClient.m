@@ -57,7 +57,7 @@ static NSString *trustAnchorsFile(void) {
                 BOOL root = !settings || CFArrayGetCount(settings) == 0;
                 for (NSDictionary *entry in (__bridge NSArray *)settings) {
                     NSNumber *result = entry[(__bridge NSString *)kSecTrustSettingsResult];
-                    int value = result ? result.intValue : kSecTrustSettingsResultTrustRoot;
+                    int value = result != nil ? result.intValue : kSecTrustSettingsResultTrustRoot;
                     if (value == kSecTrustSettingsResultTrustRoot || value == kSecTrustSettingsResultTrustAsRoot) root = YES;
                 }
                 if (settings) CFRelease(settings);
