@@ -26,6 +26,5 @@
   "commitMessagePrefix": "Dependencies:",
   "commitMessageAction": "update",
   "commitMessageTopic": "{{depName}}",
-  "schedule": ["before 6am on monday"],
   "timezone": "Europe/Bucharest"
 }
