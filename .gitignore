@@ -41,3 +41,9 @@ backups/
 
 ## Engine tests (xcodebuild test -scheme EngineTests -derivedDataPath .build-tests)
 .build-tests/
+
+## Checks, as CONTRIBUTING.md runs them locally and CI on GitHub
+.build-analyze/
+.build-asan/
+.build-ci/
+.build-codeql/

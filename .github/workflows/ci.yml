@@ -1,0 +1,140 @@
+# What every pull request has to pass, and what runs again once it is merged.
+# The weekly run builds main instead: the code of the latest release, against this week's
+# Homebrew and Xcode, so a release that stopped building is found before it needs a fix.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  schedule:
+    # Mondays at 05:17 UTC. Scheduled runs start from the default branch (develop).
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The Xcode the releases are built with.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ENV_HINTS: "1"
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: |
+          brew install freerdp xcodegen
+          brew list --versions freerdp openssl@4 jpeg-turbo xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build the app
+        run: >-
+          xcodebuild build -project mRemoteNXT.xcodeproj -scheme mRemoteNXT
+          -configuration Debug -derivedDataPath .build-ci
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
+      - name: Engine tests (RDP and VNC)
+        run: >-
+          xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests
+          -derivedDataPath .build-ci -resultBundlePath .build-ci/EngineTests.xcresult
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
+      - name: Core tests
+        run: swift test
+
+      - name: Keep the engine test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-tests
+          path: .build-ci/EngineTests.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  analyzer:
+    name: Clang analyzer
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Analyze the C and Objective-C code
+        run: scripts/check-analyzer.sh .build-ci
+
+  sanitizer:
+    name: Engine tests under Address Sanitizer
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Engine tests with Address Sanitizer
+        run: >-
+          xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests
+          -derivedDataPath .build-ci -enableAddressSanitizer YES
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
+  translations:
+    name: Translations
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Check the translations against English
+        run: scripts/check-translations.py
+
+  homebrew:
+    # Always the tree that started the run (develop on the weekly run): the versions the
+    # next release is built with. Warns on pull requests, fails the weekly run.
+    name: Homebrew versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare FreeRDP, OpenSSL and jpeg-turbo with Homebrew
+        run: scripts/check-homebrew-versions.sh ${{ github.event_name == 'schedule' && '--strict' || '' }}
