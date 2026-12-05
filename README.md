@@ -70,7 +70,7 @@ Brazilian Portuguese, Romanian and Turkish.
 
 ## Installation
 
-Requires macOS 14 (Sonoma) or newer on Apple silicon.
+Requires macOS 26 (Tahoe) or newer on Apple silicon.
 
 ### Option A: pre-built `.dmg` (recommended)
 

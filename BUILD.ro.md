@@ -76,8 +76,6 @@ open /Applications/mRemoteNXT.app
 - **`'freerdp/freerdp.h' not found`** — `brew install freerdp`. Verifica `ls /opt/homebrew/opt/freerdp/include/freerdp3/freerdp/freerdp.h`.
 - **`Cannot find type 'MRNGCore' in scope`** — ruleaza `xcodegen generate` dupa
   ce ai adaugat fisiere noi in `App/`.
-- **Warning despre deployment target** (e.g. `dylib built for macOS 26`) — benign,
-  dylib-urile brew sunt construite pentru macOS 26 dar app-ul ruleaza fara probleme.
 
 ## 6. Validare crypto (optional, CLI)
 

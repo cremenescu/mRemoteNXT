@@ -2,7 +2,7 @@ name: mRemoteNXT
 options:
   bundleIdPrefix: ro.cremenescu
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "26.0"
   createIntermediateGroups: true
 
 packages:
@@ -45,7 +45,7 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHumanReadableCopyright: "Copyright © 2026 Razvan Cremenescu. Released under GPL-2.0-or-later."
-        LSMinimumSystemVersion: "14.0"
+        LSMinimumSystemVersion: "26.0"
         NSHighResolutionCapable: true
         LSApplicationCategoryType: public.app-category.utilities
         # macOS 15+/Tahoe gate connections to LAN hosts behind the Local Network
