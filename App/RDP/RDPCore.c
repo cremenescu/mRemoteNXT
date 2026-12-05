@@ -508,7 +508,7 @@ static BOOL mrng_pre_connect(freerdp *instance) {
 
 typedef struct {
     rdpPointer base;
-    BYTE *bgra;      // premultiplied, width*height*4
+    BYTE *bgra;      // straight alpha, width*height*4
     UINT32 length;
 } mrngPointer;
 

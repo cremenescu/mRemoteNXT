@@ -61,7 +61,7 @@ typedef struct {
     /// negotiated it anyway. Fired once, right after connecting: the caller should
     /// remember the host and reconnect with useLegacyGraphics.
     void (*onLegacyGraphicsSuggested)(void *ctx);
-    /// The remote pointer shape changed. bgra is premultiplied BGRA of width*height
+    /// The remote pointer shape changed. bgra is BGRA with straight alpha, width*height
     /// pixels in REMOTE pixels, valid only during the callback — copy synchronously.
     /// hotX/hotY are the click point inside that image.
     void (*onCursorShape)(void *ctx, const uint8_t *bgra, int width, int height,
