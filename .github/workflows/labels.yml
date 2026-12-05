@@ -1,12 +1,12 @@
 # Labels each pull request by the areas its files touch (.github/labeler.yml). The release
 # notes GitHub drafts are grouped by these labels (.github/release.yml).
-# pull_request_target, so pull requests from forks can be labelled too: it runs the
-# workflow and the labeler config as they are on the base branch and never checks out the
-# pull request's code.
+# pull_request, not pull_request_target, which GitHub blocks by default on public
+# repositories. On a pull request from a fork the token is read-only and can set no label,
+# so the job skips those: they are labelled by hand.
 name: Labels
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -15,6 +15,9 @@ permissions:
 jobs:
   label:
     name: Area labels
+    # Branches of this repository only: ours, Renovate's and Dependabot's. Dependabot's runs
+    # start with a read-only token, which the permissions below raise; a fork's cannot be.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
