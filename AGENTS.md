@@ -103,3 +103,8 @@ part: say what is left to try instead of calling the change tested.
   comment there has the details; leave the setting as it is.
 - **A new language** is a folder under `App/Resources` and no code: the app finds the languages
   in its bundle at runtime.
+- **`MutationTests`** feeds damaged `confCons.xml` files, `.rdp` files and `rdp://` links to the
+  parsers, always from the same seed, which it prints. A failure names the round and gives the
+  input in base64. `MRNG_FUZZ_SEED=<seed> swift test --filter MutationTests` repeats a run,
+  `MRNG_FUZZ_SEED=random` tries a new seed, and `MRNG_FUZZ_ROUNDS` sets how many inputs each
+  test tries.
