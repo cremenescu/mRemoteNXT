@@ -64,7 +64,7 @@ Pe scurt: deschide `confCons.xml` asa cum e (schemele 2.6-2.9, cu arborele de
 foldere, mostenirea, panelurile si parolele criptate) si il salveaza inapoi
 cum il scrie mRemoteNG, deci acelasi fisier merge pe Windows si pe Mac. SSH,
 Telnet si SFTP ruleaza in tab-uri, RDP pe FreeRDP, VNC pe LibVNCClient,
-interfetele web in WebKit. Interfata e in engleza, franceza, poloneza,
+interfetele web in WebKit. Interfata e in engleza, ceha, franceza, poloneza,
 portugheza braziliana, romana si turca.
 
 ## Instalare

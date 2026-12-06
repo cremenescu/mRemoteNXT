@@ -1,0 +1,535 @@
+/* Language picker labels */
+"Language.Auto" = "Podle systému";
+
+/* Toolbar / menus */
+"Toolbar.NewConnection" = "Nové připojení";
+"Toolbar.NewFolder" = "Nová složka";
+"Toolbar.Save" = "Uložit (Cmd+S)";
+"Toolbar.ExpandAll" = "Rozbalit vše";
+"Toolbar.CollapseAll" = "Sbalit vše";
+"Toolbar.SortAlphabetical" = "Seřadit abecedně (připojení, pak složky)";
+"Toolbar.EditSelected" = "Upravit všechny vlastnosti připojení vybraného v postranním panelu";
+
+/* Menus */
+"Menu.About" = "O aplikaci mRemoteNXT";
+"Menu.CheckForUpdates" = "Vyhledat aktualizace…";
+"Menu.HelpWindow" = "Nápověda mRemoteNXT";
+"Menu.ViewOnGitHub" = "Zobrazit zdrojový kód na GitHubu";
+"Menu.ReportIssue" = "Nahlásit problém...";
+"Menu.EmailAuthor" = "Napsat autorovi";
+"Menu.NewFile" = "Nová konfigurace...";
+"Menu.OpenFile" = "Otevřít confCons.xml...";
+"Menu.CloseFile" = "Zavřít konfiguraci";
+"Menu.NewWindow" = "Nové okno";
+"Menu.CloseTab" = "Zavřít kartu";
+"Menu.CloseWindow" = "Zavřít okno";
+"Menu.ImportRoyalTS" = "Importovat dokument Royal TS...";
+"Import.RoyalPrompt" = "Vyberte dokument Royal TS (.rtsz)";
+"Import.DoneTitle" = "Import dokončen";
+"Import.DoneBody" = "Importováno připojení: %1$d ze souboru „%2$@“.";
+"Import.NoPasswordNote" = "Hesla, která se neimportovala: %d. Royal TS je uchovává zašifrovaná klíčem dokumentu.";
+"Import.SkippedNote" = "Přeskočeno, v mRemoteNG nemá obdobu: %@.";
+"Import.FailedTitle" = "Import se nezdařil";
+"Menu.Save" = "Uložit";
+"NewDoc.Prompt" = "Vyberte, kam uložit novou konfiguraci.";
+"NewDoc.FailedTitle" = "Konfiguraci se nepodařilo vytvořit";
+"Error.SaveFailed" = "Uložení se nezdařilo: %@";
+"Menu.ZoomIn" = "Větší text terminálu";
+"Menu.ZoomOut" = "Menší text terminálu";
+"Menu.Appearance" = "Vzhled";
+"Menu.ExternalTools" = "Externí nástroje";
+
+/* Settings */
+"Settings.Title" = "Nastavení";
+"Settings.Appearance" = "Vzhled";
+"Settings.Tools" = "Externí nástroje";
+"Settings.Language" = "Jazyk";
+"Settings.UIFontSize" = "Velikost písma rozhraní: %d";
+"Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
+"Settings.TerminalTheme" = "Motiv terminálu";
+"Settings.Scrollback" = "Historie terminálu";
+"Settings.ScrollbackLines" = "%@ řádků";
+"Settings.ScrollbackNote" = "Kolik historie si terminál pamatuje. Platí i pro otevřené karty; více řádků znamená více paměti.";
+"Settings.RowHeight" = "Výška řádku: %d";
+"Settings.ShowProtocol" = "Zobrazovat v seznamu typ protokolu (RDP/SSH)";
+"Settings.CloseTabOnDisconnect" = "Zavřít kartu při odpojení (RDP)";
+"Settings.RestoreSessions" = "Při spuštění znovu otevřít připojení z minula";
+"Settings.Autosave" = "Ukládat změny automaticky";
+"Settings.AutosaveOff" = "Vypnuto";
+"Settings.AutosaveMinutes" = "Jednou za %d min";
+"Settings.AutosaveNote" = "Zapisuje konfiguraci sama, dokud má neuložené změny, takže zavřením okna ani ukončením aplikace se nic neztratí. Záloha ve složce backups se stále vytváří jednou pro každý otevřený soubor, před prvním uložením.";
+"Settings.BackupKeep" = "Počet uchovávaných záloh";
+"Settings.BackupKeepOff" = "Nezálohovat";
+"Settings.BackupKeepCount" = "%d kopií";
+"Settings.BackupKeepNote" = "Každé uložení nejdřív zkopíruje soubor do složky backups vedle něj a pak smaže nejstarší kopie nad tento počet — stejně jako mRemoteNG ve Windows, který jich uchovává 10. Se zapnutým automatickým ukládáním sahá historie zhruba tolik intervalů nazpět, kolik je kopií, takže počet zvyšte, pokud chcete víc. Vypnutí zastaví nové kopie; stávající zůstanou.";
+"Settings.RestoreWindows" = "Při spuštění znovu otevřít stejné konfigurační soubory";
+"Settings.RestoreWindowsNote" = "Jedno okno na soubor, tak, jak byla zanechána. Vypnuto znamená jediné okno po spuštění.";
+"Settings.DiagnosticLogging" = "Diagnostické logování (RDP)";
+"Settings.DiagnosticLoggingNote" = "Zapisuje do ~/Library/Logs/mRemoteNXT/mRemoteNXT.log";
+"Settings.RevealLog" = "Zobrazit ve Finderu";
+"Settings.ShowPasswordPlain" = "Zobrazovat heslo ve stavovém řádku čitelně";
+"Settings.MasterPassword" = "Hlavní heslo";
+"Settings.MasterPasswordDefault" = "výchozí (veřejné)";
+"Settings.MasterPasswordCustom" = "vlastní";
+"Settings.MasterPasswordChange" = "Změnit...";
+"Settings.MasterPasswordNote" = "Uložená hesla jsou zašifrována tímto heslem. Výchozí heslo mRemoteNG je veřejně známé, takže s ním může každý, kdo má soubor, přečíst všechna hesla. Platí pro otevřený soubor; zapíše se uložením.";
+"Settings.MasterPasswordFor" = "Platí pro %@ — okno v popředí.";
+"Unlock.Title" = "Tento soubor je chráněný";
+"Unlock.Body" = "%@ je zašifrovaný hlavním heslem. Dokud ho nezadáte, připojení nemají použitelná hesla.";
+"Unlock.Wrong" = "Nesprávné heslo.";
+"Unlock.Remember" = "Zapamatovat v klíčence";
+"Unlock.Action" = "Odemknout";
+"Master.ChangeTitle" = "Změnit hlavní heslo";
+"Master.ChangeBody" = "Všechna uložená hesla se znovu zašifrují novým heslem a mRemoteNG ve Windows se na něj bude ptát také. Když ho ztratíte, hesla už nepůjde obnovit.";
+"Master.New" = "Nové heslo";
+"Master.Confirm" = "Potvrzení";
+"Master.Mismatch" = "Zadání se liší.";
+"Master.Apply" = "Změnit";
+"Master.Remove" = "Odebrat ochranu";
+"Settings.SharedFolder" = "Sdílená složka (RDP)";
+"Settings.SharedFolderNone" = "žádná";
+"Settings.SharedFolderChoose" = "Vybrat...";
+"Settings.SharedFolderClear" = "Vymazat";
+"Settings.SharedFolderNote" = "V relaci se objeví jako jednotka pod \\\\tsclient, čitelná i zapisovatelná z obou stran. Dokud je prázdná, nic se nesdílí. Platí pro relace otevřené potom.";
+"Settings.LanguagePicker" = "Jazyk rozhraní";
+"Settings.LanguageNote" = "Některé popisky se mohou změnit až při dalším překreslení.";
+"Settings.ToolsMacros" = "Dostupná makra: %Host% %Username% %Port% %Password% %Domain% %Name%";
+"Settings.ToolNamePlaceholder" = "Název";
+"Settings.ToolCommandPlaceholder" = "Příkaz (např. ping -c 5 %Host%)";
+"Settings.ToolDelete" = "Smazat";
+"Settings.ToolAdd" = "Přidat nástroj";
+
+/* Context menu */
+"Context.Edit" = "Upravit...";
+"Context.Connect" = "Připojit";
+"Context.SFTP" = "Přenos souborů (SFTP)";
+"Context.ExternalToolsSubmenu" = "Externí nástroje";
+"Context.NewConnectionHere" = "Nové připojení sem";
+"Context.NewFolderHere" = "Nová složka sem";
+"Context.Duplicate" = "Duplikovat";
+"Context.Delete" = "Smazat";
+"Context.Reconnect" = "Připojit znovu";
+"Context.Disconnect" = "Odpojit";
+"Context.SendCtrlAltDel" = "Poslat Ctrl+Alt+Del";
+"Context.RenameTab" = "Přejmenovat kartu...";
+"Context.DuplicateTab" = "Duplikovat kartu";
+"Context.CopyPassword" = "Kopírovat heslo";
+"Context.EditConnection" = "Upravit připojení...";
+"Context.RevealInSidebar" = "UKÁZAT V POSTRANNÍM PANELU";
+
+/* Sidebar search */
+"Search.Placeholder" = "Hledat připojení";
+
+/* Placeholders */
+"Placeholder.NoFile" = "Není načten žádný soubor";
+"Placeholder.SelectConnection" = "Vyberte připojení ve stromu";
+"Placeholder.SelectToEdit" = "Vyberte připojení, které chcete upravit";
+
+/* Status bar */
+"StatusBar.NoSelection" = "Není vybráno žádné připojení";
+"StatusBar.Host" = "Hostitel";
+"StatusBar.User" = "Uživatel";
+"StatusBar.Domain" = "Doména";
+"StatusBar.Pass" = "Heslo";
+"StatusBar.Copied" = "%@ zkopírováno";
+"StatusBar.CopyHint" = "Kopírovat %@";
+"StatusBar.OnePasswordItem" = "1Password: %@";
+"StatusBar.NoOnePasswordItem" = "1Password: není vybrána položka";
+"StatusBar.OnePasswordHint" = "Heslo se čte z této položky 1Password při každém otevření připojení.";
+"StatusBar.CopyFromOnePassword" = "Kopírovat heslo z 1Password";
+"StatusBar.Elements" = "Položek: %d";
+"StatusBar.PortInheritedFrom" = "Port zděděn z %@";
+
+/* Editor sheet */
+"Editor.Category.General" = "Obecné";
+"Editor.Category.Connection" = "Připojení";
+"Editor.Category.Credentials" = "Přihlašovací údaje";
+"Editor.Category.Advanced" = "Pokročilé";
+"Editor.Discard" = "Zahodit";
+"Editor.ApplyClose" = "Použít a zavřít";
+"Editor.Field.Name" = "Název";
+"Editor.Field.Description" = "Popis";
+"Editor.Field.Icon" = "Ikona";
+"Editor.Field.Protocol" = "Protokol";
+"Editor.Field.Port" = "Port";
+"Editor.Field.Host" = "Hostitel";
+"Editor.Field.JumpHost" = "Skokový server";
+"Editor.JumpHost.Direct" = "Přímé připojení";
+"Editor.JumpHostNone" = "Připojuje se přímo k hostiteli výše.";
+"Editor.JumpHostMissing" = "Vybraný skokový server už v tomto souboru není, takže se připojuje přímo.";
+"Editor.JumpHostChain" = "Trasa: %@";
+"Editor.Field.Panel" = "Panel";
+"Editor.Field.RedirectDiskDrives" = "Sdílet složku (přesměrování disku)";
+"Editor.Field.RedirectSound" = "Zvuk";
+"Editor.Sound.BringToThisComputer" = "Přehrávat na tomto Macu";
+"Editor.Sound.LeaveAtRemoteComputer" = "Ponechat na vzdáleném počítači";
+"Editor.Sound.DoNotPlay" = "Nepřehrávat";
+"Editor.Field.SharedFolder" = "Složka";
+"Editor.RedirectDiskDrivesFallback" = "Toto připojení nemá vlastní složku — použije se %@ z Nastavení.";
+"Editor.RedirectDiskDrivesFolder" = "Sdílí %@ s tímto připojením jako jednotku pod \\\\tsclient.";
+"Editor.RedirectDiskDrivesNoFolder" = "Zatím není vybrána sdílená složka — nastavte ji v Nastavení, jinak se nic nesdílí.";
+"Editor.Field.Username" = "Uživatelské jméno";
+"Editor.Field.Domain" = "Doména";
+"Editor.Field.Password" = "Heslo";
+"Editor.AdvancedNote" = "Jen pro čtení: atributy tak, jak jsou v souboru, pro to, co stránky nezobrazují.";
+"Editor.CopyPassword" = "Kopírovat heslo";
+"Editor.PastePassword" = "Vložit heslo";
+"Editor.ShowPassword" = "Zobrazit heslo";
+"Editor.HidePassword" = "Skrýt heslo";
+"Editor.Page.LocalResources" = "Místní prostředky";
+"Editor.Page.Gateway" = "Brána";
+"Editor.Page.RDPDisplay" = "Zobrazení RDP";
+"Editor.Page.RDPLocalResources" = "Místní prostředky RDP";
+"Editor.Page.RDPGateway" = "Brána RDP";
+"Editor.Page.VNCDisplay" = "Zobrazení VNC";
+"Editor.Group.Defaults" = "Výchozí hodnoty pro připojení uvnitř";
+"Editor.FolderDefaults" = "Výchozí hodnoty pro položky uvnitř; každá si může ponechat vlastní hodnotu.";
+"Editor.FolderConnectionNote" = "Složka nemá vlastní adresu: toto jsou hodnoty, ze kterých její připojení vycházejí.";
+"Editor.PortFollows" = "Port %1$@ → %2$@: byl to výchozí port pro %3$@.";
+"Editor.Route" = "Trasa";
+"Editor.Field.Tool" = "Nástroj";
+"Editor.InheritedFrom" = "Zděděno z %@";
+"Editor.Chain.Inherited" = "Zděděno z %@. Kliknutím nastavíte vlastní hodnotu.";
+"Editor.Chain.Own" = "Vlastní hodnota. Kliknutím ji zdědíte z %@.";
+"Editor.AdvancedSearch" = "Hledat v atributech (%d)";
+
+/* Connection / save */
+"Connection.NewConnectionName" = "Nové připojení";
+"Connection.NewFolderName" = "Nová složka";
+"Connection.CopyNameFormat" = "%@ kopie";
+"Connection.CopyNameNumberedFormat" = "%@ kopie %d";
+"Connection.SaveButton" = "Uložit změny";
+"Connection.Saved" = "Uloženo";
+"Connection.Connect" = "Připojit";
+"Connection.Element" = "%d položka";
+"Connection.Elements" = "Položek: %d";
+
+/* Delete dialog */
+"Delete.Title" = "Smazat „%@“?";
+"Delete.Folder" = "Složka se smaže včetně celého obsahu (neuloží se, dokud nestisknete Uložit).";
+"Delete.Connection" = "Připojení se smaže.";
+"Delete.Confirm" = "Smazat";
+"Delete.Cancel" = "Zrušit";
+"Quit.Title" = "Ukončit mRemoteNXT?";
+"Quit.BodySessions" = "Otevřená připojení (%d) se odpojí.";
+"Quit.BodyUnsaved" = "Konfigurace má neuložené změny.";
+"Quit.BodyBoth" = "Otevřená připojení (%d) se odpojí a konfigurace má neuložené změny.";
+"Quit.Confirm" = "Ukončit";
+"Quit.SaveAndQuit" = "Uložit a ukončit";
+"Status.ReconnectingLegacyGraphics" = "Starší server — připojuji se znovu bez grafického kanálu...";
+"CloseWindow.Title" = "Zavřít toto okno?";
+"CloseWindow.BodySessions" = "Připojení otevřená v tomto okně (%d) se odpojí.";
+"CloseWindow.BodyUnsaved" = "Konfigurace tohoto okna má neuložené změny.";
+"CloseWindow.BodyBoth" = "Připojení otevřená v tomto okně (%d) se odpojí a jeho konfigurace má neuložené změny.";
+"CloseWindow.Confirm" = "Zavřít";
+"CloseWindow.SaveAndClose" = "Uložit a zavřít";
+
+/* Errors / load */
+"Error.ParseFailed" = "Nelze načíst: %@";
+"Error.CustomMaster" = "Tento soubor používá vlastní hlavní heslo (zatím nepodporováno).";
+"Error.NotImplemented" = "Protokol není implementován: %@";
+"Error.ExternalAppPending" = "Externí aplikace (IntApp) brzy.";
+
+/* Rename tab dialog */
+"Rename.Title" = "Přejmenovat kartu";
+
+/* Folder/conn type display */
+"Type.Folder" = "Složka";
+"Type.Connection" = "Připojení";
+
+/* Help window */
+"Help.WindowTitle" = "Nápověda mRemoteNXT";
+"Help.Tagline" = "Nativní klient pro vzdálená připojení přes více protokolů pro macOS";
+"Help.WhatIs.Title" = "Co je mRemoteNXT?";
+"Help.WhatIs.Body" = "Správce vzdálených připojení s kartami pro macOS, který importuje soubor confCons.xml z mRemoteNG tak, jak je — včetně zašifrovaných hesel, stromu složek, dědičnosti atributů a panelů. Relace SSH, Telnet, SFTP, RDP, VNC a HTTP/HTTPS vkládá přímo do karet, takže nepotřebujete otevřený samostatný terminál ani klienta RDP či VNC.";
+"Help.GettingStarted.Title" = "Začínáme";
+"Help.GettingStarted.Body" = "Při prvním spuštění je aplikace prázdná. Přes Soubor > Nová konfigurace... (Cmd+Shift+N) vytvoříte nový confCons.xml, přes Soubor > Otevřít confCons.xml... (Cmd+O) načtete existující (vlastní nebo exportovaný z mRemoteNG ve Windows). Při dalším spuštění aplikace otevře stejný soubor sama. Přes Soubor > Zavřít konfiguraci pracovní plochu vyprázdníte.";
+"Help.Connecting.Title" = "Připojení k hostiteli";
+"Help.Connecting.Body" = "Dvojklikem na připojení v postranním panelu ho otevřete v nové kartě. Relace zůstávají aktivní i při přepínání karet — proces ssh/RDP se nerestartuje. Pravým tlačítkem na připojení SSH získáte další akce: přenos souborů SFTP, externí nástroje, opětovné připojení, poslání Ctrl+Alt+Del (pro RDP a VNC), kopírování hesla.";
+"Help.Editing.Title" = "Úpravy připojení";
+"Help.Editing.Body" = "Pravým tlačítkem na připojení > Upravit..., nebo ho vyberte a stiskněte ikonu posuvníků na panelu nástrojů. Editor je uspořádaný jako Nastavení systému: stránky vlevo (Obecné, Připojení, Přihlašovací údaje, vlastní stránky protokolu, Pokročilé) a jejich pole vpravo. Pole převzaté ze složky končí řetízkem a pod ním je název složky; kliknutím na řetízek dáte poli vlastní hodnotu. Změny se použijí hned; Zahodit je vrátí. Stavový řádek pod stromem ukazuje hostitele / uživatele / heslo aktuální položky s kopírováním kliknutím.";
+"Help.Shortcuts.Title" = "Klávesové zkratky";
+"Help.Shortcuts.Body" = "Cmd+N — Nové okno\nCmd+Shift+N — Nová konfigurace\nCmd+O — Otevřít konfiguraci\nCmd+S — Uložit\nCmd+, — Nastavení\nCmd+W — Zavřít kartu\nCmd+Shift+W — Zavřít okno\nCmd+= / Cmd+- — Zvětšit / zmenšit text terminálu\nCmd+Shift+] / Cmd+Shift+[ — Další / předchozí karta\nCmd+Option+T — Zobrazit nebo skrýt lišty karet\nCmd+Ctrl+F — Celá obrazovka\nReturn — Upravit vybrané připojení\nDvojklik — Otevřít připojení v nové kartě";
+"Help.Tips.Title" = "Tipy";
+"Help.Tips.Body" = "• Připojení a složky přetažením přeuspořádáte. Upuštěním položky na složku ji přesunete dovnitř.\n• Vyhledávacím polem v postranním panelu filtrujete podle názvu, hostitele, protokolu nebo popisu.\n• Panely (lišta karet nahoře v okně) seskupují připojení — nastavením atributu Panel u připojení ho přesunete do jiné skupiny karet.\n• Uložené heslo se za vás napíše, když si o něj SSH řekne, jednou a jen během ověřování relace. Nic k tomu není potřeba instalovat.\n• Každé uložení vytvoří zálohu s časovým razítkem v backups/ vedle vašeho confCons.xml — data omylem neztratíte.";
+"Help.Limitations.Title" = "Známá omezení";
+"Help.Limitations.Body" = "• Verze schématu novější než 2.9 nejsou otestované.\n• RDP: tiskárny, čipové karty, porty a mikrofon se nepřesměrovávají a schránka je sdílená vždy (RedirectClipboard se nečte). Přesměrování disků sdílí jednu složku, vybranou v editoru nebo v Nastavení, ne všechny disky.\n• VNC: připojení nastavené přes proxy se neotevře a schránka přenáší jen text.\n• Externí aplikace (IntApp) spouštějí svůj externí nástroj v kartě terminálu; grafický program se otevře ve vlastním okně.";
+"Help.MoreInfo" = "Další informace";
+"Help.OpenIssue" = "Nahlásit chybu nebo navrhnout funkci";
+"Help.Email" = "Napsat autorovi: razvan@cremenescu.ro";
+
+/* Cursor blink + tab title (v0.3) */
+"Settings.CursorBlink" = "Blikání kurzoru";
+"Settings.UpdateTabTitleFromTerminal" = "Měnit název karty podle terminálu (OSC 0/1/2)";
+"Blink.Off" = "Vypnuto";
+"Blink.Slow" = "Pomalu";
+"Blink.Medium" = "Středně";
+"Blink.Fast" = "Rychle";
+
+/* Security: master password change failures, certificate trust */
+"Master.FailedTitle" = "Hlavní heslo nebylo změněno";
+"Master.FailedUnreadable" = "Uložená hesla (%d) nešlo dešifrovat současným heslem, takže je nelze znovu zašifrovat novým. Nic se nezměnilo — změna by ta hesla nechala neobnovitelná.";
+"Master.FailedEncrypt" = "Heslo nešlo zašifrovat, takže se nic nezměnilo.";
+"Legacy.UnreadableTitle" = "Některá hesla nešlo přečíst";
+"Legacy.Unreadable" = "Tento soubor uložil mRemoteNG 1.75 nebo starší se starým šifrováním. Uložená hesla (%d) se hlavním heslem nedešifrovala a zůstala prázdná, aby mRemoteNG mohl soubor po uložení dál číst. Připojení:";
+"Error.EncryptionFailed" = "obsah nešlo zašifrovat";
+"Cert.Title" = "Certifikát pro %@ nelze ověřit";
+"Cert.Body" = "Server předložil certifikát, kterému systém nedůvěřuje — u zařízení s certifikátem podepsaným sám sebou je to očekávané, ale stejně vypadá i odposlouchávané spojení.
+
+Otisk SHA-256:
+%@
+
+Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitele. Pokud se někdy změní, budete dotázáni znovu.";
+"Cert.Trust" = "Důvěřovat";
+
+/* Terminal: Option as Meta (issue #9 — AltGr layouts) */
+"Settings.OptionAsMeta" = "Používat Option jako klávesu Meta";
+"Settings.OptionAsMetaNote" = "Vypnuto: Option skládá znaky tak, jak to zamýšlí vaše rozložení klávesnice — nutné u rozložení, kde Option píše @, [, { a podobně. Zapnuto: Option+klávesa místo toho pošle prefix ESC, kterému Emacs a readline říkají Meta. Option+šipka v obou případech skáče po slovech.";
+
+/* Context menu: move / copy to a folder */
+"Context.MoveTo" = "Přesunout do";
+"Context.CopyTo" = "Kopírovat do";
+"Context.MoveHere" = "Přesunout sem";
+"Context.CopyHere" = "Kopírovat sem";
+"Context.MoveToRoot" = "Přesunout na nejvyšší úroveň";
+"Context.CopyToRoot" = "Kopírovat na nejvyšší úroveň";
+"Context.NewFolderWithSelection" = "Nová složka s výběrem (%d)";
+"Drag.MoreItems" = "+ další: %d";
+
+/* What's new */
+"Menu.WhatsNew" = "Co je nového";
+"WhatsNew.Title" = "Co je nového";
+"WhatsNew.Running" = "Nainstalováno: %@ (sestavení %@)";
+"WhatsNew.Installed" = "nainstalováno";
+"WhatsNew.Loading" = "Načítám poznámky k vydání...";
+"WhatsNew.Unavailable" = "Poznámky k vydání se nepodařilo načíst. Jsou na GitHubu a potřebují připojení k internetu, takže jde obvykle o chybějící síť, ne o chybu aplikace.";
+"WhatsNew.OpenReleases" = "Otevřít vydání na GitHubu";
+"WhatsNew.Retry" = "Zkusit znovu";
+"WhatsNew.OpenOnGitHub" = "Číst na GitHubu";
+"Settings.ShowWhatsNew" = "Po aktualizaci zobrazit, co je nového";
+"Settings.ShowWhatsNewNote" = "Otevře poznámky k vydání jednou, při prvním spuštění nově nainstalované verze. Nikdy po čisté instalaci, protože není s čím srovnávat, a nikdy dvakrát pro stejné sestavení.";
+
+/* RDP: scancode typing */
+"Settings.ScancodeTyping" = "Posílat stisky jako pozice kláves (RDP)";
+"Settings.ScancodeTypingNote" = "Konzolové programy, které čtou surový vstup z klávesnice — mezi nimi powershell.exe — nedostanou nic, když klávesy přicházejí jako znaky. Proto psaní v nich nedělalo vůbec nic, zatímco v cmd.exe fungovalo. Posílání pozic to opravuje a serveru se oznámí rozložení klávesnice Macu, aby pozice četl správně. Vypněte to, pokud relace začne psát špatné znaky — to znamená, že server rozložení nedokázal přiřadit.";
+
+/* Files copied in a remote session and pasted in the Finder */
+"RemoteFiles.Copying" = "Kopíruji „%@“ ze vzdáleného počítače";
+"RemoteFiles.Progress" = "%1$@ z %2$@ · %3$@/s · zbývá asi %4$@";
+"RemoteFiles.ProgressShort" = "%1$@ z %2$@";
+"RemoteFiles.Cancel" = "Zrušit";
+"RemoteFiles.Close" = "Zavřít";
+"RemoteFiles.Failed" = "„%@“ se nepodařilo zkopírovat ze vzdáleného počítače";
+"RemoteFiles.Error.Refused" = "Windows soubor nevydaly. Obvykle ho má otevřený jiný program — třeba používaná databáze — nebo se tam mezitím zkopírovalo něco jiného.";
+"RemoteFiles.Error.SessionGone" = "Relace, ze které byl soubor zkopírován, je zavřená.";
+"RemoteFiles.Error.Timeout" = "Vzdálený počítač přestal odpovídat.";
+"RemoteFiles.Error.IO" = "Soubor nešlo zapsat na tento Mac.";
+"Keyboard.Closest" = "Klávesnice: „%@“ nemá ve Windows přesnou obdobu, takže se psaní přiřazuje znak po znaku k nejbližšímu rozložení — těch pár znaků, které mu chybí, se pošle jako prosté znaky.";
+"Keyboard.Unknown" = "Klávesnice: „%@“ není rozpoznána, takže se psaní posílá jako znaky — konzolové programy jako PowerShell je ignorují. ABC nebo U.S. fungují všude.";
+"Settings.OptionSendsAlt" = "Klávesa Option posílá Alt (RDP)";
+"Settings.OptionSendsAltNote" = "Znaky, které rozložení Macu píše s Option, například @ nebo [, vždy dorazí jako tyto znaky. Vypněte, pokud nechcete, aby Option kdy dorazil do Windows jako Alt.";
+"Settings.CommandAsCtrl" = "Command funguje jako Ctrl (RDP a VNC)";
+"Settings.CommandAsCtrl.Both" = "Obě klávesy Command";
+"Settings.CommandAsCtrl.Left" = "Jen levý Command";
+"Settings.CommandAsCtrl.Right" = "Jen pravý Command";
+"Settings.CommandAsCtrlNote" = "⌘C, ⌘V a podobné dorazí na vzdálený počítač jako Ctrl+C a Ctrl+V. Když je vybraná jen jedna klávesa, druhý Command zůstane Macu a v relaci nic nepíše. Ctrl+Option+Delete pošle Ctrl+Alt+Del. Vůči Macu přes VNC zůstává Command Commandem.";
+"Settings.VNCClipboard" = "Sdílet schránku s relacemi VNC (text)";
+"Settings.VNCClipboardNote" = "Text zkopírovaný na Macu jde na server karty VNC na obrazovce a text zkopírovaný tam se vrací na Mac. Pro všechna připojení VNC; soubory a obrázky se nesdílejí.";
+"Editor.Gateway" = "Brána vzdálené plochy";
+"Editor.Field.GatewayUsage" = "Použití";
+"Editor.Gateway.Never" = "Nikdy";
+"Editor.Gateway.Always" = "Vždy";
+"Editor.Gateway.Detect" = "Zjistit";
+"Editor.Field.GatewayHost" = "Brána";
+"Editor.Field.GatewayCredentials" = "Přihlášení";
+"Editor.Gateway.SameCredentials" = "Stejné jako připojení";
+"Editor.Gateway.SeparateCredentials" = "Vlastní";
+"Editor.VNC" = "VNC";
+"Editor.Field.VNCAuthMode" = "Ověřování";
+"Editor.VNC.AuthVNC" = "VNC";
+"Editor.VNC.AuthWin" = "Windows";
+"Editor.VNC.AuthHint" = "Windows je MS-Logon z UltraVNC. Vůči Macu používá VNC s uživatelským jménem přihlášení samotného Macu.";
+"Editor.Field.VNCSmartSizeMode" = "Měřítko";
+"Editor.VNC.SmartSAspect" = "Přizpůsobit kartě se zachováním poměru stran";
+"Editor.VNC.SmartSFree" = "Volné (zobrazeno se zachováním poměru stran)";
+"Editor.VNC.SmartSNo" = "Žádné (jeden vzdálený pixel na bod)";
+"Editor.VNC.ScalingHint" = "Nabídka karty ho mění pro otevřenou relaci; tato hodnota se použije příště.";
+"Editor.Field.VNCColors" = "Barvy";
+"Editor.VNC.ColNormal" = "Normální";
+"Editor.VNC.Col8Bit" = "8bitové (256 barev)";
+"Editor.Field.VNCEncoding" = "Kódování";
+"Editor.VNC.EncodingHint" = "Server se o něj žádá nejdřív; server, který ho nemá, vybere jiné.";
+"Editor.GatewayHint" = "Hostitel může obsahovat port (gateway.example.com:8443); jinak 443.";
+"Gateway.MessageTitle" = "Zpráva od brány vzdálené plochy — %@";
+"Gateway.Accept" = "Přijmout";
+"Gateway.Decline" = "Odmítnout";
+"Gateway.OK" = "OK";
+"Menu.ImportRDP" = "Importovat soubory RDP…";
+"Import.RDPPrompt" = "Vyberte soubory .rdp k importu";
+"Import.RDPDoneTitle" = "Import RDP dokončen";
+"Import.RDPDoneBodyFolder" = "Importováno %1$d z %2$d souborů do „%3$@“.";
+"Import.RDPDoneBodyRoot" = "Importováno %1$d z %2$d souborů na nejvyšší úroveň stromu.";
+"Import.RDPPasswordNote" = "Uložená hesla se nepřenášejí: soubor .rdp je uchovává zašifrovaná pro účet Windows, který je uložil.";
+"Import.RDPFailedNote" = "Neimportováno:";
+"Import.RDPUnreadable" = "%@ — nešlo přečíst";
+"Import.RDPNoAddress" = "%@ — chybí počítač, ke kterému se připojit";
+"RDPOpen.Title" = "Připojit k %@";
+"RDPOpen.FromFile" = "Ze souboru „%@“.";
+"RDPOpen.FromLink" = "Z odkazu rdp://.";
+"RDPOpen.NotSaved" = "Připojení se nepřidá do vaší konfigurace. Uchová ho Soubor › Importovat soubory RDP.";
+"RDPOpen.Connect" = "Připojit";
+"RDPOpen.FailedTitle" = "Toto připojení nelze otevřít";
+"RDPOpen.Unreadable" = "„%@“ nešlo přečíst.";
+"RDPOpen.NoAddress" = "„%@“ neuvádí, ke kterému počítači se připojit.";
+"Menu.HideTabBars" = "Skrýt lišty karet";
+"Menu.ShowTabBars" = "Zobrazit lišty karet";
+"Menu.NextTab" = "Další karta";
+"Menu.PreviousTab" = "Předchozí karta";
+"Settings.CommandWClosesTab" = "⌘W zavírá kartu";
+"Settings.CommandWClosesTabNote" = "Vypnuto: v relaci RDP dorazí ⌘W do Windows jako Ctrl+W a karta se zavírá vlastním tlačítkem nebo z nabídky Soubor.";
+"Settings.FullScreenMenuBar" = "Řádek nabídek na celé obrazovce";
+"Settings.FullScreenMenuBar.System" = "Jak ho zobrazuje macOS";
+"Settings.FullScreenMenuBar.Delayed" = "Po 3 sekundách u horního okraje";
+"Settings.FullScreenMenuBar.Immersive" = "Nikdy (⌃⌘F ukončí celou obrazovku)";
+"Settings.FullScreenMenuBarNote" = "Na celé obrazovce uvolní postranní panel, panel nástrojů a lišty karet místo relaci; ⇧⌘] a ⇧⌘[ přepínají mezi kartami, ⌥⌘T vrátí lišty karet. Zadržení řádku nabídek umožní dosáhnout na horní okraj vzdálené plochy, aniž by se vysunul.";
+"RemoteFiles.Disabled.Title" = "Povolte mRemoteNXT vkládat soubory do Finderu";
+"RemoteFiles.Disabled.Body" = "Soubory zkopírované v relaci Windows se do Finderu dostávají přes poskytovatele souborů, kterého macOS drží vypnutého, dokud ho nepovolíte: Nastavení systému › Obecné › Aktivace položek a rozšíření při přihlášení › Poskytovatelé souborů › mRemoteNXT. Jakmile je zapnutý, zkopírujte soubory ve Windows znovu a vložte je ve Finderu.";
+"RemoteFiles.Disabled.Open" = "Otevřít Nastavení systému";
+"RemoteFiles.Disabled.Later" = "Později";
+"Editor.Display" = "Zobrazení";
+"Editor.Field.Resolution" = "Rozlišení";
+"Editor.Resolution.FitToWindow" = "Přizpůsobit oknu";
+"Editor.Resolution.SmartSize" = "Chytrá velikost";
+"Editor.Resolution.Fullscreen" = "Celá obrazovka";
+"Editor.Field.AutomaticResize" = "Sledovat změny velikosti okna";
+"Editor.ResolutionHint" = "Chytrá velikost: velikost karty v okamžiku připojení, potom se jen škáluje.";
+"Editor.ResolutionFixedNote" = "mRemoteNG 1.78 otevírá pevnou velikost jako chytrou velikost a při uložení souboru ji ztratí.";
+"Settings.OptimizeForRetina" = "Optimalizovat RDP pro Retina";
+"Settings.OptimizeForRetinaNote" = "Zapnuto: vzdálená plocha dostane každý pixel displeje Retina a Windows tomu přizpůsobí měřítko rozhraní. Vypnuto: běží ve velikosti v bodech — čtvrtina pixelů k přenosu a vše na ní vykreslené větší. Platí pro relace otevřené potom.";
+"Settings.Interpolation" = "Škálovaný obraz RDP";
+"Settings.Interpolation.Automatic" = "Automaticky";
+"Settings.Interpolation.Smooth" = "Hladce";
+"Settings.Interpolation.Sharp" = "Ostré pixely";
+"Settings.InterpolationNote" = "Záleží na tom jen tehdy, když se plocha vykresluje v jiné velikosti, než v jaké přichází — chytrá velikost, pevné rozlišení nebo vypnutá optimalizace pro Retina.";
+"RDP.Disconnected" = "Odpojeno.";
+"RDP.Reconnecting" = "Spojení s %@ spadlo — připojuji se znovu…";
+"RDP.ReconnectingAttempt" = "Znovu se připojuji k %@ — pokus %d z %d…";
+"RDP.Reason.ByAdmin" = "Relaci ukončil server — správce nebo nástroj pro správu.";
+"RDP.Reason.LoggedOffByAdmin" = "Byli jste odhlášeni z Windows ze strany serveru — správcem nebo nástrojem pro správu.";
+"RDP.Reason.IdleTimeout" = "Server ukončil relaci poté, co byla nečinná tak dlouho, jak jeho zásady dovolují.";
+"RDP.Reason.LogonTimeout" = "Server už nečekal na dokončení přihlášení.";
+"RDP.Reason.TakenOver" = "K této relaci Windows se připojil někdo jiný, takže přešla k němu.";
+"RDP.Reason.Denied" = "Server připojení odmítl.";
+"RDP.Reason.NoRights" = "Tento účet se na tom počítači nesmí přihlásit přes vzdálenou plochu.";
+"RDP.Reason.FreshCredentials" = "Server chce heslo zadané znovu, ne uložené přihlašovací údaje.";
+"RDP.Reason.DisconnectedInside" = "Relace byla odpojena zevnitř Windows. Stále tam běží — připojte se znovu a navážete na ni.";
+"RDP.Reason.SignedOut" = "Odhlásili jste se z Windows.";
+"RDP.Reason.BadCredentials" = "Přihlášení selhalo: uživatelské jméno nebo heslo nebylo přijato.";
+"RDP.Reason.PasswordExpired" = "Platnost hesla vypršela a před přihlášením je třeba ho změnit.";
+"RDP.Reason.AccountBlocked" = "Účet je zakázaný, uzamčený nebo omezený.";
+"RDP.Reason.HostNotFound" = "Tento název hostitele nebyl nalezen.";
+"RDP.Reason.Unreachable" = "Počítač neodpověděl na portu vzdálené plochy — je vypnutý nebo stojí v cestě firewall.";
+"RDP.Reason.TLS" = "Zabezpečené spojení s počítačem se nepodařilo navázat.";
+"RDP.Reason.Closed" = "Server relaci ukončil.";
+"RDP.Reason.NoPassword" = "Server požaduje heslo a připojení žádné nemá.";
+"RDP.Reason.NoUser" = "Server požaduje uživatelské jméno a připojení žádné nemá.";
+"VNC.Connecting" = "Připojuji se k %@…";
+"VNC.Reason.HostNotFound" = "Tento název hostitele nebyl nalezen.";
+"VNC.Reason.Unreachable" = "Počítač neodpověděl na portu VNC — je vypnutý, neběží na něm server VNC nebo stojí v cestě firewall.";
+"VNC.Reason.NotVNC" = "Na tom portu něco odpovědělo, ale není to server VNC.";
+"VNC.Reason.MacNeedsUser" = "Tento Mac přijímá jen vlastní přihlášení, které vyžaduje uživatelské jméno: doplňte do připojení uživatelské jméno účtu na Macu.";
+"VNC.Reason.NoCommonLogon" = "Server požaduje druh přihlášení, který toto připojení nepoužívá. Zkontrolujte ověřování připojení (VNC nebo Windows).";
+"VNC.Reason.ServerRefused" = "Server připojení odmítl.";
+"VNC.Reason.HandshakeFailed" = "Spojení se serverem VNC se nepodařilo navázat.";
+"VNC.Reason.TLSFailed" = "Zabezpečené spojení se serverem se nepodařilo navázat. Server, jehož certifikátu Mac nedůvěřuje, se odmítne.";
+"VNC.Reason.NoPassword" = "Server požaduje heslo a připojení žádné nemá.";
+"VNC.Reason.PlainRefused" = "Server chce dostat uživatelské jméno a heslo nešifrovaně; připojení nebylo navázáno.";
+"VNC.Reason.LogonFailed" = "Přihlášení selhalo: heslo, nebo uživatelské jméno a heslo nebyly přijaty.";
+"VNC.Reason.ConnectionLost" = "Spojení se serverem bylo ztraceno.";
+"VNC.Reason.ProxyUnsupported" = "Toto připojení vede přes proxy nastavenou v mRemoteNG. mRemoteNXT zatím proxy pro VNC nepodporuje a bez ní se nepřipojí.";
+"Context.VNCScale" = "Přizpůsobit velikosti";
+"Context.VNCViewOnly" = "Jen sledovat";
+"Context.ConnectionInfo" = "Informace o připojení…";
+"Context.FullScreen" = "Celá obrazovka";
+"FullScreen.Away" = "Na celé obrazovce";
+"FullScreen.AwayNote" = "Tato relace má vlastní plochu (Space). ⌃⌘F tam ji vrátí do této karty, stejně jako tlačítko níže.";
+"FullScreen.BringBack" = "Vrátit zpět";
+"Info.Title" = "Informace o připojení — %@";
+"Info.Copy" = "Kopírovat";
+"Info.Computer" = "Počítač";
+"Info.State" = "Stav";
+"Info.NotConnected" = "Nepřipojeno";
+"Info.Gateway" = "Brána";
+"Info.Desktop" = "Plocha";
+"Info.Graphics" = "Grafika";
+"Info.GraphicsPipeline" = "Grafický kanál (H.264 / RemoteFX)";
+"Info.GraphicsLegacy" = "Klasické bitmapové aktualizace";
+"Info.Keyboard" = "Klávesnice";
+"Info.KeyboardCharacters" = "Neoznámeno žádné rozložení — psaní se posílá jako znaky";
+"Info.RoundTrip" = "Odezva";
+"Info.RoundTripValue" = "%d ms (nejnižší %d ms)";
+"Info.Bandwidth" = "Šířka pásma";
+"Info.NotReported" = "Server ji zatím nesdělil";
+"Info.Received" = "Přijato";
+"Info.Sent" = "Odesláno";
+"Info.Frames" = "Snímky";
+"Info.FramesValue" = "%.0f za sekundu";
+"Info.ConnectedFor" = "Připojeno po dobu";
+"Preview.Nothing" = "Zatím není co zobrazit";
+"Error.FileLocked" = "Tento soubor je zašifrovaný celý. Pro otevření zadejte jeho hlavní heslo.";
+"Error.KdfIterationsOutOfRange" = "Tento soubor nelze otevřít: jeho počet iterací odvození klíče (KdfIterations) je %@ a mRemoteNXT otevírá soubory s počtem od 1 do 50 000. Soubor nebyl změněn.";
+"Error.ExternalAppNone" = "Toto připojení externí aplikace neuvádí žádný nástroj. Vyberte ho v nastavení připojení (Připojení › Externí aplikace).";
+"Error.ExternalAppMissing" = "Externí nástroj s názvem „%@“ neexistuje. Přidejte ho pod tímto názvem v Nastavení › Externí nástroje, nebo v nastavení připojení vyberte jiný.";
+"Editor.Field.ExternalApp" = "Externí aplikace";
+"Editor.ExternalAppNone" = "Žádná";
+"Editor.ExternalAppHint" = "Spustí tento externí nástroj s hostitelem, uživatelem, portem a heslem tohoto připojení v kartě terminálu.";
+"Settings.TabHoverPreview" = "Živý náhled, když ukazatel spočine na kartě";
+"Settings.TabHoverPreviewNote" = "Ukáže malý živý obrázek karty, která není na obrazovce, když na ní ukazatel chvíli spočine. Nikdy nepřebírá klávesnici ani kliknutí.";
+
+/* 1Password */
+"OnePassword.Reading" = "Čtu z 1Password…";
+"OnePassword.ReadingHint" = "Schvalte žádost v okně 1Password.";
+"OnePassword.FailedTitle" = "Z 1Password se nepodařilo číst";
+"OnePassword.Retry" = "Zkusit znovu";
+"OnePassword.UseFile" = "Použít heslo ze souboru";
+"OnePassword.Error.NotInstalled" = "op, nástroj příkazové řádky 1Password, nebyl nalezen. Jak ho nainstalovat, popisuje Nastavení › Vzhled.";
+"OnePassword.Error.NoItem" = "Připojení nemá položku 1Password. Vyberte ji v editoru v části Přihlašovací údaje.";
+"OnePassword.Error.BadReference" = "„%@“ neoznačuje položku 1Password. Má mít tvar op://trezor/položka.";
+"OnePassword.Error.NotIntegrated" = "op se nemůže spojit s 1Password. Zkontrolujte, že 1Password běží a že je v jeho Settings › Developer zapnuto „Integrate with 1Password CLI“.";
+"OnePassword.Error.Declined" = "Žádost byla v 1Password odmítnuta.";
+"OnePassword.Error.TimedOut" = "Žádost nebyla schválena včas.";
+"OnePassword.Error.NoSuchItem" = "Trezor „%2$@“ nemá položku „%1$@“.";
+"OnePassword.Error.NotFound" = "Položka nebyla v 1Password nalezena.";
+"OnePassword.Error.Ambiguous" = "Tomuto názvu odpovídá více položek. Tlačítkem Vybrat v editoru určete jednu z nich.";
+"OnePassword.Error.NoSecret" = "Položka nemá heslo ani klíč SSH.";
+"OnePassword.Error.NoPassword" = "Položka nemá heslo.";
+"OnePassword.Error.AgentOff" = "Položka je klíč SSH a agent SSH v 1Password je vypnutý. Zapněte ho v 1Password, Settings › Developer.";
+"OnePassword.Error.UnreadableAnswer" = "op vrátil odpověď, které nebylo možné porozumět.";
+"OnePassword.Error.Failed" = "op nahlásil chybu.";
+"OnePassword.Error.Stopped" = "Čtení bylo zastaveno.";
+"OnePassword.Error.Permission" = "Může to blokovat i macOS: Nastavení systému › Soukromí a zabezpečení › Soubory a složky, mRemoteNXT, „Data sdílená aplikací 1Password“.";
+"OnePassword.Picker.Title" = "Vyberte položku 1Password";
+"OnePassword.Picker.Search" = "Hledat podle názvu";
+"OnePassword.Picker.Empty" = "Žádné položky";
+"OnePassword.Picker.Pick" = "Vybrat";
+"Editor.Field.Source" = "Zdroj";
+"Editor.Source.File" = "V souboru";
+"Editor.Field.Item" = "Položka";
+"Editor.Item.Choose" = "Vybrat…";
+"Editor.Item.Check" = "Ověřit";
+"Editor.Check.None" = "žádné";
+"Editor.Check.Present" = "ano";
+"Editor.Check.Key" = "klíč SSH";
+"Editor.OnePasswordHint" = "Uživatelské jméno a doména se použijí jen tehdy, když je položka nemá.";
+"Editor.StoredPassword" = "Soubor k němu stále má heslo, zašifrované a nepoužívané.";
+"Editor.StoredPasswordDelete" = "Smazat ho";
+"Settings.OnePasswordTool" = "op, nástroj příkazové řádky";
+"Settings.OnePasswordMissing" = "nenalezen";
+"Settings.OnePasswordRecheck" = "Zkontrolovat znovu";
+"Settings.OnePasswordNote" = "Připojení mohou brát přihlašovací údaje z 1Password, každé z vlastní položky nebo z položky složky. op přečte položku při otevření připojení a 1Password si vyžádá vaše schválení.";
+"Settings.OnePasswordInstall" = "1. Nainstalujte op, přes Homebrew nebo od 1Password:";
+"Settings.OnePasswordIntegrate" = "2. V 1Password, Settings › Developer, zapněte „Integrate with 1Password CLI“.";
+"Settings.OnePasswordAgent" = "3. Pro položky, které jsou klíči SSH, tam zapněte i agenta SSH.";
+
+/* Telnet tab when no telnet program is installed */
+"Telnet.NotFound" = "telnet nebyl nalezen. macOS ho už neobsahuje; nainstalujte ho přes Homebrew: brew install telnet. Pak tuto kartu připojte znovu.";

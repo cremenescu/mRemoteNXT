@@ -65,7 +65,7 @@ In short: it opens `confCons.xml` as it is (schemas 2.6 to 2.9, with the
 folder tree, inheritance, panels and encrypted passwords) and saves it back
 the way mRemoteNG writes it, so the same file works on Windows and on the
 Mac. SSH, Telnet and SFTP run in tabs, RDP on FreeRDP, VNC on LibVNCClient,
-web interfaces in WebKit. The interface is in English, French, Polish,
+web interfaces in WebKit. The interface is in English, Czech, French, Polish,
 Brazilian Portuguese, Romanian and Turkish.
 
 ## Installation
