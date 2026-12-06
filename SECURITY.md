@@ -20,6 +20,10 @@ ask in the first message and I'll send a key.
 I'll acknowledge within a few days, work on a fix, and credit you in the
 release notes unless you prefer to stay anonymous.
 
+If an AI tool found the problem or wrote the report, check it yourself before you send it:
+a report needs steps that reproduce the problem on the latest release, not a description of
+what might be possible.
+
 ## Scope
 
 In scope:
