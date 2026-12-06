@@ -4,6 +4,7 @@
 
 import SwiftUI
 import Sparkle
+import MRNGCore
 
 @main
 struct MRemoteApp: App {
@@ -310,6 +311,19 @@ struct AppearanceSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(alignment: .leading, spacing: 4) {
+                    Picker(t("Settings.CertPolicy"), selection: $prefs.rdpServerVerification) {
+                        Text(t("Settings.CertPolicy.Ask")).tag("ask")
+                        Text(t("Settings.CertPolicy.Strict")).tag("strict")
+                        Text(t("Settings.CertPolicy.AcceptAll")).tag("acceptAll")
+                    }
+                    Text(t(prefs.rdpServerVerification == "acceptAll" ? "Settings.CertPolicyInsecureNote"
+                                                                     : "Settings.CertPolicyNote"))
+                        .font(.caption)
+                        .foregroundStyle(prefs.rdpServerVerification == "acceptAll" ? .red : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    RememberedCertificatesRow()
+                }
+                VStack(alignment: .leading, spacing: 4) {
                     Picker(t("Settings.Interpolation"), selection: $prefs.rdpInterpolation) {
                         Text(t("Settings.Interpolation.Automatic")).tag("automatic")
                         Text(t("Settings.Interpolation.Smooth")).tag("smooth")
@@ -524,5 +538,30 @@ struct LanguageSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+
+/// How many RDP certificates have been accepted, and a way to forget them all — after which
+/// every untrusted certificate is asked about again.
+private struct RememberedCertificatesRow: View {
+    @State private var count = RDPCertificateTrust.DefaultsStore.shared.count
+
+    var body: some View {
+        HStack {
+            Text(String(format: t("Settings.CertRemembered"), count))
+                .font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            Button(t("Settings.CertForget")) {
+                RDPCertificateTrust.DefaultsStore.shared.forgetAll()
+                count = 0
+            }
+            .disabled(count == 0)
+        }
+        // A certificate trusted while Settings is open counts too.
+        .onAppear { count = RDPCertificateTrust.DefaultsStore.shared.count }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            count = RDPCertificateTrust.DefaultsStore.shared.count
+        }
     }
 }

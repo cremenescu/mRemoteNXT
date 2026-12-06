@@ -101,7 +101,20 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         client?.stop()
         if let obs = cadObserver { NotificationCenter.default.removeObserver(obs) }
     }
-    func stop() { client?.stop() }
+    func stop() {
+        stopped = true
+        dismissCertificatePrompt()
+        client?.stop()
+    }
+    /// Set once the session is closed: a certificate answer arriving after that is ignored.
+    private var stopped = false
+    /// The certificate sheet on screen, so a closed session can take it down.
+    private weak var certificateAlert: NSAlert?
+
+    private func dismissCertificatePrompt() {
+        guard let sheet = certificateAlert?.window, let parent = sheet.sheetParent else { return }
+        parent.endSheet(sheet, returnCode: .cancel)
+    }
 
     private var resizeWork: DispatchWorkItem?
 
@@ -551,6 +564,96 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         alert.beginSheetModal(for: window) { reply($0 == .alertFirstButtonReturn) }
     }
 
+    /// The TLS certificate of the server or its RD Gateway. Trusted by the system or the same
+    /// as last time: go on. Otherwise ask (or refuse, under the strict policy) — see
+    /// RDPCertificateTrust for the order of the checks.
+    func rdpClient(_ client: RDPClient, verifyCertificatePEM pem: String, host: String,
+                   port: Int32, isGateway: Bool, reply: @escaping (Bool) -> Void) {
+        let node = session.node
+        let policy = RDPCertificateTrust.effectivePolicy(
+            appPolicy: RDPCertificateTrust.Policy(
+                rawValue: UserDefaults.standard.string(forKey: "rdpServerVerification") ?? "") ?? .ask,
+            authenticationLevel: node.rdpAuthenticationLevel)
+        // The system evaluation can block on the network (fetching a missing intermediate),
+        // so it runs off the main thread; only the sheet comes back here.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let verdict = RDPCertificateTrust.evaluate(pem: pem, host: host, port: Int(port),
+                                                       policy: policy,
+                                                       store: RDPCertificateTrust.DefaultsStore.shared)
+            DispatchQueue.main.async {
+                guard let self, !self.stopped else { reply(false); return }
+                self.presentCertificateVerdict(verdict, node: node, host: host, port: port,
+                                               isGateway: isGateway, reply: reply)
+            }
+        }
+    }
+
+    private func presentCertificateVerdict(_ verdict: RDPCertificateTrust.Verdict, node: MRNGNode,
+                                           host: String, port: Int32, isGateway: Bool,
+                                           reply: @escaping (Bool) -> Void) {
+        let store = RDPCertificateTrust.DefaultsStore.shared
+        let storeKey = RDPCertificateTrust.storeKey(host: host, port: Int(port))
+        let info: RDPCertificateTrust.CertificateInfo
+        let previous: String?
+        switch verdict {
+        case .accept: reply(true); return
+        case .reject: reply(false); return
+        case .askNew(let i): info = i; previous = nil
+        case .askChanged(let i, let p): info = i; previous = p
+        }
+
+        let alert = NSAlert()
+        let target = isGateway ? String(format: t("Cert.GatewayTarget"), host) : host
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .none
+        var details = String(format: t("Cert.Details"),
+                             info.subject, info.issuer,
+                             info.notBefore.map(df.string(from:)) ?? "?",
+                             info.notAfter.map(df.string(from:)) ?? "?",
+                             info.fingerprint)
+        if info.selfSigned { details += "\n\n" + t("Cert.SelfSigned") }
+        if let previous {
+            // Changed: the dangerous case. Refusing is the default button (Return).
+            alert.alertStyle = .critical
+            alert.messageText = String(format: t("Cert.ChangedTitle"), target, node.name)
+            alert.informativeText = t("Cert.ChangedBody") + "\n\n" + details + "\n\n"
+                + String(format: t("Cert.PreviousFingerprint"), previous)
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.addButton(withTitle: t("Cert.TrustNew"))
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = String(format: t("Cert.NewTitle"), target, node.name)
+            alert.informativeText = t("Cert.NewBody") + "\n\n" + details
+            alert.addButton(withTitle: t("Cert.TrustAndRemember"))
+            alert.addButton(withTitle: t("Cert.ConnectOnce"))
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.buttons[2].keyEquivalent = "\u{1b}"
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            // The session was closed while the sheet was up: nothing to trust any more.
+            guard let self, !self.stopped else { reply(false); return }
+            if previous != nil {
+                guard response == .alertSecondButtonReturn else { reply(false); return }
+                store.remember(info.fingerprint, for: storeKey)
+                reply(true)
+            } else {
+                switch response {
+                case .alertFirstButtonReturn:
+                    store.remember(info.fingerprint, for: storeKey)
+                    reply(true)
+                case .alertSecondButtonReturn:
+                    reply(true)
+                default:
+                    reply(false)
+                }
+            }
+        }
+        guard let window else { finish(alert.runModal()); return }
+        certificateAlert = alert
+        alert.beginSheetModal(for: window, completionHandler: finish)
+    }
+
     /// Explorer copied files: offer them to the Finder. Nothing is transferred until a paste.
     func rdpClient(_ client: RDPClient, didCopy files: [RDPRemoteFile]) {
         RemoteClipboardServer.shared.offer(files, from: client)
@@ -573,6 +676,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     }
 
     func rdpClient(_ client: RDPClient, didDisconnectWithError error: String?, reason: String?) {
+        dismissCertificatePrompt()
         // The explanation first; FreeRDP's own wording, which names the exact code, under it.
         if let reason {
             showStatus(t(reason) + (error.map { "\n" + $0 } ?? ""))

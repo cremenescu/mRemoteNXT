@@ -306,7 +306,9 @@ static int rotation_of(uint16_t flags) {
     RDPCore *core = self.core;
     // Each codec decodes on the session's own thread (the multi-session crash at startup).
     XCTAssertEqual(rdpprobe_uint32(core, "FreeRDP_ThreadingFlags"), 1u);
-    XCTAssertTrue(rdpprobe_bool(core, "FreeRDP_IgnoreCertificate"));
+    // The app checks certificates itself (RDPCertificateTrust); FreeRDP must not accept them all.
+    XCTAssertFalse(rdpprobe_bool(core, "FreeRDP_IgnoreCertificate"));
+    XCTAssertTrue(rdpprobe_bool(core, "FreeRDP_ExternalCertificateManagement"));
     XCTAssertTrue(rdpprobe_bool(core, "FreeRDP_RedirectClipboard"));
     XCTAssertTrue(rdpprobe_bool(core, "FreeRDP_SoftwareGdi"));
     XCTAssertTrue(rdpprobe_bool(core, "FreeRDP_SupportDisplayControl"));
