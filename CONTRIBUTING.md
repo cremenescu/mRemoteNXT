@@ -80,6 +80,35 @@ I review PRs personally and won't always be fast. If a PR sits for more
 than a couple of weeks, ping me on the PR or by email
 (`razvan@cremenescu.ro`).
 
+## Pull requests written with AI tools
+
+You can use AI tools to write a contribution. What I ask is that the result is tested as hard
+as code written by hand, and before the pull request is opened. The tool can write the code,
+but it cannot run mRemoteNXT on your Mac, connect to your servers or notice that a dialog now
+says the wrong thing.
+
+- Build the app and run it on a real Mac with macOS 26 ([BUILD.md](BUILD.md)). Try the change
+  the way it will be used, and where it touches RDP, VNC, SSH, Telnet, SFTP or HTTP, against a
+  real server of that kind.
+- Run the [checks](#checks-on-every-pull-request) that the change touches on your own Mac. CI
+  is the second look, not the first.
+- Read every line of the diff and be ready to explain it. A line you cannot explain comes out.
+- Keep the diff to the change: no reformatting, no renames, no files the tool touched on the
+  way.
+- Write the pull request description yourself, with how you tested it: the macOS version, the
+  Mac, the servers and the steps.
+
+I ask for this because of what an untested pull request costs. Each one runs the checks below
+on macOS runners, then I review it and try it on my own Macs against real servers, because I
+use mRemoteNXT in production every day. Since May 2026 the project has taken about 115 hours
+of my time, about 35 of them testing builds on real machines. A pull request that nobody ran
+before opening it wastes CI time, tokens and compute, and hours of mine spent finding what one
+test run would have shown.
+
+[Writing code with AI](docs/Writing-Code-with-AI.md) is the longer guide: what to give the
+tool, what to check in what it writes, and how to test before you open the pull request.
+[`AGENTS.md`](AGENTS.md) is the context to start the tool with.
+
 ## Checks on every pull request
 
 GitHub runs these on every pull request, and again on `develop` and `main`
