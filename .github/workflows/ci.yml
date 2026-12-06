@@ -44,6 +44,21 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
+      # xcodegen writes App/Info.plist, FileProvider/Info.plist and
+      # FileProvider/RemoteClipboard.entitlements from project.yml, and those files are in git:
+      # a change to project.yml has to come with them as it regenerates them. Not on the weekly
+      # run, which is there to find out whether main still builds.
+      - name: Check that generating the project changes no committed file
+        if: github.event_name != 'schedule'
+        run: |
+          changes=$(git status --porcelain --untracked-files=all)
+          if [ -n "$changes" ]; then
+            echo "::error::xcodegen generate changed files that are in git. Run it, then commit what it wrote:"
+            echo "$changes"
+            git diff
+            exit 1
+          fi
+
       - name: Build the app
         run: >-
           xcodebuild build -project mRemoteNXT.xcodeproj -scheme mRemoteNXT
@@ -138,3 +153,49 @@ jobs:
 
       - name: Compare FreeRDP, OpenSSL and jpeg-turbo with Homebrew
         run: scripts/check-homebrew-versions.sh ${{ github.event_name == 'schedule' && '--strict' || '' }}
+
+  links:
+    # Links between the Markdown files of the tree that started the run, anchors included.
+    # Offline: links to websites are not followed, so a site that is down fails nothing.
+    name: Documentation links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the links between the documents
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --offline --include-fragments --no-progress
+            './**/*.md'
+          fail: true
+          jobSummary: true
+
+  workflows:
+    # actionlint checks the workflows against GitHub's syntax and runs shellcheck over the
+    # script of every run step; .github/actionlint.yaml names the runner labels it does not
+    # know yet. zizmor looks for security problems in the workflows and in the Dependabot
+    # settings, and fails the job on a finding instead of filing it in the Security tab.
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the workflows with actionlint
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+        with:
+          args: -color
+
+      - name: Check the workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false
+          annotations: true
