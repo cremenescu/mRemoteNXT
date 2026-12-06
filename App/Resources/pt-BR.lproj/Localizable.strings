@@ -431,6 +431,8 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "RDP.Reason.Unreachable" = "O computador não respondeu na porta da Área de Trabalho Remota — está desligado ou um firewall está bloqueando.";
 "RDP.Reason.TLS" = "Não foi possível estabelecer a conexão segura com o computador.";
 "RDP.Reason.Closed" = "O servidor encerrou a sessão.";
+"RDP.Reason.ServerShutdown" = "O servidor está sendo desligado.";
+"RDP.Reason.ServerReboot" = "O servidor está reiniciando. Conecte-se novamente quando ele voltar.";
 "RDP.Reason.NoPassword" = "O servidor pede uma senha, e a conexão não tem nenhuma.";
 "RDP.Reason.NoUser" = "O servidor pede um nome de usuário, e a conexão não tem nenhum.";
 "VNC.Connecting" = "Conectando a %@…";
