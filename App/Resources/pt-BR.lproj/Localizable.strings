@@ -473,6 +473,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Info.ConnectedFor" = "Conectado há";
 "Preview.Nothing" = "Nada para mostrar ainda";
 "Error.FileLocked" = "Este arquivo está criptografado por inteiro. Digite a senha mestra para abri-lo.";
+"Error.KdfIterationsOutOfRange" = "Não é possível abrir este arquivo: o número de iterações de derivação de chave (KdfIterations) é %@, e o mRemoteNXT abre arquivos com um número de 1 a 50.000. O arquivo não foi alterado.";
 "Error.ExternalAppNone" = "Esta conexão de aplicativo externo não indica nenhuma ferramenta. Escolha uma nas configurações da conexão (Conexão › Aplicativo externo).";
 "Error.ExternalAppMissing" = "Não há ferramenta externa chamada “%@”. Adicione uma com esse nome em Ajustes › Ferramentas externas, ou escolha outra nas configurações da conexão.";
 "Editor.Field.ExternalApp" = "Aplicativo externo";

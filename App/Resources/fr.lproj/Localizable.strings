@@ -473,6 +473,7 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Info.ConnectedFor" = "Connecté depuis";
 "Preview.Nothing" = "Rien à afficher pour l'instant";
 "Error.FileLocked" = "Ce fichier est entièrement chiffré. Saisissez son mot de passe principal pour l'ouvrir.";
+"Error.KdfIterationsOutOfRange" = "Ce fichier ne peut pas être ouvert : son nombre d'itérations de dérivation de clé (KdfIterations) est %@, et mRemoteNXT ouvre les fichiers dont ce nombre va de 1 à 50 000. Le fichier n'a pas été modifié.";
 "Error.ExternalAppNone" = "Cette connexion d'application externe ne nomme aucun outil. Choisissez-en un dans les réglages de la connexion (Connexion › Application externe).";
 "Error.ExternalAppMissing" = "Aucun outil externe nommé « %@ ». Ajoutez-en un sous ce nom dans Réglages › Outils externes, ou choisissez-en un autre dans les réglages de la connexion.";
 "Editor.Field.ExternalApp" = "Application externe";

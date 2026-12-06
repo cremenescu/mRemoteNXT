@@ -477,6 +477,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Info.ConnectedFor" = "Connected for";
 "Preview.Nothing" = "Nothing to show yet";
 "Error.FileLocked" = "This file is encrypted as a whole. Enter its master password to open it.";
+"Error.KdfIterationsOutOfRange" = "This file can't be opened: its key derivation iteration count (KdfIterations) is %@, and mRemoteNXT opens files with a count from 1 to 50,000. The file has not been changed.";
 "Error.ExternalAppNone" = "This external application connection doesn't name a tool. Choose one in the connection's settings (Connection › External application).";
 "Error.ExternalAppMissing" = "There is no external tool named “%@”. Add one with that name in Settings › External tools, or pick another in the connection's settings.";
 "Editor.Field.ExternalApp" = "External application";
