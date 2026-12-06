@@ -40,6 +40,7 @@
 #include <openssl/provider.h>
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>                    // isalnum (share name sanitising)
@@ -107,7 +108,10 @@ enum { MRNG_HAS_ACCOUNT, MRNG_NO_PASSWORD, MRNG_NO_USER };
 struct RDPCore {
     rdpContext *context; // created by freerdp_client_context_new
     pthread_t thread;
-    volatile int stopRequested;
+    // Set on the main thread when the tab closes or the session is freed, and read on the
+    // session thread, in its loop and in the FreeRDP callbacks it runs: atomic, so the two
+    // threads never race on it.
+    atomic_bool stopRequested;
     int started;
 
     char *host, *user, *domain, *pass;
@@ -214,10 +218,15 @@ static const char *mrng_reason_key(UINT32 err) {
 static ULONGLONG reconnectSettleMs = 30000;
 static int reconnectPauseMs = 2000;   // between tries
 
+// Whether the tab was closed or the session freed (stopRequested above).
+static bool mrng_stopping(RDPCore *core) {
+    return atomic_load(&core->stopRequested);
+}
+
 // Waits a little at a time, so closing the tab still ends it at once. false = closed.
 static bool mrng_pause(RDPCore *core, int ms) {
-    for (int waited = 0; waited < ms && !core->stopRequested; waited += 10) Sleep(10);
-    return !core->stopRequested;
+    for (int waited = 0; waited < ms && !mrng_stopping(core); waited += 10) Sleep(10);
+    return !mrng_stopping(core);
 }
 
 // Before each reconnect attempt: tell the app which one it is, give up once the tries are used
@@ -226,7 +235,7 @@ static bool mrng_pause(RDPCore *core, int ms) {
 static SSIZE_T mrng_retry_dialog(freerdp *instance, const char *what, size_t current, void *userarg) {
     (void)what; (void)userarg;
     RDPCore *core = coreFromContext(instance->context);
-    if (!core || core->stopRequested) return -1;
+    if (!core || mrng_stopping(core)) return -1;
     (void)current; // counted here: FreeRDP versions disagree on whether it starts at 0 or 1
     const UINT32 tries = freerdp_settings_get_uint32(instance->context->settings,
                                                      FreeRDP_AutoReconnectMaxRetries);
@@ -289,7 +298,7 @@ static const char *mrng_end_key(RDPCore *core, UINT32 err) {
 
 static BOOL mrng_window_events(freerdp *instance) {
     RDPCore *core = coreFromContext(instance->context);
-    return core && !core->stopRequested;
+    return core && !mrng_stopping(core);
 }
 
 // MARK: - Update / graphics
@@ -762,7 +771,7 @@ static void *thread_proc(void *arg) {
 
     rdpContext *context = core->context;
     for (;;) {
-        while (!core->stopRequested && !freerdp_shall_disconnect_context(context)) {
+        while (!mrng_stopping(core) && !freerdp_shall_disconnect_context(context)) {
             HANDLE handles[64];
             DWORD n = freerdp_get_event_handles(context, handles, 64);
             if (n == 0) break;
@@ -770,7 +779,7 @@ static void *thread_proc(void *arg) {
             if (st == WAIT_FAILED) break;
             if (!freerdp_check_event_handles(context)) break;
         }
-        if (core->stopRequested) break;
+        if (mrng_stopping(core)) break;
         // A dropped network is worth another try; anything the server said on purpose —
         // logoff, taken over, idle limit — is not, and client_auto_reconnect_ex tells them
         // apart by the error info the server sent.
@@ -795,7 +804,7 @@ static void *thread_proc(void *arg) {
     const char *msg = NULL;
     const char *key = NULL;
     char buf[256];
-    if (!core->stopRequested) {
+    if (!mrng_stopping(core)) {
         UINT32 err = freerdp_get_last_error(core->context);
         key = core->keptDropping ? "RDP.Reason.Closed" : mrng_end_key(core, err);
         if (err != FREERDP_ERROR_SUCCESS) {
@@ -843,7 +852,7 @@ static int mrng_client_start(rdpContext *context) {
 
 static int mrng_client_stop(rdpContext *context) {
     RDPCore *core = coreFromContext(context);
-    core->stopRequested = 1;
+    atomic_store(&core->stopRequested, true);
     freerdp_abort_connect_context(context);
     return 0;
 }
@@ -865,6 +874,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
                         RDPCoreCallbacks cb, void *ctx) {
     RDPCore *core = calloc(1, sizeof(RDPCore));
     if (!core) return NULL;
+    atomic_init(&core->stopRequested, false);
     pthread_mutex_init(&core->chanLock, NULL);
     core->clip = ClipboardCreate();
     core->fileCtx = cliprdr_file_context_new(core);
@@ -1071,7 +1081,7 @@ void rdpcore_stop(RDPCore *core) {
 void rdpcore_free(RDPCore *core) {
     if (!core) return;
     if (core->context) {
-        core->stopRequested = 1;
+        atomic_store(&core->stopRequested, true);
         freerdp_abort_connect_context(core->context);
         if (core->started) pthread_join(core->thread, NULL);
         freerdp_client_context_free(core->context);
