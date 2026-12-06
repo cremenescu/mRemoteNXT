@@ -74,6 +74,15 @@ final class LanguageManager: ObservableObject {
     private let fallbackBundle: Bundle? = Bundle.main.path(forResource: "en", ofType: "lproj")
         .flatMap(Bundle.init(path:))
 
+    /// The language the strings come from, `auto` resolved to one in the bundle.
+    private(set) var language = "en"
+
+    /// A whole number grouped the way the active language writes it: 1,000 in English,
+    /// 1 000 in French, 1.000 in Romanian.
+    func number(_ n: Int) -> String {
+        n.formatted(.number.locale(Locale(identifier: language)))
+    }
+
     private init() {
         let raw = UserDefaults.standard.string(forKey: "languageChoice") ?? Choice.auto.rawValue
         // A language that was removed from the build (or a stale preference) must not leave
@@ -118,6 +127,7 @@ final class LanguageManager: ObservableObject {
         } else {
             lang = choice.rawValue
         }
+        language = lang
         // Sync AppleLanguages too, so newly-spawned strings (alerts via OS) pick it up.
         UserDefaults.standard.set([lang], forKey: "AppleLanguages")
         if let path = Bundle.main.path(forResource: lang, ofType: "lproj"),
