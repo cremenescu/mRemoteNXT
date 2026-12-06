@@ -532,3 +532,6 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.OnePasswordInstall" = "1. Instaleaza op, cu Homebrew sau de la 1Password:";
 "Settings.OnePasswordIntegrate" = "2. In 1Password, Settings › Developer, activeaza „Integrate with 1Password CLI”.";
 "Settings.OnePasswordAgent" = "3. Pentru itemii care sunt chei SSH, porneste tot acolo si agentul SSH.";
+
+/* Telnet tab when no telnet program is installed */
+"Telnet.NotFound" = "Nu am gasit telnet. macOS nu-l mai include; instaleaza-l cu Homebrew: brew install telnet. Apoi reconecteaza acest tab.";
