@@ -264,12 +264,10 @@ struct AppearanceSettings: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Picker(t("Settings.Scrollback"), selection: $prefs.scrollbackLines) {
-                        Text(String(format: t("Settings.ScrollbackLines"), "1.000")).tag(1000)
-                        Text(String(format: t("Settings.ScrollbackLines"), "5.000")).tag(5000)
-                        Text(String(format: t("Settings.ScrollbackLines"), "10.000")).tag(10000)
-                        Text(String(format: t("Settings.ScrollbackLines"), "25.000")).tag(25000)
-                        Text(String(format: t("Settings.ScrollbackLines"), "50.000")).tag(50000)
-                        Text(String(format: t("Settings.ScrollbackLines"), "100.000")).tag(100000)
+                        ForEach([1_000, 5_000, 10_000, 25_000, 50_000, 100_000], id: \.self) { n in
+                            Text(String(format: t("Settings.ScrollbackLines"),
+                                        LanguageManager.shared.number(n))).tag(n)
+                        }
                     }
                     Text(t("Settings.ScrollbackNote"))
                         .font(.caption).foregroundStyle(.secondary)
