@@ -353,6 +353,12 @@ struct AppearanceSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Toggle(t("Settings.CloseTabOnDisconnect"), isOn: $prefs.closeTabOnDisconnect)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(t("Settings.RDPReconnectWhenAvailable"), isOn: $prefs.rdpReconnectWhenAvailable)
+                    Text(t("Settings.RDPReconnectWhenAvailableNote"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Toggle(t("Settings.RestoreSessions"), isOn: $prefs.restoreSessions)
                 VStack(alignment: .leading, spacing: 4) {
                     Picker(t("Settings.Autosave"), selection: $prefs.autosaveMinutes) {
