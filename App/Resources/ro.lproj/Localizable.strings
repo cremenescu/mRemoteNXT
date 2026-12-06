@@ -245,7 +245,7 @@
 "Help.WhatIs.Title" = "Ce este mRemoteNXT?";
 "Help.WhatIs.Body" = "Un manager cu tab-uri pentru conexiuni remote pe macOS care importa direct fisierul confCons.xml din mRemoteNG — inclusiv parolele criptate, arborele de foldere, mostenirea atributelor si panel-urile. Embed-uieste sesiuni SSH, Telnet, SFTP, RDP, VNC si HTTP/HTTPS direct in tab-uri, fara sa fie nevoie de un terminal sau de un client RDP ori VNC separat.";
 "Help.GettingStarted.Title" = "Cum incepi";
-"Help.GettingStarted.Body" = "La prima pornire app-ul e gol. Fisier > Configuratie noua... (Cmd+N) creeaza un confCons.xml proaspat, sau Fisier > Deschide confCons.xml... (Cmd+O) incarca unul existent (al tau sau exportat din mRemoteNG pe Windows). La urmatoarea pornire app-ul redeschide automat acelasi fisier. Fisier > Inchide configuratia (Cmd+Shift+W) sterge totul.";
+"Help.GettingStarted.Body" = "La prima pornire app-ul e gol. Fisier > Configuratie noua... (Cmd+Shift+N) creeaza un confCons.xml proaspat, sau Fisier > Deschide confCons.xml... (Cmd+O) incarca unul existent (al tau sau exportat din mRemoteNG pe Windows). La urmatoarea pornire app-ul redeschide automat acelasi fisier. Fisier > Inchide configuratia sterge totul.";
 "Help.Connecting.Title" = "Conectare la un host";
 "Help.Connecting.Body" = "Dublu-click pe o conexiune in sidebar o deschide intr-un tab nou. Sesiunile raman vii la schimbarea tab-urilor — procesul ssh/RDP din spate nu reporneste. Click-dreapta pe o conexiune SSH pentru actiuni suplimentare: transfer SFTP, unelte externe, reconectare, trimite Ctrl+Alt+Del (pentru RDP si VNC), copiere parola.";
 "Help.Editing.Title" = "Editare conexiuni";
@@ -479,6 +479,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Info.ConnectedFor" = "Conectat de";
 "Preview.Nothing" = "Nimic de aratat inca";
 "Error.FileLocked" = "Fisierul e criptat in intregime. Introdu parola master ca sa-l deschizi.";
+"Error.KdfIterationsOutOfRange" = "Fisierul nu poate fi deschis: numarul de iteratii pentru derivarea cheii (KdfIterations) e %@, iar mRemoteNXT deschide fisiere cu un numar intre 1 si 50.000. Fisierul nu a fost modificat.";
 "Error.ExternalAppNone" = "Conexiunea de tip aplicatie externa nu numeste niciun tool. Alege unul in setarile conexiunii (Conexiune › Aplicatie externa).";
 "Error.ExternalAppMissing" = "Nu exista niciun tool extern numit „%@”. Adauga unul cu acest nume in Setari › Unelte externe sau alege altul in setarile conexiunii.";
 "Editor.Field.ExternalApp" = "Aplicatie externa";

@@ -243,7 +243,7 @@
 "Help.WhatIs.Title" = "O que é o mRemoteNXT?";
 "Help.WhatIs.Body" = "Um gerenciador de conexões remotas em abas para macOS que importa o arquivo confCons.xml do mRemoteNG tal como ele é — incluindo senhas criptografadas, a árvore de pastas, a herança de atributos e os painéis. Ele incorpora sessões SSH, Telnet, SFTP, RDP, VNC e HTTP/HTTPS diretamente em abas, para que você não precise ter aberto um terminal ou um cliente RDP ou VNC separado.";
 "Help.GettingStarted.Title" = "Primeiros passos";
-"Help.GettingStarted.Body" = "Na primeira execução, o aplicativo fica vazio. Use Arquivo > Nova configuração... (Cmd+N) para criar um confCons.xml novo, ou Arquivo > Abrir confCons.xml... (Cmd+O) para carregar um existente (o seu próprio, ou um exportado do mRemoteNG no Windows). Na próxima vez que você iniciar o aplicativo, ele reabrirá o mesmo arquivo automaticamente. Use Arquivo > Fechar configuração (Cmd+Shift+W) para limpar a área de trabalho.";
+"Help.GettingStarted.Body" = "Na primeira execução, o aplicativo fica vazio. Use Arquivo > Nova configuração... (Cmd+Shift+N) para criar um confCons.xml novo, ou Arquivo > Abrir confCons.xml... (Cmd+O) para carregar um existente (o seu próprio, ou um exportado do mRemoteNG no Windows). Na próxima vez que você iniciar o aplicativo, ele reabrirá o mesmo arquivo automaticamente. Use Arquivo > Fechar configuração para limpar a área de trabalho.";
 "Help.Connecting.Title" = "Conectando a um host";
 "Help.Connecting.Body" = "Clique duas vezes em uma conexão na barra lateral para abri-la em uma nova aba. As sessões permanecem ativas ao trocar de aba — o processo ssh/RDP subjacente não é reiniciado. Clique com o botão direito em uma conexão SSH para ações adicionais: transferência de arquivos SFTP, ferramentas externas, reconectar, enviar Ctrl+Alt+Del (para RDP e VNC), copiar senha.";
 "Help.Editing.Title" = "Editando conexões";
@@ -473,6 +473,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Info.ConnectedFor" = "Conectado há";
 "Preview.Nothing" = "Nada para mostrar ainda";
 "Error.FileLocked" = "Este arquivo está criptografado por inteiro. Digite a senha mestra para abri-lo.";
+"Error.KdfIterationsOutOfRange" = "Não é possível abrir este arquivo: o número de iterações de derivação de chave (KdfIterations) é %@, e o mRemoteNXT abre arquivos com um número de 1 a 50.000. O arquivo não foi alterado.";
 "Error.ExternalAppNone" = "Esta conexão de aplicativo externo não indica nenhuma ferramenta. Escolha uma nas configurações da conexão (Conexão › Aplicativo externo).";
 "Error.ExternalAppMissing" = "Não há ferramenta externa chamada “%@”. Adicione uma com esse nome em Ajustes › Ferramentas externas, ou escolha outra nas configurações da conexão.";
 "Editor.Field.ExternalApp" = "Aplicativo externo";

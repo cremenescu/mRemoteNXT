@@ -635,6 +635,9 @@ final class AppModel: ObservableObject {
                 }
             }
             if needsMasterPassword == nil { upgradeIfLegacy() }
+        } catch ConfConsError.kdfIterationsOutOfRange(let count) {
+            self.doc = nil
+            self.loadError = String(format: t("Error.KdfIterationsOutOfRange"), count)
         } catch {
             self.doc = nil
             self.loadError = String(format: t("Error.ParseFailed"), "\(error)")

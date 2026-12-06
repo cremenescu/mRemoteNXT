@@ -243,7 +243,7 @@
 "Help.WhatIs.Title" = "mRemoteNXT nedir?";
 "Help.WhatIs.Body" = "mRemoteNG'nin confCons.xml dosyasını; şifrelenmiş parolalar, klasör ağacı, öznitelik devralma ve paneller dahil olmak üzere olduğu gibi içe aktaran sekmeli bir macOS uzak bağlantı yöneticisidir. SSH, Telnet, SFTP, RDP, VNC ve HTTP/HTTPS oturumlarını doğrudan sekmelere yerleştirir; böylece ayrı bir terminal, RDP veya VNC istemcisi açmanıza gerek kalmaz.";
 "Help.GettingStarted.Title" = "Başlarken";
-"Help.GettingStarted.Body" = "İlk açılışta uygulama boştur. Sıfırdan bir confCons.xml oluşturmak için Dosya > Yeni yapılandırma... (Cmd+N) veya mevcut bir tanesini (kendinize ait veya Windows'taki mRemoteNG'den dışa aktarılmış) yüklemek için Dosya > confCons.xml Aç... (Cmd+O) seçeneğini kullanın. Uygulamayı bir sonraki başlatışınızda aynı dosyayı otomatik olarak yeniden açar. Çalışma alanını temizlemek için Dosya > Yapılandırmayı kapat (Cmd+Shift+W) seçeneğini kullanın.";
+"Help.GettingStarted.Body" = "İlk açılışta uygulama boştur. Sıfırdan bir confCons.xml oluşturmak için Dosya > Yeni yapılandırma... (Cmd+Shift+N) veya mevcut bir tanesini (kendinize ait veya Windows'taki mRemoteNG'den dışa aktarılmış) yüklemek için Dosya > confCons.xml Aç... (Cmd+O) seçeneğini kullanın. Uygulamayı bir sonraki başlatışınızda aynı dosyayı otomatik olarak yeniden açar. Çalışma alanını temizlemek için Dosya > Yapılandırmayı kapat seçeneğini kullanın.";
 "Help.Connecting.Title" = "Bir sunucuya bağlanma";
 "Help.Connecting.Body" = "Yeni bir sekmede açmak için kenar çubuğundaki bir bağlantıya çift tıklayın. Sekmeler arasında geçiş yaptığınızda oturumlar canlı kalır — alttaki ssh/RDP işlemi yeniden başlatılmaz. Ek eylemler için bir SSH bağlantısına sağ tıklayın: SFTP dosya aktarımı, harici araçlar, yeniden bağlanma, Ctrl+Alt+Del gönderme (RDP ve VNC için), parolayı kopyalama.";
 "Help.Editing.Title" = "Bağlantıları düzenleme";
@@ -473,6 +473,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Info.ConnectedFor" = "Bağlantı süresi";
 "Preview.Nothing" = "Henüz gösterilecek bir şey yok";
 "Error.FileLocked" = "Bu dosya bütünüyle şifrelenmiş. Açmak için ana parolasını girin.";
+"Error.KdfIterationsOutOfRange" = "Bu dosya açılamıyor: anahtar türetme yineleme sayısı (KdfIterations) %@, mRemoteNXT ise bu sayının 1 ile 50.000 arasında olduğu dosyaları açar. Dosya değiştirilmedi.";
 "Error.ExternalAppNone" = "Bu harici uygulama bağlantısı bir araç belirtmiyor. Bağlantının ayarlarında bir araç seçin (Bağlantı › Harici uygulama).";
 "Error.ExternalAppMissing" = "“%@” adında bir harici araç yok. Ayarlar › Harici araçlar'da bu adla bir tane ekleyin ya da bağlantının ayarlarında başka birini seçin.";
 "Editor.Field.ExternalApp" = "Harici uygulama";

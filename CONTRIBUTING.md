@@ -34,6 +34,10 @@ you're trying to solve — that's more useful than just a wish-list item.
 - A pull request is built and tested before it is merged. Changes to how the
   app connects or looks (RDP, VNC, SSH, the interface) are also tried in the
   app first; tests, CI and documentation go in once the checks pass.
+- A pull request is merged only when it is up to date with `develop` and every
+  check below passes on it. A new CodeQL alert in it blocks the merge too, if
+  it is a security alert rated high or critical, or any alert of severity
+  error.
 - Pull requests with a tidy history are merged with a merge commit, so every
   commit stays as written; pull requests with a messy history are squashed
   into one commit.
@@ -116,7 +120,10 @@ after a merge:
 
 - **Build and test** builds the app, then runs the engine tests (RDP and VNC
   sessions against servers started inside the test process) and the core
-  tests.
+  tests. Before building, it fails if `xcodegen generate` changed a file in
+  git: it writes `App/Info.plist`, `FileProvider/Info.plist` and
+  `FileProvider/RemoteClipboard.entitlements` from `project.yml`, so a change
+  to `project.yml` comes with the files it regenerates.
 - **Clang analyzer** runs the static analyzer over the C and Objective-C and
   fails on any finding outside `Vendor/`. LibVNCClient, in `Vendor/`, is kept
   as upstream released it, so its findings are only listed.
@@ -131,6 +138,12 @@ after a merge:
 - **Homebrew versions** compares FreeRDP, OpenSSL and jpeg-turbo with the
   versions in `build/homebrew-versions.txt`. A newer one in Homebrew is a
   warning on a pull request, not a failure.
+- **Documentation links** checks that every link between the Markdown files
+  finds its file, and every link to a heading its heading. It does not go
+  online, so links to websites are not followed.
+- **Workflow lint** checks the GitHub Actions workflows with actionlint, which
+  also runs shellcheck over their scripts, and with zizmor, which looks for
+  security problems in them and in the Dependabot settings.
 - **CodeQL** looks for security problems, in two jobs: **Analyze C** over the
   RDP and VNC engines and LibVNCClient, **Analyze Swift** over the app. Its
   alerts go to the repository's Security tab.
@@ -138,12 +151,22 @@ after a merge:
 The same checks locally, after `xcodegen generate`:
 
 ```bash
+git status --short   # nothing: generating the project changed no file in git
 xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-tests
 swift test
 scripts/check-analyzer.sh
 xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-asan -enableAddressSanitizer YES
 xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-tsan -enableThreadSanitizer YES
 scripts/check-translations.py
+```
+
+Documentation links and Workflow lint use tools from Homebrew
+(`brew install lychee actionlint zizmor`):
+
+```bash
+lychee --offline --include-fragments './**/*.md'
+actionlint
+zizmor .
 ```
 
 Every Monday CI also builds and tests `main`, the code of the latest release,

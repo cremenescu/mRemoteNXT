@@ -56,7 +56,13 @@ xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPa
 scripts/check-analyzer.sh
 scripts/check-translations.py
 scripts/check-homebrew-versions.sh
+git status --short                              # after xcodegen generate: nothing
+lychee --offline --include-fragments './**/*.md'
+actionlint
+zizmor .
 ```
+
+`lychee`, `actionlint` and `zizmor` come from Homebrew.
 
 Passing checks are not the end. A change to how the app connects or looks has to be tried in
 the built app, on a real Mac, by the person who opens the pull request. You cannot do that
@@ -82,9 +88,12 @@ part: say what is left to try instead of calling the change tested.
 - **Format specifiers** (`%@`, `%d`, `%1$d`) appear in every translation as they do in English;
   a missing one is a crash, not a wrong label. `%Host%`, `%Username%` and the other macro
   tokens are literal and never translated.
-- **`App/Info.plist` is generated.** `xcodegen generate` rewrites it from the `info:` section of
-  `project.yml`, so a change to it goes into `project.yml`. If generating the project changes it
-  while the change is about something else, leave it out of the commit.
+- **`App/Info.plist` is generated**, and so are `FileProvider/Info.plist` and
+  `FileProvider/RemoteClipboard.entitlements`. `xcodegen generate` rewrites them from
+  `project.yml`, so a change to them goes into `project.yml` and is committed together with what
+  generating the project writes: CI fails when generating it changes a file in git. If it
+  changes one while your change leaves `project.yml` alone, your XcodeGen writes differently from
+  the one in Homebrew that CI uses; leave the file out of the commit.
 - **The generated Xcode project stays out of git**, apart from
   `mRemoteNXT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`, which pins
   SwiftTerm and Sparkle. FreeRDP, OpenSSL and jpeg-turbo come from Homebrew, at the versions in
@@ -95,3 +104,8 @@ part: say what is left to try instead of calling the change tested.
   comment there has the details; leave the setting as it is.
 - **A new language** is a folder under `App/Resources` and no code: the app finds the languages
   in its bundle at runtime.
+- **`MutationTests`** feeds damaged `confCons.xml` files, `.rdp` files and `rdp://` links to the
+  parsers, always from the same seed, which it prints. A failure names the round and gives the
+  input in base64. `MRNG_FUZZ_SEED=<seed> swift test --filter MutationTests` repeats a run,
+  `MRNG_FUZZ_SEED=random` tries a new seed, and `MRNG_FUZZ_ROUNDS` sets how many inputs each
+  test tries.
