@@ -87,6 +87,16 @@ orice schimbare ajunge acolo printr-un pull request, inclusiv cele ale autorului
 are exact ultimul release: la release, `develop` intra in `main` printr-un pull request,
 iar tag-ul se pune acolo.
 
+> [!IMPORTANT]
+> **Folosesti un tool de AI? Testeaza schimbarea inainte sa deschizi un pull request.**
+> Compileaza aplicatia, ruleaz-o pe un Mac real, incearca schimbarea asa cum va fi folosita
+> si citeste fiecare linie scrisa de tool. Folosesc mRemoteNXT zilnic in productie, iar din
+> mai 2026 mi-a luat aproximativ 115 ore, din care aproximativ 35 au insemnat testarea
+> fiecarui build pe Mac-urile mele, pe servere reale. Un pull request pe care nu l-a rulat
+> nimeni consuma timp de CI, tokeni si putere de calcul, plus ore din timpul meu pentru
+> verificare. Regulile sunt in [CONTRIBUTING.md](CONTRIBUTING.md#pull-requests-written-with-ai-tools),
+> iar ghidul complet in [Writing code with AI](docs/Writing-Code-with-AI.md), ambele in engleza.
+
 ## Licenta
 
 **GPL-2.0-or-later**. Vezi [LICENSE](LICENSE).

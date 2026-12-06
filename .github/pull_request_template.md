@@ -21,6 +21,7 @@ Delete sections that don't apply.
      against and the macOS version. -->
 
 - macOS version:
+- Mac (model and chip):
 - Tested protocols / scenarios:
 - Steps to verify:
 
@@ -35,6 +36,8 @@ Delete sections that don't apply.
 - [ ] Comments in code are in English.
 - [ ] Any new user-visible string goes through `t("Key")` and is added to `App/Resources/en.lproj/Localizable.strings` (the other languages fall back to English).
 - [ ] I ran `xcodegen generate && xcodebuild ... build` locally and the app launches.
+- [ ] I tried the change in the built app on a real Mac, not only in unit tests or CI.
+- [ ] If an AI tool wrote any of this, I read every line and can explain it, as [Writing code with AI](https://github.com/cremenescu/mRemoteNXT/blob/develop/docs/Writing-Code-with-AI.md) asks.
 - [ ] A change to the RDP or VNC engine passes `xcodebuild test -scheme EngineTests`.
 - [ ] If this changes the `.dmg`, I rebuilt it with `./build/package.sh` and verified no `/opt/homebrew/` leaks.
 

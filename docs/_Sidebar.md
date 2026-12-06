@@ -20,3 +20,4 @@
 
 **Code**
 - [Development](Development.md)
+- [Writing code with AI](Writing-Code-with-AI.md)

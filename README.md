@@ -95,6 +95,15 @@ it through a pull request, the maintainer's own included. `main` holds exactly t
 release: at release time `develop` goes into it through a pull request, and the release is
 tagged there.
 
+> [!IMPORTANT]
+> **Using an AI tool? Test the change before you open a pull request.** Build the app, run it
+> on a real Mac, try the change the way it will be used, and read every line the tool wrote.
+> I use mRemoteNXT in production every day, and since May 2026 it has taken me about 115 hours,
+> about 35 of them testing each build on my own Macs against real servers. A pull request
+> nobody ran wastes CI time, tokens and compute, and hours of my own checking. The rules are
+> in [CONTRIBUTING.md](CONTRIBUTING.md#pull-requests-written-with-ai-tools), the longer guide
+> in [Writing code with AI](docs/Writing-Code-with-AI.md).
+
 ## License
 
 **GPL-2.0-or-later**. See [LICENSE](LICENSE).
