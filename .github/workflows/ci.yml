@@ -44,6 +44,21 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
+      # xcodegen writes App/Info.plist, FileProvider/Info.plist and
+      # FileProvider/RemoteClipboard.entitlements from project.yml, and those files are in git:
+      # a change to project.yml has to come with them as it regenerates them. Not on the weekly
+      # run, which is there to find out whether main still builds.
+      - name: Check that generating the project changes no committed file
+        if: github.event_name != 'schedule'
+        run: |
+          changes=$(git status --porcelain --untracked-files=all)
+          if [ -n "$changes" ]; then
+            echo "::error::xcodegen generate changed files that are in git. Run it, then commit what it wrote:"
+            echo "$changes"
+            git diff
+            exit 1
+          fi
+
       - name: Build the app
         run: >-
           xcodebuild build -project mRemoteNXT.xcodeproj -scheme mRemoteNXT
