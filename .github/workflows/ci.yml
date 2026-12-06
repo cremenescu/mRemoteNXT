@@ -73,7 +73,11 @@ jobs:
           -onlyUsePackageVersionsFromResolvedFile
           -skipPackagePluginValidation -skipMacroValidation
 
+      # MutationTests runs with a fixed seed, so a failure on a pull request repeats exactly;
+      # the weekly run tries a new seed each time and prints it.
       - name: Core tests
+        env:
+          MRNG_FUZZ_SEED: ${{ github.event_name == 'schedule' && 'random' || '' }}
         run: swift test
 
       - name: Keep the engine test results

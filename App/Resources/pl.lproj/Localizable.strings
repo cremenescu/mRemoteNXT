@@ -473,6 +473,7 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Info.ConnectedFor" = "Połączono od";
 "Preview.Nothing" = "Na razie nic do pokazania";
 "Error.FileLocked" = "Ten plik jest zaszyfrowany w całości. Podaj jego hasło główne, aby go otworzyć.";
+"Error.KdfIterationsOutOfRange" = "Nie można otworzyć tego pliku: liczba iteracji wyprowadzania klucza (KdfIterations) wynosi w nim %@, a mRemoteNXT otwiera pliki, w których wynosi ona od 1 do 50 000. Plik nie został zmieniony.";
 "Error.ExternalAppNone" = "To połączenie aplikacji zewnętrznej nie wskazuje narzędzia. Wybierz je w ustawieniach połączenia (Połączenie › Aplikacja zewnętrzna).";
 "Error.ExternalAppMissing" = "Nie ma narzędzia zewnętrznego o nazwie „%@”. Dodaj je pod tą nazwą w Ustawieniach › Narzędzia zewnętrzne albo wybierz inne w ustawieniach połączenia.";
 "Editor.Field.ExternalApp" = "Aplikacja zewnętrzna";

@@ -479,6 +479,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Info.ConnectedFor" = "Conectat de";
 "Preview.Nothing" = "Nimic de aratat inca";
 "Error.FileLocked" = "Fisierul e criptat in intregime. Introdu parola master ca sa-l deschizi.";
+"Error.KdfIterationsOutOfRange" = "Fisierul nu poate fi deschis: numarul de iteratii pentru derivarea cheii (KdfIterations) e %@, iar mRemoteNXT deschide fisiere cu un numar intre 1 si 50.000. Fisierul nu a fost modificat.";
 "Error.ExternalAppNone" = "Conexiunea de tip aplicatie externa nu numeste niciun tool. Alege unul in setarile conexiunii (Conexiune › Aplicatie externa).";
 "Error.ExternalAppMissing" = "Nu exista niciun tool extern numit „%@”. Adauga unul cu acest nume in Setari › Unelte externe sau alege altul in setarile conexiunii.";
 "Editor.Field.ExternalApp" = "Aplicatie externa";
