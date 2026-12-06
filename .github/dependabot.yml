@@ -8,6 +8,11 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # A version is offered a week after its release, not the three days Dependabot waits by
+    # default, so a compromised release has time to be found and taken down. Security updates
+    # do not wait.
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
