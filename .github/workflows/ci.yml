@@ -112,6 +112,32 @@ jobs:
           -onlyUsePackageVersionsFromResolvedFile
           -skipPackagePluginValidation -skipMacroValidation
 
+  thread-sanitizer:
+    # The RDP and VNC engines run their sessions on threads of their own, beside the main
+    # thread that opens, resizes and closes them: TSan reports any memory the two touch
+    # without a lock or an atomic between them.
+    name: Engine tests under Thread Sanitizer
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Engine tests with Thread Sanitizer
+        run: >-
+          xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests
+          -derivedDataPath .build-ci -enableThreadSanitizer YES
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
   translations:
     name: Translations
     runs-on: macos-latest

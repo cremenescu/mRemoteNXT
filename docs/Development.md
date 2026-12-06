@@ -35,6 +35,7 @@ SSH, Telnet and SFTP have no engine of their own: `App/TerminalView.swift` runs 
 | `swift test` | Parsing and writing `confCons.xml`, encryption, 1Password references, VNC settings. |
 | `xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-tests` | Real RDP and VNC sessions against test servers in the same process. |
 | the same with `-enableAddressSanitizer YES` | The engine tests under Address Sanitizer. |
+| the same with `-enableThreadSanitizer YES` | The engine tests under Thread Sanitizer. |
 | `scripts/check-analyzer.sh` | The Clang static analyzer over the C and Objective-C, failing on findings outside `Vendor/`. |
 | `scripts/check-translations.py` | Every `Localizable.strings` against English. |
 | `scripts/check-homebrew-versions.sh` | Homebrew's versions against `build/homebrew-versions.txt`. |
