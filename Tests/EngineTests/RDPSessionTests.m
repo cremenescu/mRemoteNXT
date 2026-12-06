@@ -663,7 +663,12 @@ static NSData *pattern(int width, int height, uint8_t seed) {
 /// A session that came back and stayed up a while is a session that works: when it drops
 /// later, the count starts again rather than going on.
 - (void)testASessionThatStaysUpStartsTheCountAgain {
-    rdpprobe_shorten_reconnect_timing(20, 10);   // every session here stays up past that
+    // 0: every session that came back has stayed up long enough. The engine times a session
+    // from the moment its reconnect returns, which can come late in the 100 ms the server
+    // waits before hanging up (a CI runner saw one session up for 8 ms), so any longer time
+    // would test the machine's speed. A session that drops sooner than the time set is
+    // testAServerThatKeepsDroppingIsGivenUpOn's.
+    rdpprobe_shorten_reconnect_timing(20, 0);
     [self startServer:(RDPTestServerOptions){ .modern = true, .hangUpEverySession = true }];
     [self connect:nil];
     XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return rdptest_connections(self->_server) > 13 || e->ended > 0; }
