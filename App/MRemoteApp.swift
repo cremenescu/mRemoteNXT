@@ -65,9 +65,14 @@ struct MRemoteApp: App {
                 .environmentObject(lang)
                 .frame(minWidth: 900, minHeight: 560)
         }
-        // An .rdp file or rdp:// link goes to a window that is already open rather than
-        // conjuring up a new one; only with none open does SwiftUI make one.
-        .handlesExternalEvents(matching: ["*"])
+        // An .rdp file or rdp:// link never makes a window of this scene. `matching:` on a
+        // scene names the events SwiftUI opens a NEW instance of it for, and with ["*"] every
+        // open made one: a spare document window that found its file already open and closed
+        // itself again. Two windows sharing the "main" toolbar, one appearing and vanishing,
+        // ended in NSToolbar's index-out-of-range exception (a crash) when it happened inside
+        // the credentials alert. The open goes to an existing window instead (its view
+        // prefers "*"), or with none open to the app delegate, where RDPLaunch makes one.
+        .handlesExternalEvents(matching: [])
         .commands {
             MRNGCommands(updater: updaterController.updater, language: lang.choice)
         }
@@ -78,6 +83,9 @@ struct MRemoteApp: App {
                 .environmentObject(lang)
         }
         .windowResizability(.contentMinSize)
+        // Without this SwiftUI picks this scene for an .rdp open once the document scene
+        // declines it, and Settings pops up.
+        .handlesExternalEvents(matching: [])
     }
 }
 
