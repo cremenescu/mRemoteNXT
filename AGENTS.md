@@ -52,6 +52,7 @@ opened:
 swift test
 xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-tests
 xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-asan -enableAddressSanitizer YES
+xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-tsan -enableThreadSanitizer YES
 scripts/check-analyzer.sh
 scripts/check-translations.py
 scripts/check-homebrew-versions.sh
