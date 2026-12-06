@@ -45,5 +45,6 @@ backups/
 ## Checks, as CONTRIBUTING.md runs them locally and CI on GitHub
 .build-analyze/
 .build-asan/
+.build-tsan/
 .build-ci/
 .build-codeql/

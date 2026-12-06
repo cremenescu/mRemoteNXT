@@ -122,6 +122,9 @@ after a merge:
   as upstream released it, so its findings are only listed.
 - **Engine tests under Address Sanitizer** runs the engine tests again, built
   with ASan.
+- **Engine tests under Thread Sanitizer** runs them once more, built with
+  TSan, which fails on memory that a session's thread and the main thread
+  touch without a lock or an atomic between them.
 - **Translations** checks every `Localizable.strings` against English: it has
   to parse, repeat no key, have no key English lacks and keep the format
   specifiers of the English string.
@@ -139,6 +142,7 @@ xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPa
 swift test
 scripts/check-analyzer.sh
 xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-asan -enableAddressSanitizer YES
+xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests -derivedDataPath .build-tsan -enableThreadSanitizer YES
 scripts/check-translations.py
 ```
 
