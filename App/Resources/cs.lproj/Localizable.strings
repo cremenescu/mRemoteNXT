@@ -487,6 +487,10 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Editor.ExternalAppHint" = "Spustí tento externí nástroj s hostitelem, uživatelem, portem a heslem tohoto připojení v kartě terminálu.";
 "Settings.TabHoverPreview" = "Živý náhled, když ukazatel spočine na kartě";
 "Settings.TabHoverPreviewNote" = "Ukáže malý živý obrázek karty, která není na obrazovce, když na ní ukazatel chvíli spočine. Nikdy nepřebírá klávesnici ani kliknutí.";
+"Settings.ReopenOpenConnection" = "Otevření spojení, které už je otevřené";
+"Settings.ReopenOpenConnection.NewTab" = "Otevřít novou kartu";
+"Settings.ReopenOpenConnection.SwitchToTab" = "Přepnout na jeho kartu";
+"Settings.ReopenOpenConnectionNote" = "Přepnutí na kartu zachová jednu relaci na spojení. Druhé přihlášení RDP jako stejný uživatel převezme relaci Windows a první karta se odpojí. „Duplikovat kartu“ v nabídce karty vždy otevře novou kartu.";
 
 /* 1Password */
 "OnePassword.Reading" = "Čtu z 1Password…";
