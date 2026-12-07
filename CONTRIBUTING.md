@@ -170,8 +170,9 @@ zizmor .
 ```
 
 Every Monday CI also builds and tests `main`, the code of the latest release,
-against that week's Homebrew and Xcode, and fails when Homebrew has moved past
-the versions in `build/homebrew-versions.txt` on `develop`.
+against that week's Homebrew and Xcode. When Homebrew has moved past the versions
+in `build/homebrew-versions.txt` on `develop`, it warns, as on a pull request; the
+update comes as a `deps/` pull request before the next release.
 
 ### Dependencies
 
