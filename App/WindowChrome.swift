@@ -73,7 +73,7 @@ final class QuitGuardDelegate: NSObject, NSApplicationDelegate {
         let (sessions, dirty) = registry.totals
         guard sessions > 0 || dirty else {
             registry.beginTermination()
-            return .terminateNow
+            return terminateOnceLogIsCompressed()
         }
 
         let alert = NSAlert()
@@ -94,13 +94,28 @@ final class QuitGuardDelegate: NSObject, NSApplicationDelegate {
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             registry.beginTermination()
-            return .terminateNow
+            return terminateOnceLogIsCompressed()
         case .alertThirdButtonReturn where dirty:
             registry.saveAllDirty()
             registry.beginTermination()
-            return .terminateNow
+            return terminateOnceLogIsCompressed()
         default:
             return .terminateCancel
         }
+    }
+
+    /// A rotated RDP diagnostic log is gzipped in the background, a fifth of a second for
+    /// 50 MB. Quitting in the middle would leave it plain until the next launch, so the app
+    /// hides at once and quits when the compression is done. A log from before rotation
+    /// existed (gigabytes) can take longer: after five seconds the app quits anyway, and that
+    /// file is compressed again at the next launch.
+    @MainActor
+    private func terminateOnceLogIsCompressed() -> NSApplication.TerminateReply {
+        guard RDPClient.diagnosticLogBusy() else { return .terminateNow }
+        NSApp.hide(nil)
+        RDPClient.whenDiagnosticLogIdle(within: 5) {
+            MainActor.assumeIsolated { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        return .terminateLater
     }
 }
