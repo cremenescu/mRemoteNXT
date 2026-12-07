@@ -8,7 +8,7 @@ The editor can copy, paste, show and hide the password. **Copy password** is als
 
 Passwords in `confCons.xml` are encrypted with a master password, the same way mRemoteNG does it (PBKDF2-HMAC-SHA1 and AES-256-GCM).
 
-mRemoteNG's default master password is public, so a file that uses it protects nothing: anyone holding it can read every password. To set your own, open **Settings › Appearance › Master password › Change…**. It applies to the file in the frontmost window and is written when you save. Every stored password is encrypted again with the new one, and mRemoteNG on Windows will ask for it too. If you lose it, the passwords cannot be recovered. **Remove protection** goes back to the default.
+mRemoteNG's default master password is public, so a file that uses it protects nothing: anyone holding it can read every password. To set your own, open **Settings › Passwords › Master password › Change…**. It applies to the file in the frontmost window and is written when you save. Every stored password is encrypted again with the new one, and mRemoteNG on Windows will ask for it too. If you lose it, the passwords cannot be recovered. **Remove protection** goes back to the default.
 
 A file with its own master password asks for it when it opens. **Remember in my keychain** stores it in the macOS keychain, so the next opening does not ask. Files encrypted as a whole, not only their passwords, open the same way.
 

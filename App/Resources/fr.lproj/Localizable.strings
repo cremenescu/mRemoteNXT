@@ -44,6 +44,15 @@
 "Settings.Appearance" = "Apparence";
 "Settings.Tools" = "Outils externes";
 "Settings.Language" = "Langue";
+"Settings.Page.Keyboard" = "Clavier";
+"Settings.Page.Saving" = "Enregistrement";
+"Settings.Page.Passwords" = "Mots de passe";
+"Settings.Page.Terminal" = "Terminal";
+"Settings.Page.Disconnect" = "Déconnexion";
+"Settings.Page.Clipboard" = "Presse-papiers";
+"Settings.Page.RDPKeyboard" = "Clavier RDP";
+"Settings.Page.RDPDisconnect" = "Déconnexion RDP";
+"Settings.Page.VNCClipboard" = "Presse-papiers VNC";
 "Settings.UIFontSize" = "Taille du texte de l'interface : %d";
 "Settings.TerminalFontSize" = "Taille du texte du terminal : %d";
 "Settings.TerminalTheme" = "Thème du terminal";
@@ -490,7 +499,7 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "OnePassword.FailedTitle" = "Lecture depuis 1Password impossible";
 "OnePassword.Retry" = "Réessayer";
 "OnePassword.UseFile" = "Utiliser le mot de passe du fichier";
-"OnePassword.Error.NotInstalled" = "op, l'outil en ligne de commande de 1Password, est introuvable. Réglages › Apparence explique comment l'installer.";
+"OnePassword.Error.NotInstalled" = "op, l'outil en ligne de commande de 1Password, est introuvable. La page Réglages › Mots de passe explique comment l'installer.";
 "OnePassword.Error.NoItem" = "La connexion n'a pas d'élément 1Password. Choisissez-en un dans l'éditeur, sous Identifiants.";
 "OnePassword.Error.BadReference" = "« %@ » ne désigne pas un élément 1Password. La forme est op://coffre/élément.";
 "OnePassword.Error.NotIntegrated" = "op ne parvient pas à joindre 1Password. Vérifiez que 1Password est ouvert et que « Integrate with 1Password CLI » est activé dans ses réglages, section Developer.";

@@ -44,6 +44,15 @@
 "Settings.Appearance" = "Appearance";
 "Settings.Tools" = "External tools";
 "Settings.Language" = "Language";
+"Settings.Page.Keyboard" = "Keyboard";
+"Settings.Page.Saving" = "Saving";
+"Settings.Page.Passwords" = "Passwords";
+"Settings.Page.Terminal" = "Terminal";
+"Settings.Page.Disconnect" = "Disconnect";
+"Settings.Page.Clipboard" = "Clipboard";
+"Settings.Page.RDPKeyboard" = "RDP keyboard";
+"Settings.Page.RDPDisconnect" = "RDP disconnect";
+"Settings.Page.VNCClipboard" = "VNC clipboard";
 "Settings.UIFontSize" = "UI font size: %d";
 "Settings.TerminalFontSize" = "Terminal font size: %d";
 "Settings.TerminalTheme" = "Terminal theme";
@@ -501,7 +510,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "OnePassword.FailedTitle" = "Could not read from 1Password";
 "OnePassword.Retry" = "Try again";
 "OnePassword.UseFile" = "Use the password in the file";
-"OnePassword.Error.NotInstalled" = "op, the 1Password command line tool, was not found. Settings › Appearance says how to install it.";
+"OnePassword.Error.NotInstalled" = "op, the 1Password command line tool, was not found. Settings › Passwords says how to install it.";
 "OnePassword.Error.NoItem" = "The connection has no 1Password item. Choose one in the editor, under Credentials.";
 "OnePassword.Error.BadReference" = "“%@” does not name a 1Password item. It should read op://vault/item.";
 "OnePassword.Error.NotIntegrated" = "op cannot reach 1Password. Check that 1Password is running and that “Integrate with 1Password CLI” is on in its Settings › Developer.";

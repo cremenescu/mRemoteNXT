@@ -44,6 +44,15 @@
 "Settings.Appearance" = "Görünüş";
 "Settings.Tools" = "Harici araçlar";
 "Settings.Language" = "Dil";
+"Settings.Page.Keyboard" = "Klavye";
+"Settings.Page.Saving" = "Kaydetme";
+"Settings.Page.Passwords" = "Parolalar";
+"Settings.Page.Terminal" = "Terminal";
+"Settings.Page.Disconnect" = "Bağlantı kesilmesi";
+"Settings.Page.Clipboard" = "Pano";
+"Settings.Page.RDPKeyboard" = "RDP klavyesi";
+"Settings.Page.RDPDisconnect" = "RDP bağlantısının kesilmesi";
+"Settings.Page.VNCClipboard" = "VNC panosu";
 "Settings.UIFontSize" = "Arayüz font boyutu: %d";
 "Settings.TerminalFontSize" = "Terminal font boyutu: %d";
 "Settings.TerminalTheme" = "Terminal teması";
@@ -490,7 +499,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "OnePassword.FailedTitle" = "1Password'den okunamadı";
 "OnePassword.Retry" = "Yeniden dene";
 "OnePassword.UseFile" = "Dosyadaki parolayı kullan";
-"OnePassword.Error.NotInstalled" = "1Password'ün komut satırı aracı op bulunamadı. Ayarlar › Görünüş nasıl kurulacağını anlatır.";
+"OnePassword.Error.NotInstalled" = "1Password'ün komut satırı aracı op bulunamadı. Ayarlar › Parolalar nasıl kurulacağını anlatır.";
 "OnePassword.Error.NoItem" = "Bağlantının 1Password öğesi yok. Düzenleyicide Kimlik Bilgileri altından birini seçin.";
 "OnePassword.Error.BadReference" = "“%@” bir 1Password öğesi belirtmiyor. Biçimi op://kasa/öğe olmalı.";
 "OnePassword.Error.NotIntegrated" = "op 1Password'e ulaşamıyor. 1Password'ün açık ve Settings › Developer altındaki “Integrate with 1Password CLI” seçeneğinin etkin olduğunu kontrol edin.";

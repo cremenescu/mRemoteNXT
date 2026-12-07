@@ -38,6 +38,15 @@
 "Settings.Appearance" = "Aspect";
 "Settings.Tools" = "Unelte externe";
 "Settings.Language" = "Limba";
+"Settings.Page.Keyboard" = "Tastatura";
+"Settings.Page.Saving" = "Salvare";
+"Settings.Page.Passwords" = "Parole";
+"Settings.Page.Terminal" = "Terminal";
+"Settings.Page.Disconnect" = "Deconectare";
+"Settings.Page.Clipboard" = "Clipboard";
+"Settings.Page.RDPKeyboard" = "Tastatura RDP";
+"Settings.Page.RDPDisconnect" = "Deconectare RDP";
+"Settings.Page.VNCClipboard" = "Clipboard VNC";
 "Settings.UIFontSize" = "Marime text interfata: %d";
 "Settings.TerminalFontSize" = "Marime text terminal: %d";
 "Settings.TerminalTheme" = "Tema terminal";
@@ -503,7 +512,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "OnePassword.FailedTitle" = "Nu s-a putut citi din 1Password";
 "OnePassword.Retry" = "Incearca din nou";
 "OnePassword.UseFile" = "Foloseste parola din fisier";
-"OnePassword.Error.NotInstalled" = "Nu am gasit op, unealta de linie de comanda 1Password. Setari › Aspect spune cum se instaleaza.";
+"OnePassword.Error.NotInstalled" = "Nu am gasit op, unealta de linie de comanda 1Password. Pagina Setari › Parole spune cum se instaleaza.";
 "OnePassword.Error.NoItem" = "Conexiunea n-are un item 1Password. Alege unul in editor, la Credentiale.";
 "OnePassword.Error.BadReference" = "„%@” nu e un item 1Password. Forma e op://vault/item.";
 "OnePassword.Error.NotIntegrated" = "op nu ajunge la 1Password. Verifica daca 1Password e pornit si daca „Integrate with 1Password CLI” e activat in Settings › Developer.";
