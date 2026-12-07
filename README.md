@@ -20,6 +20,10 @@ and the tabs+panels layout.
 > Status: **beta**. Used daily against ~700 real connections, but some
 > features are missing and exotic configurations can hit bugs. See
 > [Coming from mRemoteNG](docs/Coming-from-mRemoteNG.md).
+>
+> **1.0 is on its way**: 0.11.0-beta, then a release candidate in early
+> January. The plan, the timeline and how to help are in
+> [The road to mRemoteNXT 1.0](https://github.com/cremenescu/mRemoteNXT/discussions/56).
 
 ## Screenshots
 
