@@ -433,6 +433,8 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "RDP.Reason.Closed" = "Server relaci ukončil.";
 "RDP.Reason.NoPassword" = "Server požaduje heslo a připojení žádné nemá.";
 "RDP.Reason.NoUser" = "Server požaduje uživatelské jméno a připojení žádné nemá.";
+"RDP.Reason.ServerShutdown" = "Server se vypíná.";
+"RDP.Reason.ServerReboot" = "Server se restartuje. Připojte se znovu, až zase poběží.";
 "VNC.Connecting" = "Připojuji se k %@…";
 "VNC.Reason.HostNotFound" = "Tento název hostitele nebyl nalezen.";
 "VNC.Reason.Unreachable" = "Počítač neodpověděl na portu VNC — je vypnutý, neběží na něm server VNC nebo stojí v cestě firewall.";

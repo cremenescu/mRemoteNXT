@@ -179,10 +179,18 @@ static void notifyDisconnected(RDPCore *core, const char *err, const char *reaso
     if (core->cb.onDisconnected) core->cb.onDisconnected(core->ctx, err, reasonKey);
 }
 
+// Error info codes from [MS-RDPBCGR] 2.2.5.1.1 that FreeRDP does not define (as of 3.34),
+// so it reports them only as ERRINFO_UNKNOWN. Windows sends them when it shuts down or
+// restarts with sessions open.
+#define MRNG_ERRINFO_SERVER_SHUTDOWN 0x00000019
+#define MRNG_ERRINFO_SERVER_REBOOT 0x0000001A
+
 // Why a session ended, as a key the app has a sentence for. Codes without one fall back to
 // FreeRDP's own name for them, which at least can be searched for.
 static const char *mrng_reason_key(UINT32 err) {
     switch (err) {
+    case MAKE_FREERDP_ERROR(ERRINFO, MRNG_ERRINFO_SERVER_SHUTDOWN): return "RDP.Reason.ServerShutdown";
+    case MAKE_FREERDP_ERROR(ERRINFO, MRNG_ERRINFO_SERVER_REBOOT): return "RDP.Reason.ServerReboot";
     case FREERDP_ERROR_RPC_INITIATED_DISCONNECT: return "RDP.Reason.ByAdmin";
     case FREERDP_ERROR_RPC_INITIATED_LOGOFF: return "RDP.Reason.LoggedOffByAdmin";
     case FREERDP_ERROR_IDLE_TIMEOUT: return "RDP.Reason.IdleTimeout";
@@ -809,7 +817,10 @@ static void *thread_proc(void *arg) {
         key = core->keptDropping ? "RDP.Reason.Closed" : mrng_end_key(core, err);
         if (err != FREERDP_ERROR_SUCCESS) {
             const char *name = freerdp_get_last_error_name(err);
-            snprintf(buf, sizeof(buf), "Disconnected: %s", name ? name : "unknown");
+            // A code FreeRDP has no name for comes back as ERRINFO_UNKNOWN; the number is
+            // what can be looked up in [MS-RDPBCGR].
+            snprintf(buf, sizeof(buf), "Disconnected: %s (0x%08X)", name ? name : "unknown",
+                     (unsigned)(err & 0xFFFF));
             msg = buf;
         } else {
             msg = "Session closed (possibly taken over by another connection).";

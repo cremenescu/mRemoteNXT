@@ -431,6 +431,8 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "RDP.Reason.Unreachable" = "Komputer nie odpowiedział na porcie Pulpitu zdalnego — jest wyłączony albo blokuje go zapora.";
 "RDP.Reason.TLS" = "Nie udało się nawiązać bezpiecznego połączenia z komputerem.";
 "RDP.Reason.Closed" = "Serwer zamknął sesję.";
+"RDP.Reason.ServerShutdown" = "Serwer jest wyłączany.";
+"RDP.Reason.ServerReboot" = "Serwer jest uruchamiany ponownie. Połącz się ponownie, gdy znów będzie dostępny.";
 "RDP.Reason.NoPassword" = "Serwer wymaga hasła, a połączenie go nie ma.";
 "RDP.Reason.NoUser" = "Serwer wymaga nazwy użytkownika, a połączenie jej nie ma.";
 "VNC.Connecting" = "Łączenie z %@…";
