@@ -44,6 +44,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>                    // isalnum (share name sanitising)
+#include <limits.h>                   // PATH_MAX
+#include <stdio.h>
+#include <sys/stat.h>
+#include <unistd.h>                   // unlink
 
 static UINT32 deviceScaleFor(int scalePercent) {
     if (scalePercent >= 180) return 180;
@@ -78,22 +82,101 @@ void rdpcore_init_crypto(const char *modules_dir) {
     OSSL_PROVIDER_load(NULL, "default");
 }
 
+// MARK: - Diagnostic log
+
+// FreeRDP's file appender appends to one file for ever: with DEBUG on for months the log grew
+// to gigabytes. The root logger writes through a callback appender instead, and the file is
+// rotated here: at diagLogMaxBytes it becomes mRemoteNXT.1.log, the older ones move up a
+// number and the one past DIAG_LOG_KEEP is deleted, so the log never takes much more than
+// DIAG_LOG_KEEP + 1 times the limit on disk. While the log is off, the errors still let
+// through go to stderr, where FreeRDP's console appender sent them.
+#define DIAG_LOG_MAX_BYTES (50LL * 1024 * 1024)
+enum { DIAG_LOG_KEEP = 3 };
+static pthread_mutex_t diagLogLock = PTHREAD_MUTEX_INITIALIZER;
+static FILE *diagLogFile;               // NULL while the log is off
+static char diagLogStem[PATH_MAX];      // "<dir>/mRemoteNXT"
+static long long diagLogBytes;          // size of the current file
+static long long diagLogMaxBytes = DIAG_LOG_MAX_BYTES;  // a variable so the tests can lower it
+
+// "<stem>.log" for the current file, "<stem>.<n>.log" for the older ones.
+static void mrng_log_path(int index, char *out, size_t size) {
+    if (index == 0) snprintf(out, size, "%s.log", diagLogStem);
+    else snprintf(out, size, "%s.%d.log", diagLogStem, index);
+}
+
+// Moves every file up a number, the current one to .1, and deletes the oldest. Called with
+// diagLogLock held and the current file closed.
+static void mrng_log_shift(void) {
+    char from[PATH_MAX], to[PATH_MAX];
+    mrng_log_path(DIAG_LOG_KEEP, to, sizeof to);
+    unlink(to);
+    for (int i = DIAG_LOG_KEEP - 1; i >= 0; i--) {
+        mrng_log_path(i, from, sizeof from);
+        mrng_log_path(i + 1, to, sizeof to);
+        rename(from, to);
+    }
+}
+
+// Opens the current file for appending. One already at the limit (a log from before the
+// rotation existed can be gigabytes) is moved aside first. Called with diagLogLock held.
+static void mrng_log_open(void) {
+    char path[PATH_MAX];
+    mrng_log_path(0, path, sizeof path);
+    struct stat st;
+    if (stat(path, &st) == 0 && st.st_size >= diagLogMaxBytes) mrng_log_shift();
+    diagLogFile = fopen(path, "a");
+    diagLogBytes = (diagLogFile && fstat(fileno(diagLogFile), &st) == 0) ? st.st_size : 0;
+}
+
+// WLog calls this for every message, one at a time (it holds the appender's lock meanwhile).
+// It must not log through WLog itself.
+static BOOL mrng_log_message(const wLogMessage *msg) {
+    pthread_mutex_lock(&diagLogLock);
+    FILE *out = diagLogFile ? diagLogFile : stderr;
+    int written = fprintf(out, "%s%s\n", msg->PrefixString ? msg->PrefixString : "",
+                          msg->TextString ? msg->TextString : "");
+    fflush(out);
+    if (diagLogFile && written > 0) {
+        diagLogBytes += written;
+        if (diagLogBytes >= diagLogMaxBytes) {
+            fclose(diagLogFile);
+            diagLogFile = NULL;
+            mrng_log_shift();
+            mrng_log_open();
+        }
+    }
+    pthread_mutex_unlock(&diagLogLock);
+    return written >= 0;
+}
+
 void rdpcore_set_diagnostic_logging(int enabled, const char *dir) {
     wLog *root = WLog_GetRoot();
     if (!root) return;
-    if (enabled && dir && dir[0]) {
-        WLog_SetLogAppenderType(root, WLOG_APPENDER_FILE);
-        wLogAppender *appender = WLog_GetLogAppender(root);
-        if (appender) {
-            WLog_ConfigureAppender(appender, "outputfilename", (void *)"mRemoteNXT.log");
-            WLog_ConfigureAppender(appender, "outputfilepath", (void *)(uintptr_t)dir);
-        }
-        WLog_OpenAppender(root);
-        WLog_SetLogLevel(root, WLOG_DEBUG);
-    } else {
-        // Effectively silence: only errors, to the default (invisible in a GUI app).
-        WLog_SetLogLevel(root, WLOG_ERROR);
+    // The appender is swapped once, on the first call, which the app makes at launch before
+    // any session: WLog_SetLogAppenderType frees the old appender under whichever thread is
+    // writing through it at that moment.
+    static bool swapped = false, hasCallback = false;
+    if (!swapped) {
+        swapped = true;
+        wLogCallbacks callbacks = { .message = mrng_log_message };
+        hasCallback = WLog_SetLogAppenderType(root, WLOG_APPENDER_CALLBACK) &&
+                      WLog_ConfigureAppender(WLog_GetLogAppender(root), "callbacks", &callbacks) &&
+                      WLog_OpenAppender(root);
     }
+    bool on = enabled && dir && dir[0] && hasCallback;
+    pthread_mutex_lock(&diagLogLock);
+    if (diagLogFile) {
+        fclose(diagLogFile);
+        diagLogFile = NULL;
+    }
+    if (on) {
+        snprintf(diagLogStem, sizeof diagLogStem, "%s/mRemoteNXT", dir);
+        mrng_log_open();
+    }
+    pthread_mutex_unlock(&diagLogLock);
+    // Off: only errors get through, to stderr (invisible in a GUI app). Not under diagLogLock,
+    // which the callback takes inside WLog's own lock.
+    WLog_SetLogLevel(root, on ? WLOG_DEBUG : WLOG_ERROR);
 }
 
 // Custom context: must start with rdpClientContext (FreeRDP client pattern).

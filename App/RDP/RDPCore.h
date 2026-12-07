@@ -136,9 +136,11 @@ void rdpcore_free(RDPCore *core);
 void rdpcore_init_crypto(const char *modules_dir);
 
 // Diagnostic logging: when enabled, routes FreeRDP's WLog output at DEBUG level
-// into <dir>/mRemoteNXT.log so connection failures can be inspected. When
-// disabled, raises the log level so nothing is written. Global (affects all
-// RDP sessions); safe to call before any connection.
+// into <dir>/mRemoteNXT.log so connection failures can be inspected. The file is
+// rotated at 50 MB and the three before it are kept (mRemoteNXT.1.log the newest).
+// When disabled, raises the log level so only errors get through, to stderr.
+// Global (affects all RDP sessions). The first call swaps FreeRDP's log appender,
+// so make it at launch, before any connection, whether logging is on or off.
 void rdpcore_set_diagnostic_logging(int enabled, const char *dir);
 // Live resize of the RDP desktop (via the Display Control channel).
 void rdpcore_resize(RDPCore *core, int width, int height, int scalePercent);
