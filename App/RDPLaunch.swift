@@ -52,7 +52,8 @@ enum RDPLaunch {
         let source: String
         if url.isFileURL {
             guard let data = try? Data(contentsOf: url) else {
-                fail(String(format: t("RDPOpen.Unreadable"), url.lastPathComponent))
+                fail(String(format: t("RDPOpen.Unreadable"), url.lastPathComponent),
+                     in: WindowRegistry.shared.window(for: target))
                 return
             }
             settings = RDPFile.parse(data: data)
@@ -64,12 +65,16 @@ enum RDPLaunch {
             source = t("RDPOpen.FromLink")
         }
         guard let node = RDPFile.makeConnection(name: name, settings: settings) else {
-            fail(String(format: t("RDPOpen.NoAddress"), url.isFileURL ? url.lastPathComponent : url.absoluteString))
+            fail(String(format: t("RDPOpen.NoAddress"), url.isFileURL ? url.lastPathComponent : url.absoluteString),
+                 in: WindowRegistry.shared.window(for: target))
             return
         }
         WindowRegistry.shared.focus(target)
-        guard let password = askCredentials(for: node, source: source) else { return }
-        target.connectTemporary(node, password: password)
+        askCredentials(for: node, source: source,
+                       in: WindowRegistry.shared.window(for: target)) { password in
+            guard let password else { return }
+            target.connectTemporary(node, password: password)
+        }
     }
 
     /// The document window last in front, if it is still open.
@@ -79,9 +84,19 @@ enum RDPLaunch {
         return registry.models.first { registry.window(for: $0) != nil }
     }
 
-    /// Username (prefilled from the file) and password. nil = cancelled. The username is
-    /// written back to the node, split into domain and user the way the editor keeps them.
-    private static func askCredentials(for node: MRNGNode, source: String) -> String? {
+    /// Username (prefilled from the file) and password; `completion` gets nil when cancelled.
+    /// The username is written back to the node, split into domain and user the way the
+    /// editor keeps them.
+    ///
+    /// A sheet on the window the connection opens in, not an app-modal runModal(). While an
+    /// app-modal loop runs, SwiftUI cannot hand a further .rdp file or rdp:// link to an
+    /// open window, so it makes a new one for it; that window finds its file already open
+    /// and closes itself again, and a window with the shared "main" toolbar appearing and
+    /// vanishing inside the modal loop throws NSToolbar's index-out-of-range exception and
+    /// takes the app down. With a sheet the app is not in a modal session, the next open
+    /// goes to the existing window, and AppKit queues its sheet behind this one.
+    private static func askCredentials(for node: MRNGNode, source: String, in window: NSWindow?,
+                                       completion: @escaping (String?) -> Void) {
         let alert = NSAlert()
         let port = node.port == 3389 ? "" : ":\(node.port)"
         alert.messageText = String(format: t("RDPOpen.Title"), node.hostname + port)
@@ -101,23 +116,28 @@ enum RDPLaunch {
         alert.addButton(withTitle: t("Delete.Cancel"))
         alert.window.initialFirstResponder = user.stringValue.isEmpty ? user : pass
 
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        var name = user.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        var domain = ""
-        if let r = name.range(of: "\\") {
-            domain = String(name[..<r.lowerBound])
-            name = String(name[r.upperBound...])
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .alertFirstButtonReturn else { completion(nil); return }
+            var name = user.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            var domain = ""
+            if let r = name.range(of: "\\") {
+                domain = String(name[..<r.lowerBound])
+                name = String(name[r.upperBound...])
+            }
+            node.attributes["Username"] = name
+            node.attributes["Domain"] = domain
+            completion(pass.stringValue)
         }
-        node.attributes["Username"] = name
-        node.attributes["Domain"] = domain
-        return pass.stringValue
+        guard let window else { finish(alert.runModal()); return }
+        alert.beginSheetModal(for: window, completionHandler: finish)
     }
 
-    private static func fail(_ message: String) {
+    /// Like the credentials, a sheet when there is a window to put it on (see askCredentials).
+    private static func fail(_ message: String, in window: NSWindow? = nil) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = t("RDPOpen.FailedTitle")
         alert.informativeText = message
-        alert.runModal()
+        if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
 }
