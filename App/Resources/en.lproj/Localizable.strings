@@ -9,6 +9,12 @@
 "Toolbar.CollapseAll" = "Collapse all";
 "Toolbar.SortAlphabetical" = "Sort alphabetically (connections, then folders)";
 "Toolbar.EditSelected" = "Edit all properties of the connection selected in the sidebar";
+"QuickConnect.Title" = "Quick connect";
+"QuickConnect.Placeholder" = "Quick connect: host[:port]";
+"QuickConnect.Help" = "Type a host, optionally user@host:port, then press Return to choose the protocol, or ⌘Return to connect with the protocol shown next to it. The connection is not saved; the arrow lists the ones made before.";
+"QuickConnect.Protocol" = "Quick connect protocol";
+"QuickConnect.ClearHistory" = "Clear history";
+"QuickConnect.NotSaved" = "Quick connect: the connection is not added to your configuration.";
 
 /* Menus */
 "Menu.About" = "About mRemoteNXT";

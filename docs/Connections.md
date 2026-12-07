@@ -14,6 +14,17 @@ Changes apply as you make them. **Discard** reverts them, and **Apply and close*
 
 Changing the protocol moves the port to the new protocol's default only if it still had the old one's default, and the editor says so.
 
+## Quick Connect
+
+The field in the toolbar connects to a host without adding it to the file, as mRemoteNG's Quick Connect does. Type `[user@]host[:port]`; an IPv6 address with a port goes in brackets (`[fe80::1]:2222`).
+
+- **Return** opens the list of protocols below the field, on the one the address most likely wants, so a second Return connects.
+- **⌘Return** connects at once with the protocol shown beside the field.
+- With an address typed, picking a protocol from the button beside the field connects too.
+- `ssh://`, `rdp://`, `vnc://`, `telnet://`, `http://` or `https://` in front picks the protocol.
+
+RDP and VNC ask for the user name and password first, as an `.rdp` file does; for a VNC server without a password, leave both empty. SSH without a user asks `login as:` in the terminal. The field's arrow lists the Quick Connects made before, with their protocol; **Clear history** is at the end of the protocol button's menu. A Quick Connect tab is not restored at the next launch.
+
 ## Folders and inheritance
 
 A folder has no address of its own. Its fields are the defaults its connections start from.

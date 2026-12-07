@@ -9,6 +9,12 @@
 "Toolbar.CollapseAll" = "Restrange tot";
 "Toolbar.SortAlphabetical" = "Sorteaza alfabetic (conexiuni, apoi foldere)";
 "Toolbar.EditSelected" = "Editeaza toate proprietatile conexiunii selectate in sidebar";
+"QuickConnect.Title" = "Conectare rapida";
+"QuickConnect.Placeholder" = "Conectare rapida: host[:port]";
+"QuickConnect.Help" = "Scrie un host, optional utilizator@host:port, apoi apasa Enter ca sa alegi protocolul, sau ⌘Enter ca sa te conectezi cu protocolul afisat langa camp. Conexiunea nu se salveaza; sageata arata conexiunile facute inainte.";
+"QuickConnect.Protocol" = "Protocolul conectarii rapide";
+"QuickConnect.ClearHistory" = "Sterge istoricul";
+"QuickConnect.NotSaved" = "Conectare rapida: conexiunea nu se adauga in configuratie.";
 
 /* Meniuri */
 "Menu.NewFile" = "Configuratie noua...";

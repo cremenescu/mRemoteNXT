@@ -367,6 +367,18 @@ struct ContentView: View {
                 .help(t("Toolbar.EditSelected"))
                 .disabled(model.selectedNodeID == nil)
             }
+            // mRemoteNG's Quick Connect: a host, connected to without saving it. macOS 26 puts
+            // neighbouring items into one shared oval; this one leaves it and gets its own,
+            // apart from the buttons.
+            ToolbarItem(id: "quickConnect", placement: .navigation) {
+                QuickConnectBar()
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    // As tall as the shared ovals beside it (37 points).
+                    .padding(.vertical, 6)
+                    .glassEffect(.regular, in: .capsule)
+            }
+            .sharedBackgroundVisibility(.hidden)
         }
         // The window title is SwiftUI's to own. It used to be poked straight onto the
         // NSWindow from WindowChrome, which raced with this modifier — an empty title set

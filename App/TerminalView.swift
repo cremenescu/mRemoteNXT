@@ -614,12 +614,21 @@ struct TerminalContainer: NSViewRepresentable {
             // itself once ssh asks for it — see armPasswordPrompt. sshpass used to do that
             // job from the outside and had to be installed separately; there is no reason to
             // shell out to a second process for a prompt this app can already see.
-            return Launch(executable: "/usr/bin/ssh",
-                           args: ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + [
+            let sshArgs = ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + [
                 "-o", "UserKnownHostsFile=\(appKnownHostsPath())",
                 "-o", "StrictHostKeyChecking=accept-new",
                 target,
-            ])
+            ]
+            // A Quick Connect typed without a user: ask for one, as PuTTY does. Left to
+            // itself ssh would log on as this Mac's account (or ~/.ssh/config's User),
+            // which looks as if the app had filled it in. The answer goes to ssh as -l,
+            // in front of the rest, so it stays one argument whatever is typed.
+            if session.temporary && user.isEmpty {
+                let script = #"printf 'login as: '; IFS= read -r u || exit 1; "#
+                    + #"[ -n "$u" ] || exit 1; exec /usr/bin/ssh -l "$u" "$@""#
+                return Launch(executable: "/bin/sh", args: ["-c", script, "ssh"] + sshArgs)
+            }
+            return Launch(executable: "/usr/bin/ssh", args: sshArgs)
         case .telnet:
             guard let telnet = Executables.telnet() else {
                 return Launch(executable: "/bin/echo", args: [t("Telnet.NotFound")])

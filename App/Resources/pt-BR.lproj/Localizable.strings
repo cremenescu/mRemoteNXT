@@ -9,6 +9,12 @@
 "Toolbar.CollapseAll" = "Recolher todos";
 "Toolbar.SortAlphabetical" = "Ordenar Alfabeticamente (conexões, depois pastas)";
 "Toolbar.EditSelected" = "Editar todas as propiedades da conexão selecionada na Barra lateral";
+"QuickConnect.Title" = "Conexão rápida";
+"QuickConnect.Placeholder" = "Conexão rápida: host[:porta]";
+"QuickConnect.Help" = "Digite um host, opcionalmente usuário@host:porta, e pressione Return para escolher o protocolo, ou ⌘Return para conectar com o protocolo mostrado ao lado. A conexão não é salva; a seta lista as anteriores.";
+"QuickConnect.Protocol" = "Protocolo da conexão rápida";
+"QuickConnect.ClearHistory" = "Limpar histórico";
+"QuickConnect.NotSaved" = "Conexão rápida: a conexão não é adicionada à sua configuração.";
 
 /* Menus */
 "Menu.About" = "Sobre mRemoteNXT";
