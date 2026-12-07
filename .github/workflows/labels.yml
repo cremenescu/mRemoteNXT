@@ -2,7 +2,7 @@
 # notes GitHub drafts are grouped by these labels (.github/release.yml).
 # pull_request, not pull_request_target, which GitHub blocks by default on public
 # repositories. On a pull request from a fork the token is read-only and can set no label,
-# so the job skips those: they are labelled by hand.
+# so the job skips those; labels-forks.yml labels them once this run has finished.
 name: Labels
 
 on:
