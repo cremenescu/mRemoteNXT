@@ -19,6 +19,10 @@ cu tab-uri si paneluri.
 > Status: **beta**. Functional zilnic pe ~700 conexiuni reale, dar sunt
 > features lipsa si bug-uri care apar pe configuri exotice. Vezi
 > [Coming from mRemoteNG](docs/Coming-from-mRemoteNG.md) (in engleza).
+>
+> **Urmeaza 1.0**: 0.11.0-beta, apoi un release candidate la inceputul lui
+> ianuarie. Planul, calendarul si cum poti ajuta sunt in
+> [The road to mRemoteNXT 1.0](https://github.com/cremenescu/mRemoteNXT/discussions/56) (in engleza).
 
 ## Descarcari
 
