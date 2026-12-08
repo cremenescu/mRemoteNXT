@@ -643,12 +643,12 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             guard let self, !self.stopped else { reply(false); return }
             if previous != nil {
                 guard response == .alertSecondButtonReturn else { reply(false); return }
-                store.remember(info.fingerprint, for: storeKey)
+                store.remember(info, for: storeKey)
                 reply(true)
             } else {
                 switch response {
                 case .alertFirstButtonReturn:
-                    store.remember(info.fingerprint, for: storeKey)
+                    store.remember(info, for: storeKey)
                     reply(true)
                 case .alertSecondButtonReturn:
                     reply(true)
