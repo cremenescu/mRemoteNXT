@@ -491,6 +491,7 @@ struct EditorSheet: View {
                     TextField("", text: $attributeFilter,
                               prompt: Text(String(format: t("Editor.AdvancedSearch"), keys.count)))
                         .textFieldStyle(.plain)
+                        .labelsHidden()
                     if !attributeFilter.isEmpty {
                         Button { attributeFilter = "" } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
@@ -609,7 +610,9 @@ struct EditorSheet: View {
                 model.markDirty()
             }))
             .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.leading)
+            // A grouped form draws a field that has a label, even an empty one, as a labelled
+            // row: the field in the right part of the row, its text aligned right.
+            .labelsHidden()
     }
 
     /// A picker over an attribute that can be inherited, as wide as its longest choice, as in
@@ -810,6 +813,7 @@ struct EditorSheet: View {
                     }
                 }
                 .textFieldStyle(.roundedBorder)
+                .labelsHidden()
                 .disabled(inheriting)
                 .onChange(of: passwordPlain) { _, typed in
                     // Only what was typed or pasted. Filling the field from the file, and a
@@ -855,6 +859,7 @@ struct EditorSheet: View {
             onInheritChange: { loadPasswords(node) }) {
             SecureField("", text: $gatewayPasswordPlain)
                 .textFieldStyle(.roundedBorder)
+                .labelsHidden()
                 .onChange(of: gatewayPasswordPlain) { _, typed in
                     // Same rules as the connection password: no write while inheriting or
                     // while the field is only being filled, and keep what is stored if

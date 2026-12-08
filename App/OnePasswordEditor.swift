@@ -270,6 +270,8 @@ struct OnePasswordItemRow<Notes: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 TextField("", text: $reference, prompt: Text(verbatim: "op://vault/item"))
                     .textFieldStyle(.roundedBorder)
+                    // Otherwise the grouped form puts it in the right part of the row.
+                    .labelsHidden()
                     .disabled(inheriting)
                     .alignmentGuide(.editorFirstLine) { $0[VerticalAlignment.center] }
                 HStack(spacing: 6) {
