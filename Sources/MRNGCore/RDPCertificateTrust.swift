@@ -151,11 +151,33 @@ public enum RDPCertificateTrust {
         "\(host.lowercased()):\(port)"
     }
 
-    /// Fingerprints in UserDefaults under one dictionary.
+    /// A remembered certificate, as Settings lists it.
+    public struct RememberedCertificate: Equatable, Sendable {
+        /// "host:port", as storeKey writes it.
+        public let key: String
+        public let fingerprint: String
+        /// What the certificate said when it was trusted. Nil for one trusted before these
+        /// were kept.
+        public let details: Details?
+
+        public struct Details: Equatable, Sendable {
+            /// Who the certificate was issued to.
+            public let subject: String
+            public let notAfter: Date?
+            /// When it was trusted.
+            public let trusted: Date
+        }
+    }
+
+    /// Fingerprints in UserDefaults under one dictionary, which is all the decision reads.
+    /// What Settings shows about each certificate sits in a second dictionary beside it.
     public final class DefaultsStore: Store {
         public static let shared = DefaultsStore()
         private let defaults: UserDefaults
         private let key = "rdpTrustedCertificates"
+        /// Came after the fingerprints, so a fingerprint may have no entry here. Each entry
+        /// names the fingerprint it describes and counts only while that one is trusted.
+        private let detailsKey = "rdpTrustedCertificateDetails"
         private let lock = NSLock()
 
         public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
@@ -163,23 +185,72 @@ public enum RDPCertificateTrust {
         private var all: [String: String] {
             defaults.dictionary(forKey: key) as? [String: String] ?? [:]
         }
+        private var allDetails: [String: Any] {
+            defaults.dictionary(forKey: detailsKey) ?? [:]
+        }
         public func fingerprint(for key: String) -> String? {
             lock.lock(); defer { lock.unlock() }
             return all[key]
         }
+        /// Trusts a fingerprint alone: Settings lists it without details.
         public func remember(_ fingerprint: String, for k: String) {
             lock.lock(); defer { lock.unlock() }
+            write(fingerprint, details: nil, for: k)
+        }
+        /// Trusts the certificate and keeps who it was issued to and until when, for Settings.
+        public func remember(_ certificate: CertificateInfo, for k: String, at date: Date = Date()) {
+            lock.lock(); defer { lock.unlock() }
+            var details: [String: Any] = ["fingerprint": certificate.fingerprint,
+                                          "subject": certificate.subject,
+                                          "trusted": date]
+            if let notAfter = certificate.notAfter { details["notAfter"] = notAfter }
+            write(certificate.fingerprint, details: details, for: k)
+        }
+        private func write(_ fingerprint: String, details: [String: Any]?, for k: String) {
             var d = all
             d[k] = fingerprint
             defaults.set(d, forKey: key)
+            var x = allDetails
+            x[k] = details
+            store(x, under: detailsKey)
+        }
+        /// Every remembered certificate, sorted by server the way Finder sorts names.
+        public func entries() -> [RememberedCertificate] {
+            lock.lock(); defer { lock.unlock() }
+            let details = allDetails
+            return all.map { k, fingerprint in
+                RememberedCertificate(key: k, fingerprint: fingerprint,
+                                      details: Self.details(details[k], of: fingerprint))
+            }
+            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+        }
+        /// Forgets the certificates of these servers: each asks again at its next connection.
+        public func forget(_ keys: Set<String>) {
+            lock.lock(); defer { lock.unlock() }
+            store(all.filter { !keys.contains($0.key) }, under: key)
+            store(allDetails.filter { !keys.contains($0.key) }, under: detailsKey)
         }
         public func forgetAll() {
             lock.lock(); defer { lock.unlock() }
             defaults.removeObject(forKey: key)
+            defaults.removeObject(forKey: detailsKey)
         }
         public var count: Int {
             lock.lock(); defer { lock.unlock() }
             return all.count
+        }
+
+        private func store(_ dictionary: [String: Any], under k: String) {
+            if dictionary.isEmpty { defaults.removeObject(forKey: k) } else { defaults.set(dictionary, forKey: k) }
+        }
+
+        /// The details kept for a fingerprint. Those written for another certificate (one
+        /// trusted since by a version that kept no details) do not describe this one.
+        private static func details(_ value: Any?, of fingerprint: String) -> RememberedCertificate.Details? {
+            guard let d = value as? [String: Any], d["fingerprint"] as? String == fingerprint,
+                  let subject = d["subject"] as? String, let trusted = d["trusted"] as? Date
+            else { return nil }
+            return .init(subject: subject, notAfter: d["notAfter"] as? Date, trusted: trusted)
         }
     }
 

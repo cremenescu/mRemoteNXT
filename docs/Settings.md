@@ -90,7 +90,7 @@
 | Setting | Default | What it does |
 |---|---|---|
 | RDP certificates | Ask when not trusted | What happens when this Mac does not trust a server's certificate: ask, refuse, or accept it without checking. A certificate the Mac trusts, or one you trusted before, connects without asking. A connection whose Server Authentication is "Don't connect if authentication fails" is never accepted unseen: under Accept all it asks. |
-| Remembered certificates | | The certificates trusted with **Trust and Connect**, one per server and port. **Forget All** makes each of them ask again at its next connection. |
+| Remembered certificates | | The certificates trusted with **Trust and Connect** or **Trust the New Certificate**, one per server and port. **Show…** lists them, each with who it was issued to, until when it is valid, when you trusted it and the start of its SHA-256 fingerprint (all of it on hover). Select some (⌘ and ⇧ as in Finder, ⌘A for all) and press **−** or Delete to forget them; **Forget All** forgets every one. A forgotten certificate asks again at its next connection. |
 
 ## VNC: Clipboard
 

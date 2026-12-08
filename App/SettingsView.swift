@@ -543,16 +543,19 @@ struct SettingsView: View {
     }
 }
 
-/// How many RDP certificates have been accepted, and a way to forget them all — after which
-/// every untrusted certificate is asked about again.
+/// How many RDP certificates have been accepted, the list of them, and a way to forget them
+/// all — after which every untrusted certificate is asked about again.
 private struct RememberedCertificatesRow: View {
     @State private var count = RDPCertificateTrust.DefaultsStore.shared.count
+    @State private var showingList = false
 
     var body: some View {
         HStack {
             Text(String(format: t("Settings.CertRemembered"), count))
                 .font(.caption).foregroundStyle(.secondary)
             Spacer()
+            Button(t("Settings.CertShow")) { showingList = true }
+                .disabled(count == 0)
             Button(t("Settings.CertForget")) {
                 RDPCertificateTrust.DefaultsStore.shared.forgetAll()
                 count = 0
@@ -561,8 +564,98 @@ private struct RememberedCertificatesRow: View {
         }
         // A certificate trusted while Settings is open counts too.
         .onAppear { count = RDPCertificateTrust.DefaultsStore.shared.count }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: DispatchQueue.main)) { _ in
             count = RDPCertificateTrust.DefaultsStore.shared.count
         }
+        .sheet(isPresented: $showingList) { RememberedCertificatesList() }
+    }
+}
+
+/// The remembered certificates, to forget some of them: select them (⌘ and ⇧ as in Finder,
+/// ⌘A for all) and press − or Delete.
+private struct RememberedCertificatesList: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var entries = RDPCertificateTrust.DefaultsStore.shared.entries()
+    @State private var selection = Set<String>()
+    @FocusState private var listFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(t("Settings.CertSheetTitle")).font(.headline)
+            List(entries, id: \.key, selection: $selection) { entry in
+                RememberedCertificateRow(entry: entry)
+            }
+            .listStyle(.bordered)
+            .focused($listFocused)
+            .onDeleteCommand(perform: forgetSelected)
+            .overlay {
+                if entries.isEmpty {
+                    Text(t("Settings.CertListEmpty")).foregroundStyle(.secondary)
+                }
+            }
+            .frame(minHeight: 240, idealHeight: 320)
+            HStack {
+                Button(action: forgetSelected) {
+                    Image(systemName: "minus").frame(width: 22, height: 20)
+                }
+                .buttonStyle(.borderless)
+                .disabled(selection.isEmpty)
+                .help(t("Settings.CertForgetSelected"))
+                .accessibilityLabel(t("Settings.CertForgetSelected"))
+                Spacer()
+                Button(t("Settings.CertDone")) { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .defaultFocus($listFocused, true)
+        .onExitCommand { dismiss() }
+        // A certificate trusted while the list is open shows up in it.
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: DispatchQueue.main)) { _ in
+            reload()
+        }
+    }
+
+    private func forgetSelected() {
+        guard !selection.isEmpty else { return }
+        RDPCertificateTrust.DefaultsStore.shared.forget(selection)
+        reload()
+    }
+
+    private func reload() {
+        entries = RDPCertificateTrust.DefaultsStore.shared.entries()
+        selection.formIntersection(entries.map(\.key))
+    }
+}
+
+/// One certificate: the server and port, who it was issued to, until when it is valid and
+/// when it was trusted, and the start of its fingerprint (all of it on hover).
+private struct RememberedCertificateRow: View {
+    let entry: RDPCertificateTrust.RememberedCertificate
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(entry.key)
+            Text(details)
+                .font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1).truncationMode(.tail)
+            // The first eight bytes, enough to tell two certificates apart at a glance.
+            Text(String(format: t("Settings.CertFingerprint"), String(entry.fingerprint.prefix(23)) + "…"))
+                .font(.caption.monospaced()).foregroundStyle(.secondary)
+                .help(entry.fingerprint)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var details: String {
+        guard let d = entry.details else { return t("Settings.CertOlder") }
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .none
+        return String(format: t("Settings.CertIssued"), d.subject,
+                      d.notAfter.map(df.string(from:)) ?? "?", df.string(from: d.trusted))
     }
 }

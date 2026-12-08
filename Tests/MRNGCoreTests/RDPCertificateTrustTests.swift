@@ -153,4 +153,96 @@ BggqhkjOPQQDAgNHADBEAiAVVUWYpbUwfLb+JEMr9Ca3dIlTDCUEdN6lnVnEzNOI
         node.setAttribute("RDPAuthenticationLevel", "AuthRequired")
         XCTAssertEqual(node.rdpAuthenticationLevel, "AuthRequired")
     }
+
+    // MARK: - The store Settings lists
+
+    /// A DefaultsStore on a throwaway domain, removed after the test.
+    private func withDefaultsStore(_ body: (RDPCertificateTrust.DefaultsStore, UserDefaults) throws -> Void) throws {
+        let suite = "RDPCertificateTrustTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try body(RDPCertificateTrust.DefaultsStore(defaults: defaults), defaults)
+    }
+
+    private func infoA() throws -> RDPCertificateTrust.CertificateInfo {
+        try XCTUnwrap(RDPCertificateTrust.info(forDER: RDPCertificateTrust.derCertificates(fromPEM: certA)[0]))
+    }
+
+    func testStoreKeepsWhatTheListShows() throws {
+        let info = try infoA()
+        let trusted = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        try withDefaultsStore { store, _ in
+            store.remember(info, for: "server.example:3389", at: trusted)
+            XCTAssertEqual(store.fingerprint(for: "server.example:3389"), fingerprintA)
+            XCTAssertEqual(store.entries(), [
+                .init(key: "server.example:3389", fingerprint: fingerprintA,
+                      details: .init(subject: "rdp-test-a.example", notAfter: info.notAfter, trusted: trusted)),
+            ])
+            XCTAssertNotNil(store.entries().first?.details?.notAfter)
+        }
+    }
+
+    func testFingerprintsKeptWithoutDetailsAreListedWithoutThem() throws {
+        try withDefaultsStore { store, defaults in
+            // What the store held before it kept details: the fingerprints alone.
+            defaults.set(["old.example:3389": fingerprintA], forKey: "rdpTrustedCertificates")
+            XCTAssertEqual(store.fingerprint(for: "old.example:3389"), fingerprintA)
+            XCTAssertEqual(store.entries(), [.init(key: "old.example:3389", fingerprint: fingerprintA, details: nil)])
+        }
+    }
+
+    func testDetailsOfAnotherCertificateAreNotShown() throws {
+        let info = try infoA()
+        try withDefaultsStore { store, _ in
+            store.remember(info, for: "server.example:3389")
+            store.remember("AB:CD", for: "server.example:3389")
+            XCTAssertEqual(store.entries(), [.init(key: "server.example:3389", fingerprint: "AB:CD", details: nil)])
+        }
+        try withDefaultsStore { store, defaults in
+            // A version that kept no details trusted a new certificate over details it did not know.
+            store.remember(info, for: "server.example:3389")
+            defaults.set(["server.example:3389": "AB:CD"], forKey: "rdpTrustedCertificates")
+            XCTAssertNil(store.entries().first?.details)
+        }
+    }
+
+    func testForgetsOnlyTheChosenCertificates() throws {
+        let info = try infoA()
+        try withDefaultsStore { store, defaults in
+            for server in ["a.example:3389", "b.example:3389", "c.example:3389"] {
+                store.remember(info, for: server)
+            }
+            store.forget(["a.example:3389", "c.example:3389"])
+            XCTAssertEqual(store.entries().map(\.key), ["b.example:3389"])
+            XCTAssertEqual(store.count, 1)
+            XCTAssertNil(store.fingerprint(for: "a.example:3389"))
+            let details = defaults.dictionary(forKey: "rdpTrustedCertificateDetails") ?? [:]
+            XCTAssertEqual(details.keys.sorted(), ["b.example:3389"])
+            // The last one leaves nothing behind.
+            store.forget(["b.example:3389"])
+            XCTAssertNil(defaults.object(forKey: "rdpTrustedCertificates"))
+            XCTAssertNil(defaults.object(forKey: "rdpTrustedCertificateDetails"))
+        }
+    }
+
+    func testForgetAllTakesTheDetailsToo() throws {
+        let info = try infoA()
+        try withDefaultsStore { store, defaults in
+            store.remember(info, for: "a.example:3389")
+            store.forgetAll()
+            XCTAssertEqual(store.count, 0)
+            XCTAssertEqual(store.entries(), [])
+            XCTAssertNil(defaults.object(forKey: "rdpTrustedCertificateDetails"))
+        }
+    }
+
+    func testListIsSortedLikeFinder() throws {
+        try withDefaultsStore { store, _ in
+            for server in ["srv10.example:3389", "srv9.example:3389", "10.0.0.5:3389", "srv9.example:443"] {
+                store.remember(fingerprintA, for: server)
+            }
+            XCTAssertEqual(store.entries().map(\.key),
+                           ["10.0.0.5:3389", "srv9.example:443", "srv9.example:3389", "srv10.example:3389"])
+        }
+    }
 }

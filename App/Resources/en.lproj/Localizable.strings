@@ -581,3 +581,11 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.CertPolicyInsecureNote" = "Anyone between this Mac and the server can pretend to be it and read the password you log on with. Use only on a network you fully control.";
 "Settings.CertRemembered" = "Remembered certificates: %d";
 "Settings.CertForget" = "Forget All";
+"Settings.CertShow" = "Show…";
+"Settings.CertSheetTitle" = "Remembered RDP certificates";
+"Settings.CertListEmpty" = "No remembered certificates";
+"Settings.CertForgetSelected" = "Forget the selected certificates";
+"Settings.CertDone" = "Done";
+"Settings.CertFingerprint" = "SHA-256 %@";
+"Settings.CertIssued" = "Issued to %@ · valid until %@ · trusted %@";
+"Settings.CertOlder" = "Trusted before the details were kept";
