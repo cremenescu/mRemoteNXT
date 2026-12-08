@@ -742,11 +742,8 @@ struct NodeIconView: View {
     let iconName: String
     let fallbackSymbol: String
     let fallbackColor: Color
-    /// Drawn pixel for pixel when scaled up: the set is 16 points, and at twice that it blurs.
-    let pixelated: Bool
 
-    init(node: MRNGNode, pixelated: Bool = false) {
-        self.pixelated = pixelated
+    init(node: MRNGNode) {
         isContainer = node.isContainer
         iconName = node.icon
         let info = node.iconInfo
@@ -758,7 +755,7 @@ struct NodeIconView: View {
         if isContainer {
             Image(systemName: "folder.fill").resizable().scaledToFit().foregroundStyle(Color.accentColor)
         } else if let img = IconLibrary.image(iconName) {
-            Image(nsImage: img).resizable().interpolation(pixelated ? .none : .high).scaledToFit()
+            Image(nsImage: img).resizable().interpolation(.high).scaledToFit()
         } else {
             Image(systemName: fallbackSymbol).resizable().scaledToFit().foregroundStyle(fallbackColor)
         }
