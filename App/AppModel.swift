@@ -40,6 +40,9 @@ struct Session: Identifiable {
     /// remote pixel per point, and whether it is only watched. nil = as the connection says.
     var vncFits: Bool? = nil
     var vncViewOnly: Bool? = nil
+    /// RDP, for this tab only: the "reconnect when available" checkbox as last set on the
+    /// disconnected tab, so it survives the reconnect. nil = as Settings says.
+    var rdpReconnectWhenAvailable: Bool? = nil
 
     enum LogonState: Equatable {
         case ready
@@ -171,6 +174,10 @@ final class AppModel: ObservableObject {
         didSet { saveExpanded() }
     }
     @Published var dirty = false
+    /// Successful saves so far. Discard in the connection editor compares it with the count
+    /// at opening: a file written in between holds what is being discarded, so the document
+    /// stays dirty instead of going back to clean.
+    private(set) var saveCount = 0
     @Published var treeVersion = 0
     /// Node id the sidebar should scroll to; consumed (reset to nil) by the list.
     @Published var scrollTarget: String?
@@ -294,6 +301,7 @@ final class AppModel: ObservableObject {
         get { prefs.closeTabOnDisconnect } set { prefs.closeTabOnDisconnect = newValue }
     }
     var tabHoverPreview: Bool { prefs.tabHoverPreview }
+    var rdpReconnectBringsTabToFront: Bool { prefs.rdpReconnectBringsTabToFront }
 
     /// The tab whose live preview is showing, and where the tab sits in the window.
     struct TabPreview: Equatable {
@@ -389,6 +397,10 @@ final class AppModel: ObservableObject {
         // Never write out a file that is still locked: its passwords are encrypted with a
         // passphrase we haven't been given, and nothing here should touch it unattended.
         guard needsMasterPassword == nil else { return }
+        // Nor while the connection editor is open: what it holds can still be discarded,
+        // and a file written now would keep a new connection, or an edit, that Discard then
+        // takes back only in memory. The first tick after it closes saves it.
+        guard !editorVisible else { return }
         save()
     }
 
@@ -838,14 +850,15 @@ final class AppModel: ObservableObject {
 
     /// A connection just created, until its editor is closed. Discarding the editor takes
     /// the connection away again and leaves everything as it was before.
-    private var newConnection: (id: String, dirtyBefore: Bool, selectedBefore: String?, discarded: Bool)?
+    private var newConnection: (id: String, dirtyBefore: Bool, savesBefore: Int,
+                                selectedBefore: String?, discarded: Bool)?
 
     /// Adds a connection to the selected folder and opens its editor.
     func addConnection(type: String = "RDP") {
-        let before = (dirty, selectedNodeID)
+        let before = (dirty, saveCount, selectedNodeID)
         let node = MRNGNode.makeConnection(name: t("Connection.NewConnectionName"), protocolType: type)
         insertNew(node)
-        newConnection = (node.id, before.0, before.1, false)
+        newConnection = (node.id, before.0, before.1, before.2, false)
         editorVisible = true
     }
 
@@ -863,7 +876,9 @@ final class AppModel: ObservableObject {
         newConnection = nil
         guard new.discarded, let node = node(byID: new.id) else { return }
         deleteNode(node)
-        dirty = new.dirtyBefore
+        // Clean again only if nothing was written while it existed: otherwise the file
+        // still has it, and only another save takes it out.
+        dirty = new.dirtyBefore || saveCount != new.savesBefore
         selectedNodeID = new.selectedBefore
     }
 
@@ -1185,6 +1200,7 @@ final class AppModel: ObservableObject {
         do {
             try xml.write(to: url, atomically: true, encoding: .utf8)
             dirty = false
+            saveCount &+= 1
         } catch {
             loadError = String(format: t("Error.SaveFailed"), error.localizedDescription)
         }
@@ -1259,7 +1275,11 @@ final class AppModel: ObservableObject {
         SessionFullScreen.leave(id)
     }
 
-    func connect(_ node: MRNGNode) {
+    /// `newTab`: always open another session, as the tab menu's Duplicate does. Otherwise a tab
+    /// of this connection that has died is reconnected, and a live one is brought forward when
+    /// Settings asks for it, the way mRemoteNG jumps to an open connection: a second RDP logon
+    /// as the same user takes the Windows session away from the first tab.
+    func connect(_ node: MRNGNode, newTab: Bool = false) {
         guard !node.isContainer else { return }
         // mRemoteNG's "external application": run the External Tool the connection names,
         // with the connection's macros. On Windows it may be docked into the tab; here it runs
@@ -1269,12 +1289,19 @@ final class AppModel: ObservableObject {
             return
         }
         // A tab of this connection that has died is brought back where it is, rather than
-        // opening a second one beside it. A live tab is left alone: opening again while one
-        // is connected still means another session.
+        // opening a second one beside it. A live tab is brought forward only if Settings says
+        // so; by default opening again means another session, beside the tab in use.
         let wanted = kind(for: node)
-        if let dead = sessions.first(where: { $0.node === node && $0.kind == wanted && endedSessions.contains($0.id) }) {
-            reconnect(dead)
-            return
+        if !newTab {
+            let mine = sessions.filter { $0.node === node && $0.kind == wanted && !$0.temporary }
+            if prefs.reopenSwitchesToTab, let live = mine.first(where: { !endedSessions.contains($0.id) }) {
+                showSession(live.id)
+                return
+            }
+            if let dead = mine.first(where: { endedSessions.contains($0.id) }) {
+                reconnect(dead)
+                return
+            }
         }
         let session = Session(title: node.name, kind: wanted, node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
@@ -1380,11 +1407,23 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Every other tab of the session's panel closed, the way Disconnect closes one; the
+    /// kept tab comes to the front.
+    func closeOtherSessions(keeping session: Session) {
+        for other in sessions(inPanel: session.panel) where other.id != session.id {
+            closeSession(other.id)
+        }
+        selectedPanel = session.panel
+        selectedSessionID = session.id
+    }
+
     /// Reconnect: replace the session with a new one (fresh id) -> the view is
     /// recreated and the underlying process restarts.
     ///
     /// `fromFile`: logons to take from the file although they are in 1Password.
-    func reconnect(_ session: Session, fromFile: Set<LogonPart> = []) {
+    /// select: bring the tab to the front. Off, the selection stays where it is, unless it
+    /// was this tab, which then keeps it under its new id.
+    func reconnect(_ session: Session, fromFile: Set<LogonPart> = [], select: Bool = true) {
         guard let idx = sessions.firstIndex(where: { $0.id == session.id }) else { return }
         // A session out in full screen goes back out once it is connected again.
         let wasOut = SessionFullScreen.isOut(session.id)
@@ -1404,12 +1443,15 @@ final class AppModel: ObservableObject {
         // The tab menu's VNC choices are the tab's, so they outlast a reconnect.
         fresh.vncFits = session.vncFits
         fresh.vncViewOnly = session.vncViewOnly
+        fresh.rdpReconnectWhenAvailable = session.rdpReconnectWhenAvailable
         fresh.fromFile = fromFile
         prepare(&fresh)
         endedSessions.remove(session.id)
         sessions[idx] = fresh
-        selectedSessionID = fresh.id
-        selectedPanel = fresh.panel
+        if select || selectedSessionID == session.id {
+            selectedSessionID = fresh.id
+            selectedPanel = fresh.panel
+        }
         startReading(fresh)
         if wasOut || opensInFullScreen(fresh) { SessionFullScreen.request(fresh.id, model: self) }
     }
@@ -1418,7 +1460,7 @@ final class AppModel: ObservableObject {
         if session.temporary {
             connectTemporary(session.node, password: session.password)
         } else {
-            connect(session.node)
+            connect(session.node, newTab: true)
         }
     }
 
@@ -1485,7 +1527,8 @@ final class AppModel: ObservableObject {
               state.file == file else { return }
         for item in state.items {
             guard let node = node(byID: item.nodeID), !node.isContainer else { continue }
-            if item.sftp { openSFTP(node) } else { connect(node) }
+            // Every saved tab comes back, two of one connection included.
+            if item.sftp { openSFTP(node) } else { connect(node, newTab: true) }
         }
         if let sn = state.selectedNodeID,
            let match = sessions.first(where: { $0.node.id == sn && ($0.kind == .sftp) == state.selectedSftp }) {

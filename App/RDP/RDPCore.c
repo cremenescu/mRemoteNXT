@@ -44,6 +44,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>                    // isalnum (share name sanitising)
+#include <limits.h>                   // PATH_MAX
+#include <stdio.h>
+#include <sys/stat.h>
+#include <unistd.h>                   // unlink
+#include <dispatch/dispatch.h>        // the diagnostic log's compressor runs on a queue
+#include <fcntl.h>                    // AT_FDCWD
+#include <time.h>                     // clock_gettime_nsec_np
+#include <zlib.h>                     // gzip for the rotated diagnostic log
 
 static UINT32 deviceScaleFor(int scalePercent) {
     if (scalePercent >= 180) return 180;
@@ -78,22 +86,205 @@ void rdpcore_init_crypto(const char *modules_dir) {
     OSSL_PROVIDER_load(NULL, "default");
 }
 
+// MARK: - Diagnostic log
+
+// FreeRDP's file appender appends to one file for ever: with DEBUG on for months the log grew
+// to gigabytes. The root logger writes through a callback appender instead, and the file is
+// rotated here: at diagLogMaxBytes it becomes mRemoteNXT.1.log, the older ones move up a
+// number and the one past DIAG_LOG_KEEP is deleted. The file just rotated is then gzipped in
+// the background into mRemoteNXT.1.log.gz (50 MB of DEBUG log take a fifth of a second and
+// come down to under 3 MB). While the log is off, the errors still let through go to stderr,
+// where FreeRDP's console appender sent them.
+#define DIAG_LOG_MAX_BYTES (50LL * 1024 * 1024)
+enum { DIAG_LOG_KEEP = 3 };
+static pthread_mutex_t diagLogLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t diagLogIdle = PTHREAD_COND_INITIALIZER;  // the compressor stopped
+static FILE *diagLogFile;               // NULL while the log is off
+static char diagLogStem[PATH_MAX];      // "<dir>/mRemoteNXT"
+static long long diagLogBytes;          // size of the current file
+static long long diagLogMaxBytes = DIAG_LOG_MAX_BYTES;  // a variable so the tests can lower it
+static bool diagLogCompressing;         // the compressor is at work: nothing may move the files
+
+// "<stem>.log" for the current file, "<stem>.<n>.log" for the older ones, then the suffix:
+// "" for a plain file, ".gz" for a compressed one, ".gz.part" for one being compressed.
+static void mrng_log_path(const char *stem, int index, const char *suffix, char *out, size_t size) {
+    if (index == 0) snprintf(out, size, "%s.log%s", stem, suffix);
+    else snprintf(out, size, "%s.%d.log%s", stem, index, suffix);
+}
+
+// Moves every old file up a number, compressed or not, the current one to .1, and deletes the
+// oldest. Called with diagLogLock held, the current file closed and the compressor idle.
+static void mrng_log_shift(void) {
+    static const char *const forms[] = { "", ".gz" };
+    char from[PATH_MAX], to[PATH_MAX];
+    for (int f = 0; f < 2; f++) {
+        mrng_log_path(diagLogStem, DIAG_LOG_KEEP, forms[f], to, sizeof to);
+        unlink(to);
+        for (int i = DIAG_LOG_KEEP - 1; i >= 1; i--) {
+            mrng_log_path(diagLogStem, i, forms[f], from, sizeof from);
+            mrng_log_path(diagLogStem, i + 1, forms[f], to, sizeof to);
+            rename(from, to);
+        }
+    }
+    mrng_log_path(diagLogStem, 0, "", from, sizeof from);
+    mrng_log_path(diagLogStem, 1, "", to, sizeof to);
+    rename(from, to);
+}
+
+// Opens the current file for appending. One already at the limit (a log from before the
+// rotation existed can be gigabytes) is moved aside first, unless the compressor is at work;
+// then it moves at the first line written after that. Called with diagLogLock held.
+static void mrng_log_open(void) {
+    char path[PATH_MAX];
+    mrng_log_path(diagLogStem, 0, "", path, sizeof path);
+    struct stat st;
+    if (!diagLogCompressing && stat(path, &st) == 0 && st.st_size >= diagLogMaxBytes) mrng_log_shift();
+    diagLogFile = fopen(path, "a");
+    diagLogBytes = (diagLogFile && fstat(fileno(diagLogFile), &st) == 0) ? st.st_size : 0;
+}
+
+// Writes the open file in into the gzip file dst. False on any read or write error.
+static bool mrng_log_gzip(FILE *in, const char *dst) {
+    gzFile out = gzopen(dst, "wb");
+    if (!out) return false;
+    char buffer[64 * 1024];
+    bool ok = true;
+    for (;;) {
+        size_t n = fread(buffer, 1, sizeof buffer, in);
+        if (n > 0 && gzwrite(out, buffer, (unsigned)n) != (int)n) {
+            ok = false;
+            break;
+        }
+        // A short count is the end of the file or a read error: nothing more is read either way.
+        if (n < sizeof buffer) {
+            ok = !ferror(in);
+            break;
+        }
+    }
+    return gzclose(out) == Z_OK && ok;
+}
+
+// Gzips every old file still plain: the one just rotated, and whatever a quit or a crash
+// left behind. The compressed copy is written as .gz.part and only renamed to .gz once
+// complete (over a .gz of the same file, if a quit came between that and deleting the plain
+// one), so a compression cut short loses nothing and is simply done again the next time.
+// Runs on a queue with a copy of the stem; the files stay put meanwhile, as rotation waits
+// for diagLogCompressing to clear.
+static void mrng_log_compress(void *context) {
+    char *stem = context;
+    for (int i = 1; i <= DIAG_LOG_KEEP; i++) {
+        char plain[PATH_MAX], gz[PATH_MAX], part[PATH_MAX];
+        mrng_log_path(stem, i, "", plain, sizeof plain);
+        mrng_log_path(stem, i, ".gz", gz, sizeof gz);
+        mrng_log_path(stem, i, ".gz.part", part, sizeof part);
+        unlink(part);
+        // Read, and dated, through the descriptor it was opened with, not looked up by name again.
+        FILE *in = fopen(plain, "rb");
+        if (!in) continue;
+        struct stat st;
+        bool ok = fstat(fileno(in), &st) == 0 && mrng_log_gzip(in, part);
+        fclose(in);
+        if (ok) {
+            // The date stays the one of the last line in it, not the one of the compression.
+            struct timespec times[2] = { st.st_atimespec, st.st_mtimespec };
+            utimensat(AT_FDCWD, part, times, 0);
+            if (rename(part, gz) == 0) unlink(plain);
+        } else {
+            unlink(part);
+        }
+    }
+    free(stem);
+    pthread_mutex_lock(&diagLogLock);
+    diagLogCompressing = false;
+    pthread_cond_broadcast(&diagLogIdle);
+    pthread_mutex_unlock(&diagLogLock);
+}
+
+// Starts the compressor unless it is already at work. Called with diagLogLock held.
+static void mrng_log_compress_async(void) {
+    if (diagLogCompressing) return;
+    char *stem = strdup(diagLogStem);
+    if (!stem) return;
+    diagLogCompressing = true;
+    dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), stem, mrng_log_compress);
+}
+
+// WLog calls this for every message, one at a time (it holds the appender's lock meanwhile).
+// It must not log through WLog itself.
+static BOOL mrng_log_message(const wLogMessage *msg) {
+    pthread_mutex_lock(&diagLogLock);
+    FILE *out = diagLogFile ? diagLogFile : stderr;
+    int written = fprintf(out, "%s%s\n", msg->PrefixString ? msg->PrefixString : "",
+                          msg->TextString ? msg->TextString : "");
+    fflush(out);
+    if (diagLogFile && written > 0) {
+        diagLogBytes += written;
+        // While the compressor works on the last one, a full file goes on growing a little:
+        // rotating would move the files from under it.
+        if (diagLogBytes >= diagLogMaxBytes && !diagLogCompressing) {
+            fclose(diagLogFile);
+            diagLogFile = NULL;
+            mrng_log_shift();
+            mrng_log_open();
+            mrng_log_compress_async();
+        }
+    }
+    pthread_mutex_unlock(&diagLogLock);
+    return written >= 0;
+}
+
 void rdpcore_set_diagnostic_logging(int enabled, const char *dir) {
     wLog *root = WLog_GetRoot();
     if (!root) return;
-    if (enabled && dir && dir[0]) {
-        WLog_SetLogAppenderType(root, WLOG_APPENDER_FILE);
-        wLogAppender *appender = WLog_GetLogAppender(root);
-        if (appender) {
-            WLog_ConfigureAppender(appender, "outputfilename", (void *)"mRemoteNXT.log");
-            WLog_ConfigureAppender(appender, "outputfilepath", (void *)(uintptr_t)dir);
-        }
-        WLog_OpenAppender(root);
-        WLog_SetLogLevel(root, WLOG_DEBUG);
-    } else {
-        // Effectively silence: only errors, to the default (invisible in a GUI app).
-        WLog_SetLogLevel(root, WLOG_ERROR);
+    // The appender is swapped once, on the first call, which the app makes at launch before
+    // any session: WLog_SetLogAppenderType frees the old appender under whichever thread is
+    // writing through it at that moment.
+    static bool swapped = false, hasCallback = false;
+    if (!swapped) {
+        swapped = true;
+        wLogCallbacks callbacks = { .message = mrng_log_message };
+        hasCallback = WLog_SetLogAppenderType(root, WLOG_APPENDER_CALLBACK) &&
+                      WLog_ConfigureAppender(WLog_GetLogAppender(root), "callbacks", &callbacks) &&
+                      WLog_OpenAppender(root);
     }
+    bool on = enabled && dir && dir[0] && hasCallback;
+    pthread_mutex_lock(&diagLogLock);
+    if (diagLogFile) {
+        fclose(diagLogFile);
+        diagLogFile = NULL;
+    }
+    if (on) {
+        snprintf(diagLogStem, sizeof diagLogStem, "%s/mRemoteNXT", dir);
+        mrng_log_open();
+        // A full file just moved aside, or one a quit or a crash left plain.
+        mrng_log_compress_async();
+    }
+    pthread_mutex_unlock(&diagLogLock);
+    // Off: only errors get through, to stderr (invisible in a GUI app). Not under diagLogLock,
+    // which the callback takes inside WLog's own lock.
+    WLog_SetLogLevel(root, on ? WLOG_DEBUG : WLOG_ERROR);
+}
+
+int rdpcore_diagnostic_log_busy(void) {
+    pthread_mutex_lock(&diagLogLock);
+    int busy = diagLogCompressing;
+    pthread_mutex_unlock(&diagLogLock);
+    return busy;
+}
+
+int rdpcore_diagnostic_log_wait_idle(double seconds) {
+    uint64_t deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + (uint64_t)(seconds * 1e9);
+    pthread_mutex_lock(&diagLogLock);
+    while (diagLogCompressing) {
+        uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        if (now >= deadline) break;
+        uint64_t left = deadline - now;
+        struct timespec wait = { .tv_sec = (time_t)(left / 1000000000u), .tv_nsec = (long)(left % 1000000000u) };
+        pthread_cond_timedwait_relative_np(&diagLogIdle, &diagLogLock, &wait);
+    }
+    int idle = !diagLogCompressing;
+    pthread_mutex_unlock(&diagLogLock);
+    return idle;
 }
 
 // Custom context: must start with rdpClientContext (FreeRDP client pattern).
@@ -160,6 +351,7 @@ struct RDPCore {
     bool keptDropping;             // gave up on sessions that dropped each time they came back
     int missingAccount;            // MRNG_NO_PASSWORD / MRNG_NO_USER: why it stopped signing in
     const void *lastPointer;       // last shape handed up, to skip repeats
+    int certificateRejected;       // a TLS certificate was refused: the reason to report
 
     RDPCoreCallbacks cb;
     void *ctx;
@@ -295,8 +487,9 @@ static BOOL mrng_authenticate_ex(freerdp *instance, char **username, char **pass
 }
 
 // The sentence for a connection that ended on FreeRDP's error err: what the connection
-// lacked, when that is why it stopped, else the error's own.
+// lacked, or the certificate it refused, when that is why it stopped, else the error's own.
 static const char *mrng_end_key(RDPCore *core, UINT32 err) {
+    if (core->certificateRejected) return "RDP.Reason.CertificateRejected";
     switch (core->missingAccount) {
     case MRNG_NO_PASSWORD: return "RDP.Reason.NoPassword";
     case MRNG_NO_USER: return "RDP.Reason.NoUser";
@@ -716,30 +909,32 @@ static BOOL mrng_post_connect(freerdp *instance) {
 
 static void mrng_post_disconnect(freerdp *instance) { gdi_free(instance); }
 
-static DWORD mrng_verify_cert_ex(freerdp *instance, const char *host, UINT16 port,
-                                 const char *common_name, const char *subject,
-                                 const char *issuer, const char *fingerprint, DWORD flags) {
-    (void)instance; (void)host; (void)port; (void)common_name;
-    (void)subject; (void)issuer; (void)fingerprint; (void)flags;
-    return 2; // accept and remember (self-signed on LAN)
-}
-
-// Called when a host's TLS certificate DIFFERS from the one we stored on a
-// previous connection — typically a host that was reinstalled/rebuilt and
-// regenerated its self-signed RDP cert. Without this callback FreeRDP falls
-// back to its default handler, which prompts on stdin; a GUI app has no stdin,
-// so it rejects and the connect aborts with ERRCONNECT_PRE_CONNECT_FAILED.
-// Same policy as first-time certs: accept and remember (admin tool on a trusted
-// LAN, hosts we manage ourselves).
-static DWORD mrng_verify_changed_cert_ex(freerdp *instance, const char *host, UINT16 port,
-                                         const char *common_name, const char *subject,
-                                         const char *issuer, const char *new_fingerprint,
-                                         const char *old_subject, const char *old_issuer,
-                                         const char *old_fingerprint, DWORD flags) {
-    (void)instance; (void)host; (void)port; (void)common_name;
-    (void)subject; (void)issuer; (void)new_fingerprint;
-    (void)old_subject; (void)old_issuer; (void)old_fingerprint; (void)flags;
-    return 2; // accept and remember the new cert
+// Certificate checking is left to the app (ExternalCertificateManagement): FreeRDP hands
+// over the full chain and uses neither its own trust store nor its known_hosts file. The app
+// checks the chain against the system's trust settings and remembers what the user accepted
+// (RDPCertificateTrust). Return values: 1 = accept and store, 2 = accept for this session,
+// 0 = reject. Storing is the app's business, so acceptance is always 2; FreeRDP still
+// remembers the accepted certificate for the life of this connection, so an automatic
+// reconnect to the same certificate does not ask again.
+static int mrng_verify_x509(freerdp *instance, const BYTE *data, size_t length,
+                            const char *hostname, UINT16 port, DWORD flags) {
+    RDPCore *core = coreFromContext(instance->context);
+    // Refused once already: FreeRDP may retry the same gateway over another transport
+    // (RDG over HTTP, then RPC); do not ask the same question again.
+    if (core && core->certificateRejected) return 0;
+    if (!core || !core->cb.onVerifyCertificate || !data || !length) {
+        if (core) core->certificateRejected = 1;
+        return 0;
+    }
+    // data is PEM text but not guaranteed to be NUL-terminated.
+    char *pem = calloc(length + 1, 1);
+    if (!pem) return 0;
+    memcpy(pem, data, length);
+    const bool ok = core->cb.onVerifyCertificate(core->ctx, pem, hostname ? hostname : "",
+                                                 port, (uint32_t)flags);
+    free(pem);
+    if (!ok) core->certificateRejected = 1;
+    return ok ? 2 : 0;
 }
 
 // MARK: - Client entry points
@@ -839,8 +1034,7 @@ static BOOL mrng_client_new(freerdp *instance, rdpContext *context) {
     instance->PreConnect = mrng_pre_connect;
     instance->PostConnect = mrng_post_connect;
     instance->PostDisconnect = mrng_post_disconnect;
-    instance->VerifyCertificateEx = mrng_verify_cert_ex;
-    instance->VerifyChangedCertificateEx = mrng_verify_changed_cert_ex;
+    instance->VerifyX509Certificate = mrng_verify_x509;
     instance->PresentGatewayMessage = mrng_present_gateway_message;
     instance->RetryDialog = mrng_retry_dialog;
     instance->AuthenticateEx = mrng_authenticate_ex;
@@ -1016,18 +1210,12 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveDelay, 60);
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveInterval, 15);
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveRetries, 4);
-    // Skip TLS certificate verification entirely. These are self-signed Windows
-    // hosts on a trusted LAN, reached by IP — so every cert is self-signed, the
-    // name never matches (CN is the FQDN, we connect by IP), and a reinstalled
-    // host presents a "changed" cert. FreeRDP's verification path chokes on that
-    // combination (self-signed + name-mismatch + changed): it fails internally
-    // (x509_utils_from_pem: BIO_new failed) before honouring the accept
-    // callbacks, aborting the connect. The app's policy is already accept-all
-    // (mrng_verify_cert_ex / mrng_verify_changed_cert_ex return 2), so ignoring
-    // verification outright is the reliable way to express that — same as mstsc
-    // "don't ask again" / mRemoteNG on a managed network. The Verify*Ex callbacks
-    // stay wired as a fallback if this is ever made configurable per-host.
-    freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, TRUE);
+    // TLS certificates are judged by the app (mrng_verify_x509), never skipped. Up to
+    // 0.10.0 this set IgnoreCertificate, which let anyone on the path impersonate the
+    // server and collect the NLA logon. FreeRDP's own known_hosts path is not used either:
+    // with self-signed certificates reached by IP it failed inside x509_utils_from_pem.
+    freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, FALSE);
+    freerdp_settings_set_bool(s, FreeRDP_ExternalCertificateManagement, TRUE);
     // Clipboard redirection (cliprdr). Enabling it makes client/common load the
     // channel; the handlers are wired in on_channel_connected.
     freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, TRUE);

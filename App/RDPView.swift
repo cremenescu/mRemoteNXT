@@ -54,6 +54,11 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     /// Asks the app layer to reconnect this tab (used after learning that the server
     /// needs the legacy graphics path).
     var onNeedsReconnect: (() -> Void)?
+    /// Reconnects this tab from its disconnected screen; the argument is whether the new
+    /// session keeps waiting for the server (the panel's checkbox).
+    var onReconnect: ((_ keepWaiting: Bool, _ automatic: Bool) -> Void)?
+    /// Reconnect button and "reconnect when available" checkbox, once the session has ended.
+    private var reconnectPanel: RDPReconnectPanel?
 
     private let session: Session
     private var didStart = false
@@ -101,7 +106,22 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         client?.stop()
         if let obs = cadObserver { NotificationCenter.default.removeObserver(obs) }
     }
-    func stop() { client?.stop() }
+    func stop() {
+        stopped = true
+        dismissCertificatePrompt()
+        // The tab is going away: no more probing for the server, and no reconnect after it.
+        reconnectPanel?.cancel()
+        client?.stop()
+    }
+    /// Set once the session is closed: a certificate answer arriving after that is ignored.
+    private var stopped = false
+    /// The certificate sheet on screen, so a closed session can take it down.
+    private weak var certificateAlert: NSAlert?
+
+    private func dismissCertificatePrompt() {
+        guard let sheet = certificateAlert?.window, let parent = sheet.sheetParent else { return }
+        parent.endSheet(sheet, returnCode: .cancel)
+    }
 
     private var resizeWork: DispatchWorkItem?
 
@@ -200,6 +220,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         super.layout()
         if !didStart { startIfNeeded() } else { scheduleResize() }
         layoutNotice()
+        layoutReconnectPanel()
     }
 
     /// Read straight from the defaults rather than threaded down through the view tree:
@@ -551,6 +572,96 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         alert.beginSheetModal(for: window) { reply($0 == .alertFirstButtonReturn) }
     }
 
+    /// The TLS certificate of the server or its RD Gateway. Trusted by the system or the same
+    /// as last time: go on. Otherwise ask (or refuse, under the strict policy) — see
+    /// RDPCertificateTrust for the order of the checks.
+    func rdpClient(_ client: RDPClient, verifyCertificatePEM pem: String, host: String,
+                   port: Int32, isGateway: Bool, reply: @escaping (Bool) -> Void) {
+        let node = session.node
+        let policy = RDPCertificateTrust.effectivePolicy(
+            appPolicy: RDPCertificateTrust.Policy(
+                rawValue: UserDefaults.standard.string(forKey: "rdpServerVerification") ?? "") ?? .ask,
+            authenticationLevel: node.rdpAuthenticationLevel)
+        // The system evaluation can block on the network (fetching a missing intermediate),
+        // so it runs off the main thread; only the sheet comes back here.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let verdict = RDPCertificateTrust.evaluate(pem: pem, host: host, port: Int(port),
+                                                       policy: policy,
+                                                       store: RDPCertificateTrust.DefaultsStore.shared)
+            DispatchQueue.main.async {
+                guard let self, !self.stopped else { reply(false); return }
+                self.presentCertificateVerdict(verdict, node: node, host: host, port: port,
+                                               isGateway: isGateway, reply: reply)
+            }
+        }
+    }
+
+    private func presentCertificateVerdict(_ verdict: RDPCertificateTrust.Verdict, node: MRNGNode,
+                                           host: String, port: Int32, isGateway: Bool,
+                                           reply: @escaping (Bool) -> Void) {
+        let store = RDPCertificateTrust.DefaultsStore.shared
+        let storeKey = RDPCertificateTrust.storeKey(host: host, port: Int(port))
+        let info: RDPCertificateTrust.CertificateInfo
+        let previous: String?
+        switch verdict {
+        case .accept: reply(true); return
+        case .reject: reply(false); return
+        case .askNew(let i): info = i; previous = nil
+        case .askChanged(let i, let p): info = i; previous = p
+        }
+
+        let alert = NSAlert()
+        let target = isGateway ? String(format: t("Cert.GatewayTarget"), host) : host
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .none
+        var details = String(format: t("Cert.Details"),
+                             info.subject, info.issuer,
+                             info.notBefore.map(df.string(from:)) ?? "?",
+                             info.notAfter.map(df.string(from:)) ?? "?",
+                             info.fingerprint)
+        if info.selfSigned { details += "\n\n" + t("Cert.SelfSigned") }
+        if let previous {
+            // Changed: the dangerous case. Refusing is the default button (Return).
+            alert.alertStyle = .critical
+            alert.messageText = String(format: t("Cert.ChangedTitle"), target, node.name)
+            alert.informativeText = t("Cert.ChangedBody") + "\n\n" + details + "\n\n"
+                + String(format: t("Cert.PreviousFingerprint"), previous)
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.addButton(withTitle: t("Cert.TrustNew"))
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = String(format: t("Cert.NewTitle"), target, node.name)
+            alert.informativeText = t("Cert.NewBody") + "\n\n" + details
+            alert.addButton(withTitle: t("Cert.TrustAndRemember"))
+            alert.addButton(withTitle: t("Cert.ConnectOnce"))
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.buttons[2].keyEquivalent = "\u{1b}"
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            // The session was closed while the sheet was up: nothing to trust any more.
+            guard let self, !self.stopped else { reply(false); return }
+            if previous != nil {
+                guard response == .alertSecondButtonReturn else { reply(false); return }
+                store.remember(info.fingerprint, for: storeKey)
+                reply(true)
+            } else {
+                switch response {
+                case .alertFirstButtonReturn:
+                    store.remember(info.fingerprint, for: storeKey)
+                    reply(true)
+                case .alertSecondButtonReturn:
+                    reply(true)
+                default:
+                    reply(false)
+                }
+            }
+        }
+        guard let window else { finish(alert.runModal()); return }
+        certificateAlert = alert
+        alert.beginSheetModal(for: window, completionHandler: finish)
+    }
+
     /// Explorer copied files: offer them to the Finder. Nothing is transferred until a paste.
     func rdpClient(_ client: RDPClient, didCopy files: [RDPRemoteFile]) {
         RemoteClipboardServer.shared.offer(files, from: client)
@@ -573,14 +684,59 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     }
 
     func rdpClient(_ client: RDPClient, didDisconnectWithError error: String?, reason: String?) {
+        dismissCertificatePrompt()
         // The explanation first; FreeRDP's own wording, which names the exact code, under it.
         if let reason {
             showStatus(t(reason) + (error.map { "\n" + $0 } ?? ""))
         } else {
             showStatus(error ?? t("RDP.Disconnected"))
         }
+        let waiting = offerReconnect(reason: reason)
         onEnded?()
-        if didConnectOnce { onDisconnect?() }
+        // Closing the tab on disconnect would also end the wait for the server.
+        if didConnectOnce && !waiting { onDisconnect?() }
+    }
+
+    // MARK: - Reconnect from the disconnected tab
+
+    /// Endings that were meant (signing out, a session taken over, ended inside Windows, by
+    /// an administrator or at the idle limit) or that would only fail again (logon or
+    /// certificate refused, no account, no such host, a TLS setup that failed): waiting
+    /// for the server and reconnecting would be wrong or loop.
+    private static let reasonsNotToWaitFor: Set<String> = [
+        "RDP.Reason.SignedOut", "RDP.Reason.DisconnectedInside", "RDP.Reason.TakenOver",
+        "RDP.Reason.LoggedOffByAdmin", "RDP.Reason.ByAdmin", "RDP.Reason.IdleTimeout",
+        "RDP.Reason.Closed", "RDP.Reason.NoPassword", "RDP.Reason.NoUser",
+        "RDP.Reason.BadCredentials", "RDP.Reason.PasswordExpired", "RDP.Reason.AccountBlocked",
+        "RDP.Reason.NoRights", "RDP.Reason.Denied", "RDP.Reason.FreshCredentials",
+        "RDP.Reason.CertificateRejected", "RDP.Reason.HostNotFound", "RDP.Reason.TLS",
+    ]
+
+    /// Puts the Reconnect button and the checkbox on the ended tab. Returns whether the tab
+    /// is now waiting for the server to reconnect by itself.
+    private func offerReconnect(reason: String?) -> Bool {
+        guard reconnectPanel == nil, onReconnect != nil else { return false }
+        let canWait = reason.map { !Self.reasonsNotToWaitFor.contains($0) } ?? true
+        let wanted = session.rdpReconnectWhenAvailable
+            ?? (UserDefaults.standard.object(forKey: "rdpReconnectWhenAvailable") as? Bool ?? false)
+        let node = session.node
+        let panel = RDPReconnectPanel(
+            host: node.hostname, port: node.port, viaGateway: node.hasGateway,
+            serverWentDown: reason == "RDP.Reason.ServerReboot" || reason == "RDP.Reason.ServerShutdown",
+            waiting: wanted && canWait)
+        panel.onReconnect = { [weak self] keepWaiting, automatic in self?.onReconnect?(keepWaiting, automatic) }
+        addSubview(panel)
+        reconnectPanel = panel
+        layoutReconnectPanel()
+        return wanted && canWait
+    }
+
+    private func layoutReconnectPanel() {
+        guard let panel = reconnectPanel else { return }
+        let size = panel.fittingSize
+        let top = (statusLayer?.frame.minY ?? bounds.midY) - 16
+        panel.frame = NSRect(x: (bounds.width - size.width) / 2, y: top - size.height,
+                             width: size.width, height: size.height).integral
     }
 
     // MARK: - Coordinates (aspect-fit view -> RDP desktop)
@@ -870,12 +1026,14 @@ struct RDPContainer: NSViewRepresentable {
     var onDisconnect: () -> Void = {}
     var onEnded: () -> Void = {}
     var onNeedsReconnect: () -> Void = {}
+    var onReconnect: (_ keepWaiting: Bool, _ automatic: Bool) -> Void = { _, _ in }
 
     func makeNSView(context: Context) -> SessionHostView<RDPNSView> {
         let view = RDPNSView(session: session)
         view.onDisconnect = onDisconnect
         view.onEnded = onEnded
         view.onNeedsReconnect = onNeedsReconnect
+        view.onReconnect = onReconnect
         SessionViews.shared.register(session.id, view)
         view.isActiveTab = isActive
         let host = SessionHostView(content: view, hiddenSizing: .whenSettled)

@@ -71,9 +71,22 @@ final class Preferences: ObservableObject {
     @Published var tabHoverPreview: Bool = false {
         didSet { UserDefaults.standard.set(tabHoverPreview, forKey: "tabHoverPreview") }
     }
+    /// Opening a connection that already has a live tab brings that tab forward. Off (the
+    /// default) opens another tab beside the one in use, as the old tab may be buried among
+    /// tabs opened long ago.
+    @Published var reopenSwitchesToTab: Bool = false {
+        didSet { UserDefaults.standard.set(reopenSwitchesToTab, forKey: "reopenSwitchesToTab") }
+    }
     /// RDP desktops at Retina pixel density (the default) or at the size in points.
     @Published var rdpOptimizeForRetina: Bool = true {
         didSet { UserDefaults.standard.set(rdpOptimizeForRetina, forKey: "rdpOptimizeForRetina") }
+    }
+    /// What to do with an RDP certificate macOS does not trust: "ask" (default), "strict"
+    /// or "acceptAll" (no checking, the behaviour up to 0.10.0). See RDPCertificateTrust.
+    /// (Named without "cert": CodeQL takes any such name for a certificate and flags storing
+    /// it in UserDefaults, though this is only the choice of policy.)
+    @Published var rdpServerVerification: String = "ask" {
+        didSet { UserDefaults.standard.set(rdpServerVerification, forKey: "rdpServerVerification") }
     }
     /// How a scaled RDP image is resampled: "automatic", "smooth" or "sharp".
     @Published var rdpInterpolation: String = "automatic" {
@@ -111,6 +124,17 @@ final class Preferences: ObservableObject {
     }
     @Published var closeTabOnDisconnect: Bool = false {
         didSet { UserDefaults.standard.set(closeTabOnDisconnect, forKey: "closeTabOnDisconnect") }
+    }
+    /// Whether a disconnected RDP tab waits for the server and reconnects by itself, as
+    /// mRemoteNG's "Automatically try to reconnect when disconnected from server". Only the
+    /// starting value of the checkbox on the tab, which can be changed there per tab.
+    @Published var rdpReconnectWhenAvailable: Bool = false {
+        didSet { UserDefaults.standard.set(rdpReconnectWhenAvailable, forKey: "rdpReconnectWhenAvailable") }
+    }
+    /// Whether a tab that reconnected by itself, after waiting for its server, comes to the
+    /// front. Off by default: it stays in the background and the selection is left alone.
+    @Published var rdpReconnectBringsTabToFront: Bool = false {
+        didSet { UserDefaults.standard.set(rdpReconnectBringsTabToFront, forKey: "rdpReconnectBringsTabToFront") }
     }
     /// Reopen (and reconnect) the connections that were open when a window last closed.
     /// Default on. Restored per file, after the file loads.
@@ -168,7 +192,9 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "commandWClosesTab") as? Bool { commandWClosesTab = v }
         if let v = d.object(forKey: "rdpOptimizeForRetina") as? Bool { rdpOptimizeForRetina = v }
         if let v = d.object(forKey: "tabHoverPreview") as? Bool { tabHoverPreview = v }
+        if let v = d.object(forKey: "reopenSwitchesToTab") as? Bool { reopenSwitchesToTab = v }
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
+        if let v = d.string(forKey: "rdpServerVerification") { rdpServerVerification = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
         if let v = d.string(forKey: "rdpCommandAsCtrl"), let c = CommandAsCtrl(rawValue: v) { rdpCommandAsCtrl = c }
         if let v = d.object(forKey: "vncClipboard") as? Bool { vncClipboard = v }
@@ -176,6 +202,8 @@ final class Preferences: ObservableObject {
         if let v = d.string(forKey: "lastWhatsNewBuild") { lastWhatsNewBuild = v }
         if let v = d.object(forKey: "updateTabTitleFromTerminal") as? Bool { updateTabTitleFromTerminal = v }
         if let v = d.object(forKey: "closeTabOnDisconnect") as? Bool { closeTabOnDisconnect = v }
+        if let v = d.object(forKey: "rdpReconnectWhenAvailable") as? Bool { rdpReconnectWhenAvailable = v }
+        if let v = d.object(forKey: "rdpReconnectBringsTabToFront") as? Bool { rdpReconnectBringsTabToFront = v }
         if let v = d.object(forKey: "restoreSessions") as? Bool { restoreSessions = v }
         if let v = d.object(forKey: "restoreWindows") as? Bool { restoreWindows = v }
         if let v = d.object(forKey: "autosaveMinutes") as? Int { autosaveMinutes = v }
