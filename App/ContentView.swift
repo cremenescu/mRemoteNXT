@@ -1030,6 +1030,14 @@ struct SessionView: View {
                 model.sessionEnded(session.id)
             }, onNeedsReconnect: {
                 model.reconnect(session, fromFile: session.fromFile)
+            }, onReconnect: { keepWaiting, automatic in
+                // From the disconnected tab: its checkbox travels with the new session. A wait
+                // that ended by itself leaves the selection alone unless Settings says otherwise,
+                // so a tab in the background does not jump to the front while you work in another.
+                var s = session
+                s.rdpReconnectWhenAvailable = keepWaiting
+                model.reconnect(s, fromFile: session.fromFile,
+                                select: !automatic || model.rdpReconnectBringsTabToFront)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { away }
