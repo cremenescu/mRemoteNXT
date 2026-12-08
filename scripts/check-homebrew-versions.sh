@@ -4,8 +4,7 @@
 #
 # Compares build/homebrew-versions.txt with the versions Homebrew offers today, read from
 # its public formula API (formulae.brew.sh), and names each package Homebrew has moved
-# past. Exits 0 unless --strict is given; with it a newer version fails the run, which is
-# how the weekly CI run says an update is waiting.
+# past. Exits 0 unless --strict is given; with it a newer version fails the run.
 #
 # Usage: scripts/check-homebrew-versions.sh [--strict]
 

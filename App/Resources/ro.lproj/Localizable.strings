@@ -589,3 +589,11 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.CertPolicyInsecureNote" = "Oricine se afla intre acest Mac si server se poate da drept server si poate citi parola cu care te autentifici. Foloseste doar intr-o retea pe care o controlezi complet.";
 "Settings.CertRemembered" = "Certificate retinute: %d";
 "Settings.CertForget" = "Uita-le pe toate";
+"Settings.CertShow" = "Arata…";
+"Settings.CertSheetTitle" = "Certificate RDP retinute";
+"Settings.CertListEmpty" = "Niciun certificat retinut";
+"Settings.CertForgetSelected" = "Uita certificatele selectate";
+"Settings.CertDone" = "Gata";
+"Settings.CertFingerprint" = "SHA-256 %@";
+"Settings.CertIssued" = "Emis pentru %@ · valabil pana la %@ · acceptat %@";
+"Settings.CertOlder" = "Acceptat inainte sa se pastreze detaliile";

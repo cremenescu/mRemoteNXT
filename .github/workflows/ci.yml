@@ -4,7 +4,16 @@
 name: CI
 
 on:
+  # On a pull request nothing runs until the maintainer adds the run-ci label: develop takes
+  # only pull requests that are up to date with it, so a run started when a pull request
+  # opens is wasted on every one but the first merged. The workflow does not start at all
+  # before the label is there, so the checks develop requires stay missing and the merge
+  # stays blocked. Labels added by workflows start nothing. Another label added by hand
+  # runs everything again while run-ci is there, and skips every job when it is not;
+  # CodeQL, skipped with them, then keeps the merge blocked through the code scanning
+  # rule. After Update branch, remove the label and add it again.
   pull_request:
+    types: [labeled]
   push:
     branches: [develop, main]
   schedule:
@@ -33,6 +42,7 @@ jobs:
     # for its results and a skipped analysis leaves the pull request blocked. Every other run builds, and so does a run where this job
     # failed, since the jobs below then find no answer here.
     name: Changed files
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -57,7 +67,7 @@ jobs:
   build:
     name: Build and test
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -122,7 +132,7 @@ jobs:
   analyzer:
     name: Clang analyzer
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -143,7 +153,7 @@ jobs:
   sanitizer:
     name: Engine tests under Address Sanitizer
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -171,7 +181,7 @@ jobs:
     # without a lock or an atomic between them.
     name: Engine tests under Thread Sanitizer
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -195,6 +205,7 @@ jobs:
 
   translations:
     name: Translations
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
@@ -208,8 +219,10 @@ jobs:
 
   homebrew:
     # Always the tree that started the run (develop on the weekly run): the versions the
-    # next release is built with. Warns on pull requests, fails the weekly run.
+    # next release is built with. Only warns: the update is a deps/ pull request before
+    # the next release, not something to chase every week.
     name: Homebrew versions
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -218,12 +231,13 @@ jobs:
           persist-credentials: false
 
       - name: Compare FreeRDP, OpenSSL and jpeg-turbo with Homebrew
-        run: scripts/check-homebrew-versions.sh ${{ github.event_name == 'schedule' && '--strict' || '' }}
+        run: scripts/check-homebrew-versions.sh
 
   links:
     # Links between the Markdown files of the tree that started the run, anchors included.
     # Offline: links to websites are not followed, so a site that is down fails nothing.
     name: Documentation links
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -247,6 +261,7 @@ jobs:
     # know yet. zizmor looks for security problems in the workflows and in the Dependabot
     # settings, and fails the job on a finding instead of filing it in the Security tab.
     name: Workflow lint
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -587,3 +587,11 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.CertPolicyInsecureNote" = "Kdokoli mezi tímto Macem a serverem se za něj může vydávat a přečíst heslo, kterým se přihlašujete. Používejte jen v síti, kterou plně ovládáte.";
 "Settings.CertRemembered" = "Zapamatované certifikáty: %d";
 "Settings.CertForget" = "Zapomenout vše";
+"Settings.CertShow" = "Zobrazit…";
+"Settings.CertSheetTitle" = "Zapamatované certifikáty RDP";
+"Settings.CertListEmpty" = "Žádné zapamatované certifikáty";
+"Settings.CertForgetSelected" = "Zapomenout vybrané certifikáty";
+"Settings.CertDone" = "Hotovo";
+"Settings.CertFingerprint" = "SHA-256 %@";
+"Settings.CertIssued" = "Vydán pro %@ · platný do %@ · přijat %@";
+"Settings.CertOlder" = "Přijat dříve, než se začaly ukládat podrobnosti";
