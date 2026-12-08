@@ -35,39 +35,10 @@ env:
   HOMEBREW_NO_ENV_HINTS: "1"
 
 jobs:
-  changes:
-    # A pull request that touches only documentation or files under .github skips the
-    # builds, the sanitizers and CodeQL: a job skipped by its if counts as passed for the
-    # checks develop requires. Every other run builds, and so does a run where this job
-    # failed, since the jobs below then find no answer here.
-    name: Changed files
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.paths.outputs.code }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-
-      # On a pull request the checkout is the merge commit, whose first parent is the base.
-      - id: paths
-        run: |
-          set -o pipefail
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            git diff --name-only HEAD^1 HEAD | scripts/pr-touches-code.sh >> "$GITHUB_OUTPUT"
-          else
-            echo code=true >> "$GITHUB_OUTPUT"
-          fi
-
   # The C job keeps the id it had alone: code scanning files its analyses under the
   # workflow and the job id (.github/workflows/codeql.yml:analyze).
   analyze:
     name: Analyze C
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
@@ -105,8 +76,6 @@ jobs:
 
   analyze-swift:
     name: Analyze Swift
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: macos-26
     timeout-minutes: 60
     permissions:

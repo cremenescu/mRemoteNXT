@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Says whether a pull request changes anything the builds, tests and CodeQL look at.
+# Says whether a pull request changes anything the builds and tests look at.
 # Reads changed paths, one per line, on stdin; prints code=true or code=false, the form
 # $GITHUB_OUTPUT takes. A path that matches none of the patterns below counts as code,
 # so a new kind of file runs everything until it is listed here.
