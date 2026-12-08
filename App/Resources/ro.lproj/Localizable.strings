@@ -508,6 +508,10 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Editor.ExternalAppHint" = "Ruleaza acel tool extern cu host-ul, userul, portul si parola conexiunii, intr-un tab de terminal.";
 "Settings.TabHoverPreview" = "Preview live cand cursorul sta pe un tab";
 "Settings.TabHoverPreviewNote" = "Arata o imagine mica, live, a unui tab care nu e pe ecran, dupa ce cursorul sta putin pe el. Nu ia niciodata tastatura sau click-ul.";
+"Settings.ReopenOpenConnection" = "Deschiderea unei conexiuni deja deschise";
+"Settings.ReopenOpenConnection.NewTab" = "Deschide un tab nou";
+"Settings.ReopenOpenConnection.SwitchToTab" = "Treci la tab-ul ei";
+"Settings.ReopenOpenConnectionNote" = "Trecerea la tab-ul ei pastreaza o singura sesiune pe conexiune. O a doua autentificare RDP cu acelasi utilizator ia sesiunea Windows de la primul tab. Duplica tab, din meniul tab-ului, deschide mereu un tab nou.";
 
 /* 1Password */
 "OnePassword.Reading" = "Se citeste din 1Password…";
