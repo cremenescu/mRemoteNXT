@@ -118,8 +118,9 @@ tool, what to check in what it writes, and how to test before you open the pull 
 GitHub runs these on every pull request, and again on `develop` and `main`
 after a merge. A pull request that changes only documentation (Markdown,
 `docs/`, screenshots, the license) or files under `.github` other than the CI and
-CodeQL workflows skips the builds, the sanitizers and CodeQL, which then show
-as skipped and count as passed; `scripts/pr-touches-code.sh` decides:
+CodeQL workflows skips the builds and the sanitizers, which then show as skipped and count as
+passed; `scripts/pr-touches-code.sh` decides. CodeQL runs on every pull
+request: the code scanning rule on `develop` waits for its results.
 
 - **Build and test** builds the app, then runs the engine tests (RDP and VNC
   sessions against servers started inside the test process) and the core
