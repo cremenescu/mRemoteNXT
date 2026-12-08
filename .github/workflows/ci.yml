@@ -28,8 +28,9 @@ env:
 jobs:
   changes:
     # A pull request that touches only documentation or files under .github skips the
-    # builds, the sanitizers and CodeQL: a job skipped by its if counts as passed for the
-    # checks develop requires. Every other run builds, and so does a run where this job
+    # builds and the sanitizers: a job skipped by its if counts as passed for the checks
+    # develop requires. CodeQL runs anyway, since the code scanning rule on develop waits
+    # for its results and a skipped analysis leaves the pull request blocked. Every other run builds, and so does a run where this job
     # failed, since the jobs below then find no answer here.
     name: Changed files
     runs-on: ubuntu-latest
