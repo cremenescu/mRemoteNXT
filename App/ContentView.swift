@@ -947,40 +947,76 @@ struct SessionTabView: View {
                     model.commitTabDrop()
                 }
         )
+        // In groups: what the protocol offers, the saved connection, the tab. Closing comes
+        // last, on its own, away from Reconnect, where a slipped click used to land on it.
         .contextMenu {
             Button(t("Context.Reconnect")) { model.reconnect(session) }
-            Button(t("Context.Disconnect")) { model.closeSession(session.id) }
-            if session.kind == .rdp {
+            if hasProtocolItems {
                 Divider()
-                fullScreenToggle
-                Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
-                Button(t("Context.ConnectionInfo")) { ConnectionInfoWindow.show(session) }
+                protocolItems
             }
-            if session.kind == .vnc {
+            if hasConnectionItems {
                 Divider()
-                fullScreenToggle
-                Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
-                    .disabled(session.vncViewOnlyNow)
-                // For this tab only; the connection's own value stays in the editor.
-                Toggle(t("Context.VNCScale"), isOn: Binding(
-                    get: { session.vncFitsNow }, set: { model.setVNCFits(session, $0) }))
-                Toggle(t("Context.VNCViewOnly"), isOn: Binding(
-                    get: { session.vncViewOnlyNow }, set: { model.setVNCViewOnly(session, $0) }))
+                // A tab opened from an .rdp file or an rdp:// link has no connection in the
+                // configuration: nothing to edit, nothing to show in the sidebar.
+                if !session.temporary {
+                    Button(t("Context.EditConnection")) {
+                        // Selects it in the sidebar too, so it's clear which one is edited.
+                        model.selectedNodeID = session.node.id
+                        model.editorVisible = true
+                    }
+                    Button(t("Context.RevealInSidebar")) { model.revealInSidebar(session.node) }
+                }
+                if copiesPassword {
+                    Button(t("Context.CopyPassword")) { model.copyPassword(session) }
+                }
             }
             Divider()
-            Button(t("Context.RevealInSidebar")) { model.revealInSidebar(session.node) }
-            Button(t("Context.EditConnection")) {
-                // Jump straight to this connection's editor — also selects it
-                // in the sidebar so it's clear which one is being edited,
-                // instead of hunting for it in the tree.
-                model.selectedNodeID = session.node.id
-                model.editorVisible = true
-            }
             Button(t("Context.RenameTab")) { model.promptAndRename(session) }
             Button(t("Context.DuplicateTab")) { model.duplicate(session) }
-            if !session.password.isEmpty || (!session.temporary && session.node.usesOnePassword) {
-                Divider()
-                Button(t("Context.CopyPassword")) { model.copyPassword(session) }
+            Divider()
+            Button(t("Context.Disconnect")) { model.closeSession(session.id) }
+            Button(t("Context.DisconnectOthers")) { model.closeOtherSessions(keeping: session) }
+                .disabled(model.sessions(inPanel: session.panel).count < 2)
+        }
+    }
+
+    private var copiesPassword: Bool {
+        !session.password.isEmpty || (!session.temporary && session.node.usesOnePassword)
+    }
+
+    private var hasConnectionItems: Bool { !session.temporary || copiesPassword }
+
+    private var hasProtocolItems: Bool {
+        [.rdp, .vnc, .ssh].contains(session.kind) || !model.externalTools.isEmpty
+    }
+
+    /// The protocol's own commands, then what the sidebar's menu offers for the connection.
+    @ViewBuilder private var protocolItems: some View {
+        switch session.kind {
+        case .rdp:
+            Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
+            Button(t("Context.ConnectionInfo")) { ConnectionInfoWindow.show(session) }
+            fullScreenToggle
+        case .vnc:
+            Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
+                .disabled(session.vncViewOnlyNow)
+            fullScreenToggle
+            // For this tab only; the connection's own value stays in the editor.
+            Toggle(t("Context.VNCScale"), isOn: Binding(
+                get: { session.vncFitsNow }, set: { model.setVNCFits(session, $0) }))
+            Toggle(t("Context.VNCViewOnly"), isOn: Binding(
+                get: { session.vncViewOnlyNow }, set: { model.setVNCViewOnly(session, $0) }))
+        case .ssh:
+            Button(t("Context.SFTP")) { model.openSFTP(session.node) }
+        default:
+            EmptyView()
+        }
+        if !model.externalTools.isEmpty {
+            Menu(t("Context.ExternalToolsSubmenu")) {
+                ForEach(model.externalTools) { tool in
+                    Button(tool.name) { model.runTool(tool, on: session.node) }
+                }
             }
         }
     }
@@ -1030,6 +1066,14 @@ struct SessionView: View {
                 model.sessionEnded(session.id)
             }, onNeedsReconnect: {
                 model.reconnect(session, fromFile: session.fromFile)
+            }, onReconnect: { keepWaiting, automatic in
+                // From the disconnected tab: its checkbox travels with the new session. A wait
+                // that ended by itself leaves the selection alone unless Settings says otherwise,
+                // so a tab in the background does not jump to the front while you work in another.
+                var s = session
+                s.rdpReconnectWhenAvailable = keepWaiting
+                model.reconnect(s, fromFile: session.fromFile,
+                                select: !automatic || model.rdpReconnectBringsTabToFront)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { away }
