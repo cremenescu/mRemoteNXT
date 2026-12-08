@@ -234,17 +234,27 @@ struct OnePasswordErrorText: View {
     }
 }
 
-/// The editor's Item row: the reference, Choose and Check, and under them what the item is
-/// called and what Check found in it.
-struct OnePasswordItemRow: View {
+/// The editor's Item row: the reference, as wide as the page's other fields, with Choose and
+/// Check under it; under the row, what the item is called and what Check found in it, then the
+/// row's own small print.
+struct OnePasswordItemRow<Notes: View>: View {
     @Binding var reference: String
     /// The folder the reference comes from, while the row inherits it.
     let inheritedFrom: String?
     let chain: InheritChain?
+    let notes: Notes
 
     @State private var choosing = false
     @State private var check: Check = .none
     @State private var checking: Task<Void, Never>?
+
+    init(reference: Binding<String>, inheritedFrom: String?, chain: InheritChain?,
+         @ViewBuilder notes: () -> Notes) {
+        _reference = reference
+        self.inheritedFrom = inheritedFrom
+        self.chain = chain
+        self.notes = notes()
+    }
 
     private enum Check: Equatable {
         case none, running
@@ -255,13 +265,14 @@ struct OnePasswordItemRow: View {
     private var inheriting: Bool { inheritedFrom != nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            EditorRowLayout(label: t("Editor.Field.Item"), inheritedFrom: inheritedFrom, chain: chain) {
+        EditorRowLayout(label: t("Editor.Field.Item"), inheritedFrom: inheritedFrom, chain: chain, fills: true) {
+            // Buttons with words: beside the field they would make it shorter than the others.
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("", text: $reference, prompt: Text(verbatim: "op://vault/item"))
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(inheriting)
+                    .alignmentGuide(.editorFirstLine) { $0[VerticalAlignment.center] }
                 HStack(spacing: 6) {
-                    TextField("", text: $reference, prompt: Text(verbatim: "op://vault/item"))
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 200)
-                        .disabled(inheriting)
                     Button(t("Editor.Item.Choose")) { choosing = true }
                         .disabled(inheriting)
                         .fixedSize()
@@ -271,6 +282,7 @@ struct OnePasswordItemRow: View {
                         .fixedSize()
                 }
             }
+        } notes: {
             if let name = OnePasswordNames.shared.name(of: reference) {
                 caption(name.vault.isEmpty ? name.title : "\(name.title) — \(name.vault)")
             }
@@ -286,6 +298,7 @@ struct OnePasswordItemRow: View {
             case .failed(let message, let detail):
                 caption(detail.isEmpty ? message : message + "\n" + detail, .red)
             }
+            notes
         }
         .onChange(of: reference) { _, _ in stopCheck() }
         .onDisappear { stopCheck() }
