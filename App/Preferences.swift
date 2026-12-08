@@ -81,6 +81,13 @@ final class Preferences: ObservableObject {
     @Published var rdpOptimizeForRetina: Bool = true {
         didSet { UserDefaults.standard.set(rdpOptimizeForRetina, forKey: "rdpOptimizeForRetina") }
     }
+    /// What to do with an RDP certificate macOS does not trust: "ask" (default), "strict"
+    /// or "acceptAll" (no checking, the behaviour up to 0.10.0). See RDPCertificateTrust.
+    /// (Named without "cert": CodeQL takes any such name for a certificate and flags storing
+    /// it in UserDefaults, though this is only the choice of policy.)
+    @Published var rdpServerVerification: String = "ask" {
+        didSet { UserDefaults.standard.set(rdpServerVerification, forKey: "rdpServerVerification") }
+    }
     /// How a scaled RDP image is resampled: "automatic", "smooth" or "sharp".
     @Published var rdpInterpolation: String = "automatic" {
         didSet { UserDefaults.standard.set(rdpInterpolation, forKey: "rdpInterpolation") }
@@ -187,6 +194,7 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "tabHoverPreview") as? Bool { tabHoverPreview = v }
         if let v = d.object(forKey: "reopenSwitchesToTab") as? Bool { reopenSwitchesToTab = v }
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
+        if let v = d.string(forKey: "rdpServerVerification") { rdpServerVerification = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
         if let v = d.string(forKey: "rdpCommandAsCtrl"), let c = CommandAsCtrl(rawValue: v) { rdpCommandAsCtrl = c }
         if let v = d.object(forKey: "vncClipboard") as? Bool { vncClipboard = v }

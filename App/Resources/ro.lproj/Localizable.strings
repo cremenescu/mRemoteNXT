@@ -545,3 +545,26 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "Nu am gasit telnet. macOS nu-l mai include; instaleaza-l cu Homebrew: brew install telnet. Apoi reconecteaza acest tab.";
+
+/* RDP certificate verification */
+"RDP.Reason.CertificateRejected" = "Conexiunea a fost oprita pentru ca certificatul calculatorului nu era de incredere.";
+"Cert.GatewayTarget" = "gateway-ul Remote Desktop %@";
+"Cert.NewTitle" = "Ai incredere in certificatul pentru %@ (%@)?";
+"Cert.NewBody" = "Acest Mac nu poate verifica identitatea calculatorului: certificatul lui nu a fost emis de o autoritate in care Mac-ul are incredere sau nu contine numele la care te-ai conectat. E obisnuit pentru calculatoarele Windows dintr-o retea locala. Compara amprenta cu cea de pe server inainte sa ai incredere in el.";
+"Cert.ChangedTitle" = "Certificatul pentru %@ (%@) S-A SCHIMBAT";
+"Cert.ChangedBody" = "Calculatorul prezinta alt certificat decat cel in care ai avut incredere inainte. Se intampla dupa reinstalarea Windows sau reinnoirea certificatului, dar exact asa arata si o conexiune interceptata de cineva care vrea sa-ti citeasca parola. Nu continua decat daca stii de ce s-a schimbat.";
+"Cert.Details" = "Emis pentru: %@\nEmis de: %@\nValabil: %@ – %@\nSHA-256: %@";
+"Cert.SelfSigned" = "Certificatul este self-signed.";
+"Cert.PreviousFingerprint" = "SHA-256 acceptat anterior: %@";
+"Cert.TrustAndRemember" = "Am incredere, conecteaza";
+"Cert.ConnectOnce" = "Conecteaza o singura data";
+"Cert.TrustNew" = "Am incredere in noul certificat";
+"Cert.Cancel" = "Anuleaza";
+"Settings.CertPolicy" = "Certificate RDP";
+"Settings.CertPolicy.Ask" = "Intreaba cand nu e de incredere (recomandat)";
+"Settings.CertPolicy.Strict" = "Refuza cand nu e de incredere";
+"Settings.CertPolicy.AcceptAll" = "Accepta tot fara verificare (nesigur)";
+"Settings.CertPolicyNote" = "Un certificat in care Mac-ul are incredere, sau unul acceptat anterior, se conecteaza fara intrebari. O conexiune cu Server Authentication setat pe \"Don't connect if authentication fails\" nu este acceptata niciodata fara verificare: intreaba chiar si cu \"Accepta tot\".";
+"Settings.CertPolicyInsecureNote" = "Oricine se afla intre acest Mac si server se poate da drept server si poate citi parola cu care te autentifici. Foloseste doar intr-o retea pe care o controlezi complet.";
+"Settings.CertRemembered" = "Certificate retinute: %d";
+"Settings.CertForget" = "Uita-le pe toate";

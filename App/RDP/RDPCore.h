@@ -75,7 +75,20 @@ typedef struct {
     /// accepted before it lets the connection through (consentMandatory). Called on the RDP
     /// thread, which waits for the answer; true = go on, false = abandon the connection.
     bool (*onGatewayMessage)(void *ctx, bool consentMandatory, const char *message);
+    /// The server's (or the RD Gateway's) TLS certificate has to be judged. pem is the whole
+    /// chain, leaf first, valid only during the call; host and port are what this side
+    /// connected to; flags are RDPCORE_CERT_*. Called on the RDP thread, which waits for
+    /// the answer: true = go on, false = refuse. Without this callback every certificate
+    /// is refused.
+    bool (*onVerifyCertificate)(void *ctx, const char *pem, const char *host, uint16_t port,
+                                uint32_t flags);
 } RDPCoreCallbacks;
+
+// Flags passed to onVerifyCertificate (FreeRDP's VERIFY_CERT_FLAG_* values).
+enum {
+    RDPCORE_CERT_GATEWAY = 0x20,   // the certificate is the RD Gateway's
+    RDPCORE_CERT_REDIRECT = 0x10,  // the server redirected the connection here
+};
 
 // Special key codes (must match RDPSpecialKey in RDPClient.h).
 enum {

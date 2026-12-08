@@ -431,6 +431,7 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "RDP.Reason.HostNotFound" = "Ce nom d'hôte est introuvable.";
 "RDP.Reason.Unreachable" = "L'ordinateur n'a pas répondu sur son port Bureau à distance — il est éteint ou un pare-feu bloque.";
 "RDP.Reason.TLS" = "La connexion sécurisée avec l'ordinateur n'a pas pu être établie.";
+"RDP.Reason.CertificateRejected" = "La connexion a été arrêtée car le certificat de l'ordinateur n'était pas approuvé.";
 "RDP.Reason.Closed" = "Le serveur a fermé la session.";
 "RDP.Reason.ServerShutdown" = "Le serveur s'arrête.";
 "RDP.Reason.ServerReboot" = "Le serveur redémarre. Reconnectez-vous une fois qu'il est de nouveau disponible.";
