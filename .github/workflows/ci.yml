@@ -26,8 +26,37 @@ env:
   HOMEBREW_NO_ENV_HINTS: "1"
 
 jobs:
+  changes:
+    # A pull request that touches only documentation or files under .github skips the
+    # builds, the sanitizers and CodeQL: a job skipped by its if counts as passed for the
+    # checks develop requires. Every other run builds, and so does a run where this job
+    # failed, since the jobs below then find no answer here.
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # On a pull request the checkout is the merge commit, whose first parent is the base.
+      - id: paths
+        run: |
+          set -o pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD | scripts/pr-touches-code.sh >> "$GITHUB_OUTPUT"
+          else
+            echo code=true >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build and test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -91,6 +120,8 @@ jobs:
 
   analyzer:
     name: Clang analyzer
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -110,6 +141,8 @@ jobs:
 
   sanitizer:
     name: Engine tests under Address Sanitizer
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -136,6 +169,8 @@ jobs:
     # thread that opens, resizes and closes them: TSan reports any memory the two touch
     # without a lock or an atomic between them.
     name: Engine tests under Thread Sanitizer
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
