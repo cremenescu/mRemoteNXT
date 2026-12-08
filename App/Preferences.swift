@@ -71,6 +71,12 @@ final class Preferences: ObservableObject {
     @Published var tabHoverPreview: Bool = false {
         didSet { UserDefaults.standard.set(tabHoverPreview, forKey: "tabHoverPreview") }
     }
+    /// Opening a connection that already has a live tab brings that tab forward. Off (the
+    /// default) opens another tab beside the one in use, as the old tab may be buried among
+    /// tabs opened long ago.
+    @Published var reopenSwitchesToTab: Bool = false {
+        didSet { UserDefaults.standard.set(reopenSwitchesToTab, forKey: "reopenSwitchesToTab") }
+    }
     /// RDP desktops at Retina pixel density (the default) or at the size in points.
     @Published var rdpOptimizeForRetina: Bool = true {
         didSet { UserDefaults.standard.set(rdpOptimizeForRetina, forKey: "rdpOptimizeForRetina") }
@@ -179,6 +185,7 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "commandWClosesTab") as? Bool { commandWClosesTab = v }
         if let v = d.object(forKey: "rdpOptimizeForRetina") as? Bool { rdpOptimizeForRetina = v }
         if let v = d.object(forKey: "tabHoverPreview") as? Bool { tabHoverPreview = v }
+        if let v = d.object(forKey: "reopenSwitchesToTab") as? Bool { reopenSwitchesToTab = v }
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
         if let v = d.string(forKey: "rdpCommandAsCtrl"), let c = CommandAsCtrl(rawValue: v) { rdpCommandAsCtrl = c }
