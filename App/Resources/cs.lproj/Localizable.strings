@@ -122,12 +122,13 @@
 "Context.Delete" = "Smazat";
 "Context.Reconnect" = "Připojit znovu";
 "Context.Disconnect" = "Odpojit";
+"Context.DisconnectOthers" = "Odpojit ostatní karty";
 "Context.SendCtrlAltDel" = "Poslat Ctrl+Alt+Del";
-"Context.RenameTab" = "Přejmenovat kartu...";
+"Context.RenameTab" = "Přejmenovat kartu…";
 "Context.DuplicateTab" = "Duplikovat kartu";
 "Context.CopyPassword" = "Kopírovat heslo";
-"Context.EditConnection" = "Upravit připojení...";
-"Context.RevealInSidebar" = "UKÁZAT V POSTRANNÍM PANELU";
+"Context.EditConnection" = "Upravit připojení…";
+"Context.RevealInSidebar" = "Ukázat v postranním panelu";
 
 /* Sidebar search */
 "Search.Placeholder" = "Hledat připojení";
@@ -446,6 +447,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "RDP.Reason.HostNotFound" = "Tento název hostitele nebyl nalezen.";
 "RDP.Reason.Unreachable" = "Počítač neodpověděl na portu vzdálené plochy — je vypnutý nebo stojí v cestě firewall.";
 "RDP.Reason.TLS" = "Zabezpečené spojení s počítačem se nepodařilo navázat.";
+"RDP.Reason.CertificateRejected" = "Připojení bylo zastaveno, protože certifikát počítače nebyl důvěryhodný.";
 "RDP.Reason.Closed" = "Server relaci ukončil.";
 "RDP.Reason.NoPassword" = "Server požaduje heslo a připojení žádné nemá.";
 "RDP.Reason.NoUser" = "Server požaduje uživatelské jméno a připojení žádné nemá.";
@@ -503,6 +505,10 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Editor.ExternalAppHint" = "Spustí tento externí nástroj s hostitelem, uživatelem, portem a heslem tohoto připojení v kartě terminálu.";
 "Settings.TabHoverPreview" = "Živý náhled, když ukazatel spočine na kartě";
 "Settings.TabHoverPreviewNote" = "Ukáže malý živý obrázek karty, která není na obrazovce, když na ní ukazatel chvíli spočine. Nikdy nepřebírá klávesnici ani kliknutí.";
+"Settings.ReopenOpenConnection" = "Otevření spojení, které už je otevřené";
+"Settings.ReopenOpenConnection.NewTab" = "Otevřít novou kartu";
+"Settings.ReopenOpenConnection.SwitchToTab" = "Přepnout na jeho kartu";
+"Settings.ReopenOpenConnectionNote" = "Přepnutí na kartu zachová jednu relaci na spojení. Druhé přihlášení RDP jako stejný uživatel převezme relaci Windows a první karta se odpojí. „Duplikovat kartu“ v nabídce karty vždy otevře novou kartu.";
 
 /* 1Password */
 "OnePassword.Reading" = "Čtu z 1Password…";
@@ -551,3 +557,25 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "telnet nebyl nalezen. macOS ho už neobsahuje; nainstalujte ho přes Homebrew: brew install telnet. Pak tuto kartu připojte znovu.";
+
+/* RDP certificate verification */
+"Cert.GatewayTarget" = "brána vzdálené plochy %@";
+"Cert.NewTitle" = "Důvěřovat certifikátu %@ (%@)?";
+"Cert.NewBody" = "Tento Mac nemůže ověřit, o jaký počítač jde: jeho certifikát nevydala autorita, které Mac důvěřuje, nebo neobsahuje název, ke kterému jste se připojili. U počítačů s Windows v místní síti je to obvyklé. Než certifikátu začnete důvěřovat, porovnejte otisk s otiskem na serveru.";
+"Cert.ChangedTitle" = "Certifikát %@ (%@) SE ZMĚNIL";
+"Cert.ChangedBody" = "Tento počítač předkládá jiný certifikát než ten, kterému jste dříve důvěřovali. Stává se to po přeinstalaci Windows nebo obnovení certifikátu, ale přesně takhle vypadá i odposlech spojení s cílem přečíst vaše heslo. Nepokračujte, pokud nevíte, proč se změnil.";
+"Cert.Details" = "Vydán pro: %@\nVydal: %@\nPlatnost: %@ – %@\nSHA-256: %@";
+"Cert.SelfSigned" = "Certifikát je podepsaný sám sebou.";
+"Cert.PreviousFingerprint" = "Dříve důvěryhodný SHA-256: %@";
+"Cert.TrustAndRemember" = "Důvěřovat a připojit";
+"Cert.ConnectOnce" = "Připojit jednou";
+"Cert.TrustNew" = "Důvěřovat novému certifikátu";
+"Cert.Cancel" = "Zrušit";
+"Settings.CertPolicy" = "Certifikáty RDP";
+"Settings.CertPolicy.Ask" = "Zeptat se, když nejsou důvěryhodné (doporučeno)";
+"Settings.CertPolicy.Strict" = "Odmítnout, když nejsou důvěryhodné";
+"Settings.CertPolicy.AcceptAll" = "Přijmout vše bez kontroly (nezabezpečené)";
+"Settings.CertPolicyNote" = "Certifikát, kterému Mac důvěřuje, nebo který jste už dříve přijali, se připojí bez ptaní. Připojení s ověřováním serveru nastaveným na \"Don't connect if authentication fails\" se nikdy nepřijme bez kontroly: zeptá se i při volbě „Přijmout vše“.";
+"Settings.CertPolicyInsecureNote" = "Kdokoli mezi tímto Macem a serverem se za něj může vydávat a přečíst heslo, kterým se přihlašujete. Používejte jen v síti, kterou plně ovládáte.";
+"Settings.CertRemembered" = "Zapamatované certifikáty: %d";
+"Settings.CertForget" = "Zapomenout vše";

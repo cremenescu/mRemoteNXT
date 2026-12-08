@@ -51,6 +51,13 @@ NS_ASSUME_NONNULL_BEGIN
 /// accepted unseen.
 - (void)rdpClient:(RDPClient *)client gatewayMessage:(NSString *)message
   consentRequired:(BOOL)consentRequired reply:(void (^)(BOOL accept))reply;
+/// The TLS certificate of the server (or of the RD Gateway, when `isGateway`) has to be
+/// judged before the connection goes on. `pem` is the whole chain, leaf first; host and
+/// port are what was connected to. Called on the main thread; call `reply` once — YES to
+/// go on, NO to refuse. Without this method every certificate is refused.
+- (void)rdpClient:(RDPClient *)client verifyCertificatePEM:(NSString *)pem
+             host:(NSString *)host port:(int)port isGateway:(BOOL)isGateway
+            reply:(void (^)(BOOL accept))reply;
 @end
 
 /// Wrapper around FreeRDP3: connects on its own thread, software GDI rendering (BGRA),
@@ -61,6 +68,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Enable/disable FreeRDP diagnostic logging to <directory>/mRemoteNXT.log (DEBUG level).
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory;
+
+/// YES while a rotated diagnostic log is being gzipped in the background.
++ (BOOL)diagnosticLogBusy;
+
+/// Calls `done` on the main queue once no rotated log is being gzipped, or after `seconds`.
++ (void)whenDiagnosticLogIdleWithin:(NSTimeInterval)seconds then:(void (^)(void))done;
 
 /// One-time OpenSSL init: loads the legacy provider so NTLM (MD4) works against
 /// non-AD Windows hosts. Call once at app launch, before any connection.

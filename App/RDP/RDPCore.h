@@ -75,7 +75,20 @@ typedef struct {
     /// accepted before it lets the connection through (consentMandatory). Called on the RDP
     /// thread, which waits for the answer; true = go on, false = abandon the connection.
     bool (*onGatewayMessage)(void *ctx, bool consentMandatory, const char *message);
+    /// The server's (or the RD Gateway's) TLS certificate has to be judged. pem is the whole
+    /// chain, leaf first, valid only during the call; host and port are what this side
+    /// connected to; flags are RDPCORE_CERT_*. Called on the RDP thread, which waits for
+    /// the answer: true = go on, false = refuse. Without this callback every certificate
+    /// is refused.
+    bool (*onVerifyCertificate)(void *ctx, const char *pem, const char *host, uint16_t port,
+                                uint32_t flags);
 } RDPCoreCallbacks;
+
+// Flags passed to onVerifyCertificate (FreeRDP's VERIFY_CERT_FLAG_* values).
+enum {
+    RDPCORE_CERT_GATEWAY = 0x20,   // the certificate is the RD Gateway's
+    RDPCORE_CERT_REDIRECT = 0x10,  // the server redirected the connection here
+};
 
 // Special key codes (must match RDPSpecialKey in RDPClient.h).
 enum {
@@ -136,10 +149,20 @@ void rdpcore_free(RDPCore *core);
 void rdpcore_init_crypto(const char *modules_dir);
 
 // Diagnostic logging: when enabled, routes FreeRDP's WLog output at DEBUG level
-// into <dir>/mRemoteNXT.log so connection failures can be inspected. When
-// disabled, raises the log level so nothing is written. Global (affects all
-// RDP sessions); safe to call before any connection.
+// into <dir>/mRemoteNXT.log so connection failures can be inspected. The file is
+// rotated at 50 MB and the three before it are kept, gzipped in the background
+// (mRemoteNXT.1.log.gz the newest). When disabled, raises the log level so only
+// errors get through, to stderr.
+// Global (affects all RDP sessions). The first call swaps FreeRDP's log appender,
+// so make it at launch, before any connection, whether logging is on or off.
 void rdpcore_set_diagnostic_logging(int enabled, const char *dir);
+// Nonzero while a rotated log is being gzipped (a fifth of a second for 50 MB; a log
+// from before rotation existed, gigabytes, takes seconds). Quitting meanwhile leaves
+// that file plain until logging next starts, when it is compressed again.
+int rdpcore_diagnostic_log_busy(void);
+// Blocks until no rotated log is being gzipped, or until `seconds` have passed.
+// Nonzero if the compressor is idle. Not for the main thread.
+int rdpcore_diagnostic_log_wait_idle(double seconds);
 // Live resize of the RDP desktop (via the Display Control channel).
 void rdpcore_resize(RDPCore *core, int width, int height, int scalePercent);
 

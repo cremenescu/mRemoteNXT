@@ -203,6 +203,26 @@ void rdpprobe_restore_reconnect_timing(void) {
     reconnectSettleMs = appReconnectSettleMs;
 }
 
+// MARK: - The diagnostic log
+
+void rdpprobe_set_log_limit(long long bytes) {
+    pthread_mutex_lock(&diagLogLock);
+    diagLogMaxBytes = bytes > 0 ? bytes : DIAG_LOG_MAX_BYTES;
+    pthread_mutex_unlock(&diagLogLock);
+}
+
+void rdpprobe_log(const char *text) {
+    WLog_Print(WLog_Get("com.mremotenxt.tests"), WLOG_INFO, "%s", text);
+}
+
+uint32_t rdpprobe_log_level(void) {
+    return WLog_GetLogLevel(WLog_GetRoot());
+}
+
+void rdpprobe_set_log_level(uint32_t level) {
+    WLog_SetLogLevel(WLog_GetRoot(), level);
+}
+
 // MARK: - Reasons
 
 #define ERROR_NAME(e) { #e, e }

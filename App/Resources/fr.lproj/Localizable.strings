@@ -119,12 +119,13 @@
 "Context.Delete" = "Supprimer";
 "Context.Reconnect" = "Se reconnecter";
 "Context.Disconnect" = "Se déconnecter";
+"Context.DisconnectOthers" = "Déconnecter les autres onglets";
 "Context.SendCtrlAltDel" = "Envoyer Ctrl+Alt+Suppr";
-"Context.RenameTab" = "Renommer l'onglet...";
+"Context.RenameTab" = "Renommer l'onglet…";
 "Context.DuplicateTab" = "Dupliquer l'onglet";
 "Context.CopyPassword" = "Copier le mot de passe";
-"Context.EditConnection" = "Modifier la connexion...";
-"Context.RevealInSidebar" = "AFFICHER DANS LA BARRE LATÉRALE";
+"Context.EditConnection" = "Modifier la connexion…";
+"Context.RevealInSidebar" = "Afficher dans la barre latérale";
 
 /* Sidebar search */
 "Search.Placeholder" = "Rechercher des connexions";
@@ -439,6 +440,7 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "RDP.Reason.HostNotFound" = "Ce nom d'hôte est introuvable.";
 "RDP.Reason.Unreachable" = "L'ordinateur n'a pas répondu sur son port Bureau à distance — il est éteint ou un pare-feu bloque.";
 "RDP.Reason.TLS" = "La connexion sécurisée avec l'ordinateur n'a pas pu être établie.";
+"RDP.Reason.CertificateRejected" = "La connexion a été arrêtée car le certificat de l'ordinateur n'était pas approuvé.";
 "RDP.Reason.Closed" = "Le serveur a fermé la session.";
 "RDP.Reason.ServerShutdown" = "Le serveur s'arrête.";
 "RDP.Reason.ServerReboot" = "Le serveur redémarre. Reconnectez-vous une fois qu'il est de nouveau disponible.";

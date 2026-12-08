@@ -13,7 +13,8 @@ import MRNGCore
 /// The pages follow the protocol — RDP has Display, Local resources and Gateway, VNC its
 /// own Display — and a folder has them all, since what is set on it is what the
 /// connections inside start from. A row whose value can come from a folder ends in a
-/// chain: filled while it does, with that folder named under the label.
+/// chain: filled while it does, with that folder named under the row. The text fields of a
+/// page all start after its longest field label and run to the chain.
 struct EditorSheet: View {
     @EnvironmentObject var model: AppModel
     let nodeID: String
@@ -88,6 +89,7 @@ struct EditorSheet: View {
     /// Snapshot taken on open; used by the Discard button.
     @State private var snapshot: [String: String] = [:]
     @State private var dirtyAtOpen = false
+    @State private var savesAtOpen = 0
     @State private var passwordPlain = ""
     @State private var passwordRevealed = false
     @State private var gatewayPasswordPlain = ""
@@ -219,36 +221,60 @@ struct EditorSheet: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .editorFieldLabels(fieldLabels(node, shown))
+            .environment(\.editorChainColumn, node.parent != nil)
             .id(shown)
+        }
+    }
+
+    /// The labels of the rows of a page whose control is a text field, as the page is drawn
+    /// for the node now: every field of the page starts after the longest of them. Goes with
+    /// the pages below, row for row: a text field added to a page is listed here too.
+    private func fieldLabels(_ node: MRNGNode, _ page: Page) -> [String] {
+        switch page {
+        case .general:
+            return [t("Editor.Field.Name"), t("Editor.Field.Description"), t("Editor.Field.Panel")]
+        case .connection:
+            return (node.isContainer ? [] : [t("Editor.Field.Host")]) + [t("Editor.Field.Port")]
+        case .credentials:
+            return [t("Editor.Field.Username")]
+                + (hasDomain(node) ? [t("Editor.Field.Domain")] : [])
+                + [t(node.usesOnePassword ? "Editor.Field.Item" : "Editor.Field.Password")]
+        case .gateway:
+            guard node.gatewayUsageMethod != "Never" else { return [] }
+            guard node.gatewayUseConnectionCredentials != "Yes" else { return [t("Editor.Field.GatewayHost")] }
+            return [t("Editor.Field.GatewayHost"), t("Editor.Field.Username"), t("Editor.Field.Domain"),
+                    t(node.gatewayUsesOnePassword ? "Editor.Field.Item" : "Editor.Field.Password")]
+        case .display, .local, .vnc, .advanced:
+            return []
         }
     }
 
     @ViewBuilder private func generalPage(_ node: MRNGNode) -> some View {
         Section {
-            plainRow(t("Editor.Field.Name")) { textField(node, "Name", nil, width: 240) }
+            plainRow(t("Editor.Field.Name"), fills: true) { textField(node, "Name", nil) }
             textRow(t("Editor.Field.Description"), node, "Descr", "InheritDescription")
             if !node.isContainer {
                 row(t("Editor.Field.Icon"), node, "InheritIcon") { iconButton(node) }
             }
-            textRow(t("Editor.Field.Panel"), node, "Panel", "InheritPanel", width: 160)
+            textRow(t("Editor.Field.Panel"), node, "Panel", "InheritPanel")
         }
     }
 
     @ViewBuilder private func connectionPage(_ node: MRNGNode) -> some View {
         Section {
             pickerRow(t("Editor.Field.Protocol"), node, "Protocol", "InheritProtocol", fallback: "RDP",
-                      options: protocols.map { PickerOption($0, $0) }, width: 120) { pickProtocol(node, $0) }
+                      options: protocols.map { PickerOption($0, $0) }) { pickProtocol(node, $0) }
             if !node.isContainer {
                 // mRemoteNG has no InheritHostname: every connection has its own address.
-                plainRow(t("Editor.Field.Host")) { textField(node, "Hostname", nil, width: 240) }
+                plainRow(t("Editor.Field.Host"), fills: true) { textField(node, "Hostname", nil) }
             }
-            textRow(t("Editor.Field.Port"), node, "Port", "InheritPort", width: 70)
-        } footer: {
-            captions([portNote, node.isContainer ? t("Editor.FolderConnectionNote") : nil])
+            textRow(t("Editor.Field.Port"), node, "Port", "InheritPort",
+                    notes: [portNote, node.isContainer ? t("Editor.FolderConnectionNote") : nil])
         }
         if !node.isContainer && isSSH(node) {
             Section {
-                plainRow(t("Editor.Field.JumpHost")) {
+                plainRow(t("Editor.Field.JumpHost"), notes: [jumpHint(node)]) {
                     Picker("", selection: jumpBinding(node)) {
                         Text(t("Editor.JumpHost.Direct")).tag("")
                         ForEach(jumpCandidates(for: node), id: \.id) { candidate in
@@ -257,12 +283,10 @@ struct EditorSheet: View {
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
-                    .frame(width: 240)
+                    .fixedSize()
                 }
             } header: {
                 Text(t("Editor.Route"))
-            } footer: {
-                captions([jumpHint(node)])
             }
         }
         if !node.isContainer && node.protocolType == "IntApp" {
@@ -271,11 +295,9 @@ struct EditorSheet: View {
                 pickerRow(t("Editor.Field.Tool"), node, "ExtApp", "InheritExtApp", fallback: "",
                           options: [PickerOption("", t("Editor.ExternalAppNone"))]
                             + model.externalTools.map { PickerOption($0.name, $0.name) },
-                          width: 200)
+                          notes: [t("Editor.ExternalAppHint")])
             } header: {
                 Text(t("Editor.Field.ExternalApp"))
-            } footer: {
-                captions([t("Editor.ExternalAppHint")])
             }
         }
     }
@@ -288,24 +310,21 @@ struct EditorSheet: View {
                 model.markDirty()
             }
             if node.usesOnePassword { itemRow(node, .connection) }
-            textRow(t("Editor.Field.Username"), node, "Username", "InheritUsername", width: 200)
+            textRow(t("Editor.Field.Username"), node, "Username", "InheritUsername")
             if hasDomain(node) {
-                textRow(t("Editor.Field.Domain"), node, "Domain", "InheritDomain", width: 200)
+                textRow(t("Editor.Field.Domain"), node, "Domain", "InheritDomain")
             }
             if !node.usesOnePassword { passwordRow(node) }
-        } footer: {
-            if node.usesOnePassword { onePasswordNotes(node, .connection) }
         }
         if node.isContainer || node.protocolType == "VNC" {
             Section {
                 pickerRow(t("Editor.Field.VNCAuthMode"), node, "VNCAuthMode", "InheritVNCAuthMode",
                           fallback: VNCLogon.vnc.rawValue,
                           options: [PickerOption(VNCLogon.vnc.rawValue, t("Editor.VNC.AuthVNC")),
-                                    PickerOption(VNCLogon.windows.rawValue, t("Editor.VNC.AuthWin"))])
+                                    PickerOption(VNCLogon.windows.rawValue, t("Editor.VNC.AuthWin"))],
+                          notes: [t("Editor.VNC.AuthHint")])
             } header: {
                 Text(t("Editor.VNC"))
-            } footer: {
-                captions([t("Editor.VNC.AuthHint")])
             }
         }
     }
@@ -321,14 +340,13 @@ struct EditorSheet: View {
                       options: [PickerOption("FitToWindow", t("Editor.Resolution.FitToWindow")),
                                 PickerOption("SmartSize", t("Editor.Resolution.SmartSize")),
                                 PickerOption("Fullscreen", t("Editor.Resolution.Fullscreen"))]
-                        + Self.fixedResolutions.map { PickerOption("Res\($0)", $0.replacingOccurrences(of: "x", with: " × ")) })
+                        + Self.fixedResolutions.map { PickerOption("Res\($0)", $0.replacingOccurrences(of: "x", with: " × ")) },
+                      notes: [t("Editor.ResolutionHint"), fixedSizeLost ? t("Editor.ResolutionFixedNote") : nil])
             if node.resolution == "FitToWindow" {
                 // Read as the session reads it: anything but "false" follows the window.
                 toggleRow(t("Editor.Field.AutomaticResize"), node, "AutomaticResize", "InheritAutomaticResize",
                           fallback: true, isOn: { $0.trimmingCharacters(in: .whitespaces).lowercased() != "false" })
             }
-        } footer: {
-            captions([t("Editor.ResolutionHint"), fixedSizeLost ? t("Editor.ResolutionFixedNote") : nil])
         }
     }
 
@@ -351,10 +369,14 @@ struct EditorSheet: View {
             // here it shares only the folder picked below or in Settings. Same attribute
             // either way, so the file still round-trips; 2.6 writes it as a boolean, 2.8 as
             // the RDPDiskDrives enum.
+            // The folder that would be shared is said under the switch while it is off, and
+            // under the folder's own row once there is one.
             toggleRow(t("Editor.Field.RedirectDiskDrives"), node, "RedirectDiskDrives", "InheritRedirectDiskDrives",
+                      notes: node.redirectDiskDrives ? [] : [sharedFolderHint(node)],
                       isOn: { ["true", "All", "Local", "Custom"].contains($0) })
             if node.redirectDiskDrives {
-                row(t("Editor.Field.SharedFolder"), node, "InheritRedirectDiskDrivesCustom") {
+                row(t("Editor.Field.SharedFolder"), node, "InheritRedirectDiskDrivesCustom",
+                    notes: [sharedFolderHint(node)]) {
                     HStack(spacing: 6) {
                         Text(sharedFolderLabel(node))
                             .foregroundStyle(.secondary)
@@ -371,8 +393,6 @@ struct EditorSheet: View {
                     }
                 }
             }
-        } footer: {
-            captions([sharedFolderHint(node)])
         }
     }
 
@@ -402,9 +422,10 @@ struct EditorSheet: View {
                       fallback: "Never",
                       options: [PickerOption("Never", t("Editor.Gateway.Never")),
                                 PickerOption("Always", t("Editor.Gateway.Always")),
-                                PickerOption("Detect", t("Editor.Gateway.Detect"))])
+                                PickerOption("Detect", t("Editor.Gateway.Detect"))],
+                      notes: [t("Editor.GatewayHint")])
             if used {
-                textRow(t("Editor.Field.GatewayHost"), node, "RDGatewayHostname", "InheritRDGatewayHostname", width: 220)
+                textRow(t("Editor.Field.GatewayHost"), node, "RDGatewayHostname", "InheritRDGatewayHostname")
                 pickerRow(t("Editor.Field.GatewayCredentials"), node,
                           "RDGatewayUseConnectionCredentials", "InheritRDGatewayUseConnectionCredentials",
                           fallback: "Yes",
@@ -416,14 +437,9 @@ struct EditorSheet: View {
             if ownCredentials {
                 gatewaySourceRow(node)
                 if node.gatewayUsesOnePassword { itemRow(node, .gateway) }
-                textRow(t("Editor.Field.Username"), node, "RDGatewayUsername", "InheritRDGatewayUsername", width: 200)
-                textRow(t("Editor.Field.Domain"), node, "RDGatewayDomain", "InheritRDGatewayDomain", width: 200)
+                textRow(t("Editor.Field.Username"), node, "RDGatewayUsername", "InheritRDGatewayUsername")
+                textRow(t("Editor.Field.Domain"), node, "RDGatewayDomain", "InheritRDGatewayDomain")
                 if !node.gatewayUsesOnePassword { gatewayPasswordRow(node) }
-            }
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                captions([t("Editor.GatewayHint")])
-                if ownCredentials && node.gatewayUsesOnePassword { onePasswordNotes(node, .gateway) }
             }
         }
     }
@@ -436,17 +452,17 @@ struct EditorSheet: View {
                       fallback: VNCScaling.aspect.rawValue,
                       options: [PickerOption(VNCScaling.aspect.rawValue, t("Editor.VNC.SmartSAspect")),
                                 PickerOption(VNCScaling.free.rawValue, t("Editor.VNC.SmartSFree")),
-                                PickerOption(VNCScaling.none.rawValue, t("Editor.VNC.SmartSNo"))])
+                                PickerOption(VNCScaling.none.rawValue, t("Editor.VNC.SmartSNo"))],
+                      notes: [t("Editor.VNC.ScalingHint")])
             pickerRow(t("Editor.Field.VNCColors"), node, "VNCColors", "InheritVNCColors",
                       fallback: "ColNormal",
                       options: [PickerOption("ColNormal", t("Editor.VNC.ColNormal")),
                                 PickerOption("Col8Bit", t("Editor.VNC.Col8Bit"))])
             pickerRow(t("Editor.Field.VNCEncoding"), node, "VNCEncoding", "InheritVNCEncoding",
                       fallback: VNCEncoding.hextile.rawValue,
-                      options: VNCEncoding.allCases.map { PickerOption($0.rawValue, Self.vncEncodingNames[$0] ?? $0.rawValue) })
+                      options: VNCEncoding.allCases.map { PickerOption($0.rawValue, Self.vncEncodingNames[$0] ?? $0.rawValue) },
+                      notes: [t("Editor.VNC.EncodingHint")])
             toggleRow(t("Context.VNCViewOnly"), node, "VNCViewOnly", "InheritVNCViewOnly")
-        } footer: {
-            captions([t("Editor.VNC.ScalingHint"), t("Editor.VNC.EncodingHint")])
         }
     }
 
@@ -465,17 +481,21 @@ struct EditorSheet: View {
             $0.localizedCaseInsensitiveContains(query) || advancedValue(node, $0).localizedCaseInsensitiveContains(query)
         }
         Section {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("", text: $attributeFilter,
-                          prompt: Text(String(format: t("Editor.AdvancedSearch"), keys.count)))
-                    .textFieldStyle(.plain)
-                if !attributeFilter.isEmpty {
-                    Button { attributeFilter = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("", text: $attributeFilter,
+                              prompt: Text(String(format: t("Editor.AdvancedSearch"), keys.count)))
+                        .textFieldStyle(.plain)
+                        .labelsHidden()
+                    if !attributeFilter.isEmpty {
+                        Button { attributeFilter = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.borderless)
                     }
-                    .buttonStyle(.borderless)
                 }
+                captions([t("Editor.AdvancedNote")])
             }
         }
         Section {
@@ -501,8 +521,6 @@ struct EditorSheet: View {
                     }
                 }
             }
-        } footer: {
-            captions([t("Editor.AdvancedNote")])
         }
     }
 
@@ -520,24 +538,34 @@ struct EditorSheet: View {
         init(_ value: String, _ label: String) { self.value = value; self.label = label }
     }
 
-    /// A row whose value can come from a folder: the folder is named under the label, the
+    /// A row whose value can come from a folder: the folder is named under the row, the
     /// control is greyed while it does, and the chain at the end switches between the two.
+    /// `fills` for a text field, which runs from the page's label column to the chain; `notes`
+    /// is the row's small print, under it.
     private func row<Control: View>(_ label: String, _ node: MRNGNode, _ inheritKey: String,
+                                    fills: Bool = false, notes: [String?] = [],
                                     disablesControl: Bool = true,
                                     onInheritChange: (() -> Void)? = nil,
                                     @ViewBuilder control: () -> Control) -> some View {
         let from = node.inheritSource(inheritKey)
         let content = control()
         return EditorRowLayout(label: label, inheritedFrom: from?.name,
-                               chain: chain(node, inheritKey, onInheritChange)) {
+                               chain: chain(node, inheritKey, onInheritChange), fills: fills) {
             content.disabled(disablesControl && from != nil)
+        } notes: {
+            captions(notes)
         }
     }
 
     /// A row for a value mRemoteNG never inherits: the name, the host, the jump host.
-    private func plainRow<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {
+    private func plainRow<Control: View>(_ label: String, fills: Bool = false, notes: [String?] = [],
+                                         @ViewBuilder control: () -> Control) -> some View {
         let content = control()
-        return EditorRowLayout(label: label, inheritedFrom: nil, chain: nil) { content }
+        return EditorRowLayout(label: label, inheritedFrom: nil, chain: nil, fills: fills) {
+            content
+        } notes: {
+            captions(notes)
+        }
     }
 
     /// The chain of a row, or nil at the top of the tree, where there is nothing to inherit
@@ -554,13 +582,13 @@ struct EditorSheet: View {
     }
 
     private func textRow(_ label: String, _ node: MRNGNode, _ key: String, _ inheritKey: String,
-                         width: CGFloat = 240) -> some View {
-        row(label, node, inheritKey) { textField(node, key, inheritKey, width: width) }
+                         notes: [String?] = []) -> some View {
+        row(label, node, inheritKey, fills: true, notes: notes) { textField(node, key, inheritKey) }
     }
 
     /// The folder's value while the node inherits it, the node's own otherwise. Typing
-    /// writes the node's own and stops the inheritance.
-    private func textField(_ node: MRNGNode, _ key: String, _ inheritKey: String?, width: CGFloat) -> some View {
+    /// writes the node's own and stops the inheritance. As wide as its row lets it be.
+    private func textField(_ node: MRNGNode, _ key: String, _ inheritKey: String?) -> some View {
         TextField("", text: Binding(
             get: {
                 if let inheritKey, node.inherits(inheritKey) {
@@ -578,20 +606,22 @@ struct EditorSheet: View {
                 model.markDirty()
             }))
             .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.leading)
-            .frame(width: width)
+            // A grouped form draws a field that has a label, even an empty one, as a labelled
+            // row: the field in the right part of the row, its text aligned right.
+            .labelsHidden()
     }
 
-    /// A picker over an attribute that can be inherited. A value it has no label for —
-    /// written by a newer mRemoteNG — is listed as it is rather than shown as nothing.
+    /// A picker over an attribute that can be inherited, as wide as its longest choice, as in
+    /// Settings. A value it has no label for — written by a newer mRemoteNG — is listed as it
+    /// is rather than shown as nothing.
     private func pickerRow(_ label: String, _ node: MRNGNode, _ key: String, _ inheritKey: String,
-                           fallback: String, options: [PickerOption], width: CGFloat? = nil,
+                           fallback: String, options: [PickerOption], notes: [String?] = [],
                            pick: ((String) -> Void)? = nil) -> some View {
         let raw = (node.inherits(inheritKey) ? node.resolved(key, inheritKey: inheritKey) : node.attributes[key]) ?? ""
         let value = raw.isEmpty ? fallback : raw
         let all = options.contains { $0.value == value } ? options : options + [PickerOption(value, value)]
-        return row(label, node, inheritKey) {
-            let picker = Picker("", selection: Binding(
+        return row(label, node, inheritKey, notes: notes) {
+            Picker("", selection: Binding(
                 get: { value },
                 set: { picked in
                     if let pick { pick(picked); return }
@@ -603,19 +633,15 @@ struct EditorSheet: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            if let width {
-                picker.frame(width: width)
-            } else {
-                picker.fixedSize()
-            }
+            .fixedSize()
         }
     }
 
     /// A switch over a boolean attribute, stored as the "true"/"false" strings mRemoteNG writes.
     private func toggleRow(_ label: String, _ node: MRNGNode, _ key: String, _ inheritKey: String,
-                           fallback: Bool = false,
+                           fallback: Bool = false, notes: [String?] = [],
                            isOn: @escaping (String) -> Bool = { $0.trimmingCharacters(in: .whitespaces).lowercased() == "true" }) -> some View {
-        row(label, node, inheritKey) {
+        row(label, node, inheritKey, notes: notes) {
             Toggle("", isOn: Binding(
                 get: {
                     let raw = (node.inherits(inheritKey) ? node.resolved(key, inheritKey: inheritKey)
@@ -632,7 +658,7 @@ struct EditorSheet: View {
         }
     }
 
-    /// The small print under a group: only what the rows do not already say.
+    /// The small print under a row: only what the row does not already say.
     @ViewBuilder private func captions(_ lines: [String?]) -> some View {
         let shown = lines.compactMap { $0 }.filter { !$0.isEmpty }
         if !shown.isEmpty {
@@ -767,10 +793,12 @@ struct EditorSheet: View {
 
     // MARK: - Credentials
 
+    /// The field starts where the page's other fields do; the buttons after it make it the
+    /// shorter one.
     private func passwordRow(_ node: MRNGNode) -> some View {
         let inheriting = node.inherits("InheritPassword")
         // Not greyed as a whole: an inherited password can still be shown and copied.
-        return row(t("Editor.Field.Password"), node, "InheritPassword", disablesControl: false,
+        return row(t("Editor.Field.Password"), node, "InheritPassword", fills: true, disablesControl: false,
                    onInheritChange: { loadPasswords(node) }) {
             HStack(spacing: 4) {
                 Group {
@@ -781,7 +809,7 @@ struct EditorSheet: View {
                     }
                 }
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 200)
+                .labelsHidden()
                 .disabled(inheriting)
                 .onChange(of: passwordPlain) { _, typed in
                     // Only what was typed or pasted. Filling the field from the file, and a
@@ -823,11 +851,11 @@ struct EditorSheet: View {
     }
 
     private func gatewayPasswordRow(_ node: MRNGNode) -> some View {
-        row(t("Editor.Field.Password"), node, "InheritRDGatewayPassword",
+        row(t("Editor.Field.Password"), node, "InheritRDGatewayPassword", fills: true,
             onInheritChange: { loadPasswords(node) }) {
             SecureField("", text: $gatewayPasswordPlain)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 200)
+                .labelsHidden()
                 .onChange(of: gatewayPasswordPlain) { _, typed in
                     // Same rules as the connection password: no write while inheriting or
                     // while the field is only being filled, and keep what is stored if
@@ -907,7 +935,9 @@ struct EditorSheet: View {
                     model.markDirty()
                 }),
             inheritedFrom: node.inheritSource(inheritKey)?.name,
-            chain: chain(node, inheritKey, nil))
+            chain: chain(node, inheritKey, nil)) {
+            onePasswordNotes(node, slot)
+        }
     }
 
     /// What is typed stays as typed. What is pasted may be 1Password's Copy Secret Reference,
@@ -918,8 +948,8 @@ struct EditorSheet: View {
         return pasted.text
     }
 
-    /// Under the rows of a 1Password source: what the other fields are for, and the password
-    /// that stayed behind in the file.
+    /// Under the Item row of a 1Password source: what the other fields are for, and the
+    /// password that stayed behind in the file.
     @ViewBuilder private func onePasswordNotes(_ node: MRNGNode, _ slot: ItemSlot) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(t("Editor.OnePasswordHint"))
@@ -982,6 +1012,7 @@ struct EditorSheet: View {
         guard let node else { return }
         snapshot = node.attributes
         dirtyAtOpen = model.dirty
+        savesAtOpen = model.saveCount
         loadPasswords(node)
     }
 
@@ -999,13 +1030,9 @@ struct EditorSheet: View {
         }
         if let node {
             node.attributes = snapshot
-            // Don't forcibly clear dirty if the doc was already dirty before we opened.
-            if !dirtyAtOpen {
-                // If we entered clean, restoring also restores the clean flag.
-                model.dirty = false
-            } else {
-                model.dirty = true
-            }
+            // Clean again only if it was clean at opening and nothing was written since:
+            // a save in between put the edits being discarded into the file.
+            model.dirty = dirtyAtOpen || model.saveCount != savesAtOpen
             model.treeVersion &+= 1
         }
         model.editorVisible = false
@@ -1036,40 +1063,93 @@ extension MRNGNode {
     }
 }
 
-/// One row of an editor page: the label, with the folder an inherited value comes from
-/// under it; then the control; then the chain, or room for one, so that the controls of a
-/// page line up on the right.
-struct EditorRowLayout<Control: View>: View {
+extension EnvironmentValues {
+    /// How wide the labels of a page's text-field rows are drawn: as wide as the longest of
+    /// them, so that every field of the page starts in the same place.
+    @Entry var editorLabelColumn: CGFloat = 0
+    /// Whether the rows of a page end in a chain or room for one. Not for a node at the top
+    /// of the tree, which has nothing to inherit from.
+    @Entry var editorChainColumn = true
+}
+
+extension View {
+    /// Starts the text fields of the editor rows inside after the longest of these labels,
+    /// measured in the font a form row draws them in.
+    func editorFieldLabels(_ labels: [String]) -> some View {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let widest = labels.map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+        return environment(\.editorLabelColumn, widest)
+    }
+}
+
+extension VerticalAlignment {
+    private enum EditorFirstLine: AlignmentID {
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[VerticalAlignment.center] }
+    }
+
+    /// The middle of a row's first line. A control of more than one line marks its first one
+    /// (the Item field, with Choose and Check under it), and the label and the chain stay
+    /// level with that.
+    static let editorFirstLine = VerticalAlignment(EditorFirstLine.self)
+}
+
+/// One row of an editor page: the label, then the control, then the chain or room for one,
+/// so that the controls of a page line up on the right. A text field takes the rest of the
+/// row after the page's label column; any other control keeps its own size, on the right.
+/// Under the row, the folder an inherited value comes from, then the row's small print.
+struct EditorRowLayout<Control: View, Notes: View>: View {
     let label: String
     let inheritedFrom: String?
     let chain: InheritChain?
+    /// The control is a text field, drawn from the label column to the chain.
+    let fills: Bool
     let control: Control
+    let notes: Notes
 
-    init(label: String, inheritedFrom: String?, chain: InheritChain?, @ViewBuilder control: () -> Control) {
+    @Environment(\.editorLabelColumn) private var labelColumn
+    @Environment(\.editorChainColumn) private var chainColumn
+
+    init(label: String, inheritedFrom: String?, chain: InheritChain?, fills: Bool = false,
+         @ViewBuilder control: () -> Control, @ViewBuilder notes: () -> Notes) {
         self.label = label
         self.inheritedFrom = inheritedFrom
         self.chain = chain
+        self.fills = fills
         self.control = control()
+        self.notes = notes()
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(label)
+                HStack(alignment: .editorFirstLine, spacing: 10) {
+                    if fills {
+                        // Never narrower than its text, should a label measure short.
+                        Text(label)
+                            .fixedSize()
+                            .frame(minWidth: labelColumn, alignment: .leading)
+                        control
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(label)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 12)
+                        control
+                    }
+                    if let chain {
+                        chain
+                    } else if chainColumn {
+                        Color.clear.frame(width: InheritChain.width, height: 1)
+                    }
+                }
                 if let inheritedFrom {
                     Text(String(format: t("Editor.InheritedFrom"), inheritedFrom))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 12)
-            control
-            if let chain {
-                chain
-            } else {
-                Color.clear.frame(width: InheritChain.width, height: 1)
-            }
+            notes
         }
     }
 }

@@ -119,12 +119,13 @@
 "Context.Delete" = "Sil";
 "Context.Reconnect" = "Yeniden bağlan";
 "Context.Disconnect" = "Bağlantıyı kes";
+"Context.DisconnectOthers" = "Diğer sekmelerin bağlantısını kes";
 "Context.SendCtrlAltDel" = "Ctrl+Alt+Del Gönder";
-"Context.RenameTab" = "Sekmeyi yeniden adlandır...";
+"Context.RenameTab" = "Sekmeyi yeniden adlandır…";
 "Context.DuplicateTab" = "Sekmeyi çoğalt";
 "Context.CopyPassword" = "Parolayı kopyala";
-"Context.EditConnection" = "Bağlantıyı düzenle...";
-"Context.RevealInSidebar" = "KENAR ÇUBUĞUNDA GÖSTER";
+"Context.EditConnection" = "Bağlantıyı düzenle…";
+"Context.RevealInSidebar" = "Kenar çubuğunda göster";
 
 /* Sidebar search */
 "Search.Placeholder" = "Bağlantılarda ara";
@@ -439,6 +440,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "RDP.Reason.HostNotFound" = "Bu sunucu adı bulunamadı.";
 "RDP.Reason.Unreachable" = "Bilgisayar Uzak Masaüstü portunda yanıt vermedi — kapalı ya da bir güvenlik duvarı engelliyor.";
 "RDP.Reason.TLS" = "Bilgisayarla güvenli bağlantı kurulamadı.";
+"RDP.Reason.CertificateRejected" = "Bilgisayarın sertifikasına güvenilmediği için bağlantı durduruldu.";
 "RDP.Reason.Closed" = "Sunucu oturumu kapattı.";
 "RDP.Reason.ServerShutdown" = "Sunucu kapatılıyor.";
 "RDP.Reason.ServerReboot" = "Sunucu yeniden başlatılıyor. Tekrar açıldığında yeniden bağlanın.";

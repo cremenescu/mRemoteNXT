@@ -1,0 +1,46 @@
+# Area labels for pull requests from forks. The Labels workflow skips those, since a fork's
+# pull_request run only gets a read-only token. Once that run has finished, this one starts
+# from develop, with this repository's token, and labels the pull request from its list of
+# changed files read through the API. It never checks out or runs the fork's code: the
+# labeler reads .github/labeler.yml from develop, and the only value taken from the run is
+# the head commit SHA, used to find the pull request.
+name: Labels for forks
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] no checkout, nothing from the fork runs
+    workflows: [Labels]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: Area labels
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # workflow_run lists no pull request for a fork's run, so it is found by head commit.
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+            --json number,headRefOid --jq ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number")"
+          if [ -z "$number" ]; then
+            echo "No open pull request has head $HEAD_SHA; nothing to label."
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - if: steps.pr.outputs.number != ''
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          pr-number: ${{ steps.pr.outputs.number }}

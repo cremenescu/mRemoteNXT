@@ -122,12 +122,13 @@
 "Context.Delete" = "Delete";
 "Context.Reconnect" = "Reconnect";
 "Context.Disconnect" = "Disconnect";
+"Context.DisconnectOthers" = "Disconnect other tabs";
 "Context.SendCtrlAltDel" = "Send Ctrl+Alt+Del";
-"Context.RenameTab" = "Rename tab...";
+"Context.RenameTab" = "Rename tab…";
 "Context.DuplicateTab" = "Duplicate tab";
 "Context.CopyPassword" = "Copy password";
-"Context.EditConnection" = "Edit connection...";
-"Context.RevealInSidebar" = "GO TO IN SIDEBAR";
+"Context.EditConnection" = "Edit connection…";
+"Context.RevealInSidebar" = "Show in sidebar";
 
 /* Sidebar search */
 "Search.Placeholder" = "Search connections";
@@ -446,6 +447,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "RDP.Reason.HostNotFound" = "That host name could not be found.";
 "RDP.Reason.Unreachable" = "The computer did not answer on its Remote Desktop port — it is off, or a firewall is in the way.";
 "RDP.Reason.TLS" = "The secure connection to the computer could not be set up.";
+"RDP.Reason.CertificateRejected" = "The connection was stopped because the computer's certificate was not trusted.";
 "RDP.Reason.Closed" = "The server closed the session.";
 "RDP.Reason.NoPassword" = "The server asks for a password, and the connection has none.";
 "RDP.Reason.NoUser" = "The server asks for a user name, and the connection has none.";
@@ -467,7 +469,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "VNC.Reason.ProxyUnsupported" = "This connection goes through a proxy, set in mRemoteNG. mRemoteNXT does not support VNC proxies yet, and does not connect around it.";
 "Context.VNCScale" = "Scale to fit";
 "Context.VNCViewOnly" = "View only";
-"Context.ConnectionInfo" = "Connection Info…";
+"Context.ConnectionInfo" = "Connection info…";
 "Context.FullScreen" = "Full screen";
 "FullScreen.Away" = "In full screen";
 "FullScreen.AwayNote" = "This session has a Space of its own. ⌃⌘F there brings it back to this tab, and so does the button below.";
@@ -503,6 +505,10 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Editor.ExternalAppHint" = "Runs that External Tool with this connection's host, user, port and password, in a terminal tab.";
 "Settings.TabHoverPreview" = "Live preview when the pointer rests on a tab";
 "Settings.TabHoverPreviewNote" = "Shows a small live picture of a tab that is not on screen, after the pointer rests on it for a moment. It never takes the keyboard or a click.";
+"Settings.ReopenOpenConnection" = "Opening a connection that is already open";
+"Settings.ReopenOpenConnection.NewTab" = "Open a new tab";
+"Settings.ReopenOpenConnection.SwitchToTab" = "Switch to its tab";
+"Settings.ReopenOpenConnectionNote" = "Switching to its tab keeps a single session per connection. A second RDP logon as the same user takes the Windows session away from the first tab. Duplicate tab in the tab menu always opens a new tab.";
 
 /* 1Password */
 "OnePassword.Reading" = "Reading from 1Password…";
@@ -551,3 +557,25 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "telnet was not found. macOS no longer includes it; install it with Homebrew: brew install telnet. Then reconnect this tab.";
+
+/* RDP certificate verification */
+"Cert.GatewayTarget" = "the Remote Desktop Gateway %@";
+"Cert.NewTitle" = "Trust the certificate of %@ (%@)?";
+"Cert.NewBody" = "This Mac cannot verify who this computer is: its certificate was not issued by an authority this Mac trusts, or does not carry the name you connected to. That is usual for Windows computers on a local network. Compare the fingerprint with the one on the server before trusting it.";
+"Cert.ChangedTitle" = "The certificate of %@ (%@) HAS CHANGED";
+"Cert.ChangedBody" = "This computer presents a different certificate than the one you trusted before. That happens when Windows was reinstalled or its certificate renewed, but it is also exactly what someone intercepting the connection to read your password would cause. Do not go on unless you know why it changed.";
+"Cert.Details" = "Issued to: %@\nIssued by: %@\nValid: %@ – %@\nSHA-256: %@";
+"Cert.SelfSigned" = "The certificate is self-signed.";
+"Cert.PreviousFingerprint" = "Previously trusted SHA-256: %@";
+"Cert.TrustAndRemember" = "Trust and Connect";
+"Cert.ConnectOnce" = "Connect Once";
+"Cert.TrustNew" = "Trust the New Certificate";
+"Cert.Cancel" = "Cancel";
+"Settings.CertPolicy" = "RDP certificates";
+"Settings.CertPolicy.Ask" = "Ask when not trusted (recommended)";
+"Settings.CertPolicy.Strict" = "Refuse when not trusted";
+"Settings.CertPolicy.AcceptAll" = "Accept all without checking (insecure)";
+"Settings.CertPolicyNote" = "A certificate this Mac trusts, or one you accepted before, connects without asking. A connection whose Server Authentication is set to \"Don't connect if authentication fails\" is never accepted unseen: it asks even under \"Accept all\".";
+"Settings.CertPolicyInsecureNote" = "Anyone between this Mac and the server can pretend to be it and read the password you log on with. Use only on a network you fully control.";
+"Settings.CertRemembered" = "Remembered certificates: %d";
+"Settings.CertForget" = "Forget All";
