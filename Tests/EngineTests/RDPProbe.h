@@ -74,6 +74,16 @@ bool rdpprobe_authenticate(RDPCore *core, const char *reason, const char *user,
 void rdpprobe_shorten_reconnect_timing(int pauseMs, int settleMs);
 void rdpprobe_restore_reconnect_timing(void);
 
+// MARK: - The diagnostic log
+
+/// The size at which the diagnostic log rotates; 0 puts the app's 50 MB back.
+void rdpprobe_set_log_limit(long long bytes);
+/// One line through FreeRDP's logging (WLog), at INFO, the way the engine's own lines go.
+void rdpprobe_log(const char *text);
+/// The root logger's level (WLOG_TRACE 0 ... WLOG_OFF 6), so a test can put it back.
+uint32_t rdpprobe_log_level(void);
+void rdpprobe_set_log_level(uint32_t level);
+
 // MARK: - Why a session ended
 
 /// FreeRDP's error code for one of its names ("FREERDP_ERROR_LOGOFF_BY_USER"), UINT32_MAX

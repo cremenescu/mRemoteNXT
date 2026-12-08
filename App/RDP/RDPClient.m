@@ -345,6 +345,17 @@ static void core_onClipboardChannelClosed(void *ctx) {
     rdpcore_set_diagnostic_logging(enabled ? 1 : 0, directory.UTF8String);
 }
 
++ (BOOL)diagnosticLogBusy {
+    return rdpcore_diagnostic_log_busy() != 0;
+}
+
++ (void)whenDiagnosticLogIdleWithin:(NSTimeInterval)seconds then:(void (^)(void))done {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        rdpcore_diagnostic_log_wait_idle(seconds);
+        dispatch_async(dispatch_get_main_queue(), done);
+    });
+}
+
 + (void)initCrypto {
     // Point OpenSSL at the bundled legacy provider only if it's actually there
     // (packaged .app). In a plain dev build Frameworks has no legacy.dylib, so
