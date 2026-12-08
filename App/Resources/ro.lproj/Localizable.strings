@@ -104,12 +104,13 @@
 "Context.Delete" = "Sterge";
 "Context.Reconnect" = "Reconecteaza";
 "Context.Disconnect" = "Deconecteaza";
+"Context.DisconnectOthers" = "Deconecteaza celelalte taburi";
 "Context.SendCtrlAltDel" = "Trimite Ctrl+Alt+Del";
-"Context.RenameTab" = "Redenumeste tab...";
+"Context.RenameTab" = "Redenumeste tab…";
 "Context.DuplicateTab" = "Duplica tab";
 "Context.CopyPassword" = "Copiaza parola";
-"Context.EditConnection" = "Editeaza conexiunea...";
-"Context.RevealInSidebar" = "GO TO IN SIDEBAR";
+"Context.EditConnection" = "Editeaza conexiunea…";
+"Context.RevealInSidebar" = "Arata in sidebar";
 
 /* Cautare sidebar */
 "Search.Placeholder" = "Cauta conexiuni";

@@ -110,12 +110,13 @@
 "Context.Delete" = "Smazat";
 "Context.Reconnect" = "Připojit znovu";
 "Context.Disconnect" = "Odpojit";
+"Context.DisconnectOthers" = "Odpojit ostatní karty";
 "Context.SendCtrlAltDel" = "Poslat Ctrl+Alt+Del";
-"Context.RenameTab" = "Přejmenovat kartu...";
+"Context.RenameTab" = "Přejmenovat kartu…";
 "Context.DuplicateTab" = "Duplikovat kartu";
 "Context.CopyPassword" = "Kopírovat heslo";
-"Context.EditConnection" = "Upravit připojení...";
-"Context.RevealInSidebar" = "UKÁZAT V POSTRANNÍM PANELU";
+"Context.EditConnection" = "Upravit připojení…";
+"Context.RevealInSidebar" = "Ukázat v postranním panelu";
 
 /* Sidebar search */
 "Search.Placeholder" = "Hledat připojení";

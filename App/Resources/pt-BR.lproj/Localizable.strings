@@ -110,12 +110,13 @@
 "Context.Delete" = "Excluir";
 "Context.Reconnect" = "Reconectar";
 "Context.Disconnect" = "Desconectar";
+"Context.DisconnectOthers" = "Desconectar as outras abas";
 "Context.SendCtrlAltDel" = "Enviar Ctrl+Alt+Del";
-"Context.RenameTab" = "Renomear aba...";
+"Context.RenameTab" = "Renomear aba…";
 "Context.DuplicateTab" = "Duplicar aba";
 "Context.CopyPassword" = "Copiar senha";
-"Context.EditConnection" = "Editar conexão...";
-"Context.RevealInSidebar" = "IR ATÉ NA BARRA LATERAL";
+"Context.EditConnection" = "Editar conexão…";
+"Context.RevealInSidebar" = "Mostrar na barra lateral";
 
 /* Sidebar search */
 "Search.Placeholder" = "Buscar conexões";

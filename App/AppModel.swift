@@ -1392,6 +1392,16 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Every other tab of the session's panel closed, the way Disconnect closes one; the
+    /// kept tab comes to the front.
+    func closeOtherSessions(keeping session: Session) {
+        for other in sessions(inPanel: session.panel) where other.id != session.id {
+            closeSession(other.id)
+        }
+        selectedPanel = session.panel
+        selectedSessionID = session.id
+    }
+
     /// Reconnect: replace the session with a new one (fresh id) -> the view is
     /// recreated and the underlying process restarts.
     ///
