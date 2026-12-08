@@ -219,7 +219,8 @@ jobs:
 
   homebrew:
     # Always the tree that started the run (develop on the weekly run): the versions the
-    # next release is built with. Warns on pull requests, fails the weekly run.
+    # next release is built with. Only warns: the update is a deps/ pull request before
+    # the next release, not something to chase every week.
     name: Homebrew versions
     if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: ubuntu-latest
@@ -230,7 +231,7 @@ jobs:
           persist-credentials: false
 
       - name: Compare FreeRDP, OpenSSL and jpeg-turbo with Homebrew
-        run: scripts/check-homebrew-versions.sh ${{ github.event_name == 'schedule' && '--strict' || '' }}
+        run: scripts/check-homebrew-versions.sh
 
   links:
     # Links between the Markdown files of the tree that started the run, anchors included.
