@@ -174,6 +174,10 @@ final class AppModel: ObservableObject {
         didSet { saveExpanded() }
     }
     @Published var dirty = false
+    /// Successful saves so far. Discard in the connection editor compares it with the count
+    /// at opening: a file written in between holds what is being discarded, so the document
+    /// stays dirty instead of going back to clean.
+    private(set) var saveCount = 0
     @Published var treeVersion = 0
     /// Node id the sidebar should scroll to; consumed (reset to nil) by the list.
     @Published var scrollTarget: String?
@@ -393,6 +397,10 @@ final class AppModel: ObservableObject {
         // Never write out a file that is still locked: its passwords are encrypted with a
         // passphrase we haven't been given, and nothing here should touch it unattended.
         guard needsMasterPassword == nil else { return }
+        // Nor while the connection editor is open: what it holds can still be discarded,
+        // and a file written now would keep a new connection, or an edit, that Discard then
+        // takes back only in memory. The first tick after it closes saves it.
+        guard !editorVisible else { return }
         save()
     }
 
@@ -842,14 +850,15 @@ final class AppModel: ObservableObject {
 
     /// A connection just created, until its editor is closed. Discarding the editor takes
     /// the connection away again and leaves everything as it was before.
-    private var newConnection: (id: String, dirtyBefore: Bool, selectedBefore: String?, discarded: Bool)?
+    private var newConnection: (id: String, dirtyBefore: Bool, savesBefore: Int,
+                                selectedBefore: String?, discarded: Bool)?
 
     /// Adds a connection to the selected folder and opens its editor.
     func addConnection(type: String = "RDP") {
-        let before = (dirty, selectedNodeID)
+        let before = (dirty, saveCount, selectedNodeID)
         let node = MRNGNode.makeConnection(name: t("Connection.NewConnectionName"), protocolType: type)
         insertNew(node)
-        newConnection = (node.id, before.0, before.1, false)
+        newConnection = (node.id, before.0, before.1, before.2, false)
         editorVisible = true
     }
 
@@ -867,7 +876,9 @@ final class AppModel: ObservableObject {
         newConnection = nil
         guard new.discarded, let node = node(byID: new.id) else { return }
         deleteNode(node)
-        dirty = new.dirtyBefore
+        // Clean again only if nothing was written while it existed: otherwise the file
+        // still has it, and only another save takes it out.
+        dirty = new.dirtyBefore || saveCount != new.savesBefore
         selectedNodeID = new.selectedBefore
     }
 
@@ -1189,6 +1200,7 @@ final class AppModel: ObservableObject {
         do {
             try xml.write(to: url, atomically: true, encoding: .utf8)
             dirty = false
+            saveCount &+= 1
         } catch {
             loadError = String(format: t("Error.SaveFailed"), error.localizedDescription)
         }
@@ -1382,6 +1394,16 @@ final class AppModel: ObservableObject {
             selectedSessionID = next?.id
             selectedPanel = next?.panel
         }
+    }
+
+    /// Every other tab of the session's panel closed, the way Disconnect closes one; the
+    /// kept tab comes to the front.
+    func closeOtherSessions(keeping session: Session) {
+        for other in sessions(inPanel: session.panel) where other.id != session.id {
+            closeSession(other.id)
+        }
+        selectedPanel = session.panel
+        selectedSessionID = session.id
     }
 
     /// Reconnect: replace the session with a new one (fresh id) -> the view is

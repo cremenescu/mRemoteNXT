@@ -110,12 +110,13 @@
 "Context.Delete" = "Sil";
 "Context.Reconnect" = "Yeniden bağlan";
 "Context.Disconnect" = "Bağlantıyı kes";
+"Context.DisconnectOthers" = "Diğer sekmelerin bağlantısını kes";
 "Context.SendCtrlAltDel" = "Ctrl+Alt+Del Gönder";
-"Context.RenameTab" = "Sekmeyi yeniden adlandır...";
+"Context.RenameTab" = "Sekmeyi yeniden adlandır…";
 "Context.DuplicateTab" = "Sekmeyi çoğalt";
 "Context.CopyPassword" = "Parolayı kopyala";
-"Context.EditConnection" = "Bağlantıyı düzenle...";
-"Context.RevealInSidebar" = "KENAR ÇUBUĞUNDA GÖSTER";
+"Context.EditConnection" = "Bağlantıyı düzenle…";
+"Context.RevealInSidebar" = "Kenar çubuğunda göster";
 
 /* Sidebar search */
 "Search.Placeholder" = "Bağlantılarda ara";
