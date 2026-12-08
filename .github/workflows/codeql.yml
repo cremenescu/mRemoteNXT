@@ -16,7 +16,16 @@
 name: CodeQL
 
 on:
+  # On a pull request nothing runs until the maintainer adds the run-ci label: develop takes
+  # only pull requests that are up to date with it, so a run started when a pull request
+  # opens is wasted on every one but the first merged. The workflow does not start at all
+  # before the label is there, so the checks develop requires stay missing and the merge
+  # stays blocked. Labels added by workflows start nothing. Another label added by hand
+  # runs everything again while run-ci is there, and skips every job when it is not;
+  # CodeQL, skipped with them, then keeps the merge blocked through the code scanning
+  # rule. After Update branch, remove the label and add it again.
   pull_request:
+    types: [labeled]
   push:
     branches: [develop, main]
   schedule:
@@ -39,6 +48,7 @@ jobs:
   # workflow and the job id (.github/workflows/codeql.yml:analyze).
   analyze:
     name: Analyze C
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
@@ -76,6 +86,7 @@ jobs:
 
   analyze-swift:
     name: Analyze Swift
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
