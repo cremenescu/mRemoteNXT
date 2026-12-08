@@ -9,6 +9,7 @@
 | Interface language | System default | English, Czech, French, Polish, Brazilian Portuguese, Romanian or Turkish. It follows the system language unless you pick one, and switches without a restart. |
 | Reopen the same configuration files on launch | on | One window per file, as they were left. |
 | Reopen last session's connections on launch | on | |
+| Opening a connection that is already open | Open a new tab | Or switch to its tab, which keeps one session per connection: a second RDP logon as the same user takes the Windows session away from the first tab. **Duplicate tab** in the tab menu always opens a new tab. |
 | Show what's new after an update | on | The release notes, once per new version. |
 
 ## Appearance
@@ -83,6 +84,13 @@
 | Close tab on disconnect (RDP) | off | |
 | Reconnect automatically when disconnected from the server (RDP) | off | The tab waits until the server takes connections again, after a restart for example, and reconnects. Each tab can also turn it on or off where it shows the disconnect. |
 | Bring a tab that reconnected by itself to the front (RDP) | off | |
+
+### Certificates
+
+| Setting | Default | What it does |
+|---|---|---|
+| RDP certificates | Ask when not trusted | What happens when this Mac does not trust a server's certificate: ask, refuse, or accept it without checking. A certificate the Mac trusts, or one you trusted before, connects without asking. A connection whose Server Authentication is "Don't connect if authentication fails" is never accepted unseen: under Accept all it asks. |
+| Remembered certificates | | The certificates trusted with **Trust and Connect**, one per server and port. **Forget All** makes each of them ask again at its next connection. |
 
 ## VNC: Clipboard
 

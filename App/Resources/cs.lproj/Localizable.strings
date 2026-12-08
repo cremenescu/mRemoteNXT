@@ -49,9 +49,11 @@
 "Settings.Page.Passwords" = "Hesla";
 "Settings.Page.Terminal" = "Terminál";
 "Settings.Page.Disconnect" = "Odpojení";
+"Settings.Page.Certificates" = "Certifikáty";
 "Settings.Page.Clipboard" = "Schránka";
 "Settings.Page.RDPKeyboard" = "Klávesnice RDP";
 "Settings.Page.RDPDisconnect" = "Odpojení RDP";
+"Settings.Page.RDPCertificates" = "Certifikáty RDP";
 "Settings.Page.VNCClipboard" = "Schránka VNC";
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";

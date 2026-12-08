@@ -43,9 +43,11 @@
 "Settings.Page.Passwords" = "Parole";
 "Settings.Page.Terminal" = "Terminal";
 "Settings.Page.Disconnect" = "Deconectare";
+"Settings.Page.Certificates" = "Certificate";
 "Settings.Page.Clipboard" = "Clipboard";
 "Settings.Page.RDPKeyboard" = "Tastatura RDP";
 "Settings.Page.RDPDisconnect" = "Deconectare RDP";
+"Settings.Page.RDPCertificates" = "Certificate RDP";
 "Settings.Page.VNCClipboard" = "Clipboard VNC";
 "Settings.UIFontSize" = "Marime text interfata: %d";
 "Settings.TerminalFontSize" = "Marime text terminal: %d";

@@ -49,9 +49,11 @@
 "Settings.Page.Passwords" = "Mots de passe";
 "Settings.Page.Terminal" = "Terminal";
 "Settings.Page.Disconnect" = "Déconnexion";
+"Settings.Page.Certificates" = "Certificats";
 "Settings.Page.Clipboard" = "Presse-papiers";
 "Settings.Page.RDPKeyboard" = "Clavier RDP";
 "Settings.Page.RDPDisconnect" = "Déconnexion RDP";
+"Settings.Page.RDPCertificates" = "Certificats RDP";
 "Settings.Page.VNCClipboard" = "Presse-papiers VNC";
 "Settings.UIFontSize" = "Taille du texte de l'interface : %d";
 "Settings.TerminalFontSize" = "Taille du texte du terminal : %d";

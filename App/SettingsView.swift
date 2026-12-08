@@ -4,6 +4,7 @@
 
 import SwiftUI
 import AppKit
+import MRNGCore
 
 /// Settings, laid out like the connection editor: the app and the pages on the left, one
 /// page of grouped rows on the right.
@@ -23,7 +24,7 @@ struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
         case general, appearance, keyboard, saving, passwords
         case terminal
-        case rdpDisplay, rdpKeyboard, rdpLocal, rdpDisconnect
+        case rdpDisplay, rdpKeyboard, rdpLocal, rdpDisconnect, rdpCerts
         case vncClipboard
         case tools, advanced
         var id: String { rawValue }
@@ -39,6 +40,7 @@ struct SettingsView: View {
             case .rdpDisplay: return "display"
             case .rdpLocal: return "speaker.wave.2.fill"
             case .rdpDisconnect: return "arrow.triangle.2.circlepath"
+            case .rdpCerts: return "checkmark.shield.fill"
             case .vncClipboard: return "clipboard.fill"
             case .tools: return "wrench.and.screwdriver.fill"
             case .advanced: return "slider.horizontal.3"
@@ -49,7 +51,7 @@ struct SettingsView: View {
         var tint: Color {
             switch self {
             case .general, .tools: return Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
-            case .appearance: return Color(red: 0x00 / 255, green: 0x7A / 255, blue: 0xFF / 255)
+            case .appearance, .rdpCerts: return Color(red: 0x00 / 255, green: 0x7A / 255, blue: 0xFF / 255)
             case .keyboard, .rdpKeyboard, .advanced: return Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
             case .saving: return Color(red: 0x30 / 255, green: 0xB0 / 255, blue: 0xC7 / 255)
             case .passwords: return Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
@@ -73,6 +75,7 @@ struct SettingsView: View {
             case .rdpDisplay: return t("Editor.Display")
             case .rdpLocal: return t("Editor.Page.LocalResources")
             case .rdpDisconnect: return t("Settings.Page.Disconnect")
+            case .rdpCerts: return t("Settings.Page.Certificates")
             case .vncClipboard: return t("Settings.Page.Clipboard")
             case .tools: return t("Settings.Tools")
             case .advanced: return t("Editor.Category.Advanced")
@@ -86,6 +89,7 @@ struct SettingsView: View {
             case .rdpKeyboard: return t("Settings.Page.RDPKeyboard")
             case .rdpLocal: return t("Editor.Page.RDPLocalResources")
             case .rdpDisconnect: return t("Settings.Page.RDPDisconnect")
+            case .rdpCerts: return t("Settings.Page.RDPCertificates")
             case .vncClipboard: return t("Settings.Page.VNCClipboard")
             default: return label
             }
@@ -102,7 +106,7 @@ struct SettingsView: View {
     private static let lines: [SidebarLine] = [
         .page(.general), .page(.appearance), .page(.keyboard), .page(.saving), .page(.passwords),
         .heading("SSH · Telnet"), .page(.terminal),
-        .heading("RDP"), .page(.rdpDisplay), .page(.rdpKeyboard), .page(.rdpLocal), .page(.rdpDisconnect),
+        .heading("RDP"), .page(.rdpDisplay), .page(.rdpKeyboard), .page(.rdpLocal), .page(.rdpDisconnect), .page(.rdpCerts),
         .heading("VNC"), .page(.vncClipboard),
         .gap, .page(.tools), .page(.advanced),
     ]
@@ -194,6 +198,7 @@ struct SettingsView: View {
                 case .rdpKeyboard: rdpKeyboardPage
                 case .rdpLocal: rdpLocalPage
                 case .rdpDisconnect: rdpDisconnectPage
+                case .rdpCerts: rdpCertsPage
                 case .vncClipboard: vncClipboardPage
                 case .tools: toolsPage
                 case .advanced: advancedPage
@@ -222,6 +227,12 @@ struct SettingsView: View {
                 Toggle(t("Settings.RestoreWindows"), isOn: $prefs.restoreWindows)
             }
             Toggle(t("Settings.RestoreSessions"), isOn: $prefs.restoreSessions)
+            noted(t("Settings.ReopenOpenConnectionNote")) {
+                Picker(t("Settings.ReopenOpenConnection"), selection: $prefs.reopenSwitchesToTab) {
+                    Text(t("Settings.ReopenOpenConnection.NewTab")).tag(false)
+                    Text(t("Settings.ReopenOpenConnection.SwitchToTab")).tag(true)
+                }
+            }
             noted(t("Settings.ShowWhatsNewNote")) {
                 Toggle(t("Settings.ShowWhatsNew"), isOn: $prefs.showWhatsNewAfterUpdate)
             }
@@ -387,6 +398,24 @@ struct SettingsView: View {
         }
     }
 
+    @ViewBuilder private var rdpCertsPage: some View {
+        Section {
+            // The note turns red under Accept all, which is why it is not noted().
+            VStack(alignment: .leading, spacing: 4) {
+                Picker(t("Settings.CertPolicy"), selection: $prefs.rdpServerVerification) {
+                    Text(t("Settings.CertPolicy.Ask")).tag("ask")
+                    Text(t("Settings.CertPolicy.Strict")).tag("strict")
+                    Text(t("Settings.CertPolicy.AcceptAll")).tag("acceptAll")
+                }
+                Text(t(prefs.rdpServerVerification == "acceptAll" ? "Settings.CertPolicyInsecureNote" : "Settings.CertPolicyNote"))
+                    .font(.caption)
+                    .foregroundStyle(prefs.rdpServerVerification == "acceptAll" ? .red : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            RememberedCertificatesRow()
+        }
+    }
+
     @ViewBuilder private var vncClipboardPage: some View {
         Section {
             noted(t("Settings.VNCClipboardNote")) {
@@ -511,5 +540,29 @@ struct SettingsView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// How many RDP certificates have been accepted, and a way to forget them all — after which
+/// every untrusted certificate is asked about again.
+private struct RememberedCertificatesRow: View {
+    @State private var count = RDPCertificateTrust.DefaultsStore.shared.count
+
+    var body: some View {
+        HStack {
+            Text(String(format: t("Settings.CertRemembered"), count))
+                .font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            Button(t("Settings.CertForget")) {
+                RDPCertificateTrust.DefaultsStore.shared.forgetAll()
+                count = 0
+            }
+            .disabled(count == 0)
+        }
+        // A certificate trusted while Settings is open counts too.
+        .onAppear { count = RDPCertificateTrust.DefaultsStore.shared.count }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            count = RDPCertificateTrust.DefaultsStore.shared.count
+        }
     }
 }

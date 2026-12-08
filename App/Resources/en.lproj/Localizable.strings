@@ -49,9 +49,11 @@
 "Settings.Page.Passwords" = "Passwords";
 "Settings.Page.Terminal" = "Terminal";
 "Settings.Page.Disconnect" = "Disconnect";
+"Settings.Page.Certificates" = "Certificates";
 "Settings.Page.Clipboard" = "Clipboard";
 "Settings.Page.RDPKeyboard" = "RDP keyboard";
 "Settings.Page.RDPDisconnect" = "RDP disconnect";
+"Settings.Page.RDPCertificates" = "RDP certificates";
 "Settings.Page.VNCClipboard" = "VNC clipboard";
 "Settings.UIFontSize" = "UI font size: %d";
 "Settings.TerminalFontSize" = "Terminal font size: %d";

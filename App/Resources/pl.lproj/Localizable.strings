@@ -49,9 +49,11 @@
 "Settings.Page.Passwords" = "Hasła";
 "Settings.Page.Terminal" = "Terminal";
 "Settings.Page.Disconnect" = "Rozłączenie";
+"Settings.Page.Certificates" = "Certyfikaty";
 "Settings.Page.Clipboard" = "Schowek";
 "Settings.Page.RDPKeyboard" = "Klawiatura RDP";
 "Settings.Page.RDPDisconnect" = "Rozłączenie RDP";
+"Settings.Page.RDPCertificates" = "Certyfikaty RDP";
 "Settings.Page.VNCClipboard" = "Schowek VNC";
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
