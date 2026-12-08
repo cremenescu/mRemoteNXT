@@ -40,6 +40,9 @@ struct Session: Identifiable {
     /// remote pixel per point, and whether it is only watched. nil = as the connection says.
     var vncFits: Bool? = nil
     var vncViewOnly: Bool? = nil
+    /// RDP, for this tab only: the "reconnect when available" checkbox as last set on the
+    /// disconnected tab, so it survives the reconnect. nil = as Settings says.
+    var rdpReconnectWhenAvailable: Bool? = nil
 
     enum LogonState: Equatable {
         case ready
@@ -298,6 +301,7 @@ final class AppModel: ObservableObject {
         get { prefs.closeTabOnDisconnect } set { prefs.closeTabOnDisconnect = newValue }
     }
     var tabHoverPreview: Bool { prefs.tabHoverPreview }
+    var rdpReconnectBringsTabToFront: Bool { prefs.rdpReconnectBringsTabToFront }
 
     /// The tab whose live preview is showing, and where the tab sits in the window.
     struct TabPreview: Equatable {
@@ -1406,7 +1410,9 @@ final class AppModel: ObservableObject {
     /// recreated and the underlying process restarts.
     ///
     /// `fromFile`: logons to take from the file although they are in 1Password.
-    func reconnect(_ session: Session, fromFile: Set<LogonPart> = []) {
+    /// select: bring the tab to the front. Off, the selection stays where it is, unless it
+    /// was this tab, which then keeps it under its new id.
+    func reconnect(_ session: Session, fromFile: Set<LogonPart> = [], select: Bool = true) {
         guard let idx = sessions.firstIndex(where: { $0.id == session.id }) else { return }
         // A session out in full screen goes back out once it is connected again.
         let wasOut = SessionFullScreen.isOut(session.id)
@@ -1426,12 +1432,15 @@ final class AppModel: ObservableObject {
         // The tab menu's VNC choices are the tab's, so they outlast a reconnect.
         fresh.vncFits = session.vncFits
         fresh.vncViewOnly = session.vncViewOnly
+        fresh.rdpReconnectWhenAvailable = session.rdpReconnectWhenAvailable
         fresh.fromFile = fromFile
         prepare(&fresh)
         endedSessions.remove(session.id)
         sessions[idx] = fresh
-        selectedSessionID = fresh.id
-        selectedPanel = fresh.panel
+        if select || selectedSessionID == session.id {
+            selectedSessionID = fresh.id
+            selectedPanel = fresh.panel
+        }
         startReading(fresh)
         if wasOut || opensInFullScreen(fresh) { SessionFullScreen.request(fresh.id, model: self) }
     }

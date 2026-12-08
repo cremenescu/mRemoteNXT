@@ -53,6 +53,9 @@
 "Settings.RowHeight" = "Výška řádku: %d";
 "Settings.ShowProtocol" = "Zobrazovat v seznamu typ protokolu (RDP/SSH)";
 "Settings.CloseTabOnDisconnect" = "Zavřít kartu při odpojení (RDP)";
+"Settings.RDPReconnectWhenAvailable" = "Po odpojení od serveru se připojit automaticky (RDP)";
+"Settings.RDPReconnectBringsTabToFront" = "Kartu, která se znovu připojila sama, přenést do popředí (RDP)";
+"Settings.RDPReconnectWhenAvailableNote" = "Odpojená karta počká, až server znovu přijímá připojení, třeba po restartu, a pak se připojí. Ne po odhlášení nebo odpojení z vaší strany ani při odmítnutém přihlášení či certifikátu. Každá karta to může zapnout nebo vypnout i sama tam, kde ukazuje odpojení.";
 "Settings.RestoreSessions" = "Při spuštění znovu otevřít připojení z minula";
 "Settings.Autosave" = "Ukládat změny automaticky";
 "Settings.AutosaveOff" = "Vypnuto";
@@ -413,6 +416,10 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.Interpolation.Sharp" = "Ostré pixely";
 "Settings.InterpolationNote" = "Záleží na tom jen tehdy, když se plocha vykresluje v jiné velikosti, než v jaké přichází — chytrá velikost, pevné rozlišení nebo vypnutá optimalizace pro Retina.";
 "RDP.Disconnected" = "Odpojeno.";
+"RDP.ReconnectNow" = "Připojit znovu";
+"RDP.ReconnectWhenAvailable" = "Připojit automaticky, až bude server dostupný";
+"RDP.WaitingForServer" = "Čekám, až %@ začne přijímat připojení…";
+"RDP.RetryingThroughGateway" = "Zkouším to znovu přes bránu každých %d sekund…";
 "RDP.Reconnecting" = "Spojení s %@ spadlo — připojuji se znovu…";
 "RDP.ReconnectingAttempt" = "Znovu se připojuji k %@ — pokus %d z %d…";
 "RDP.Reason.ByAdmin" = "Relaci ukončil server — správce nebo nástroj pro správu.";
