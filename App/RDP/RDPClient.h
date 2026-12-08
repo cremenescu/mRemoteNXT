@@ -62,6 +62,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Enable/disable FreeRDP diagnostic logging to <directory>/mRemoteNXT.log (DEBUG level).
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory;
 
+/// YES while a rotated diagnostic log is being gzipped in the background.
++ (BOOL)diagnosticLogBusy;
+
+/// Calls `done` on the main queue once no rotated log is being gzipped, or after `seconds`.
++ (void)whenDiagnosticLogIdleWithin:(NSTimeInterval)seconds then:(void (^)(void))done;
+
 /// One-time OpenSSL init: loads the legacy provider so NTLM (MD4) works against
 /// non-AD Windows hosts. Call once at app launch, before any connection.
 + (void)initCrypto;
