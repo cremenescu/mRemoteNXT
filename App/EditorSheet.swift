@@ -89,6 +89,7 @@ struct EditorSheet: View {
     /// Snapshot taken on open; used by the Discard button.
     @State private var snapshot: [String: String] = [:]
     @State private var dirtyAtOpen = false
+    @State private var savesAtOpen = 0
     @State private var passwordPlain = ""
     @State private var passwordRevealed = false
     @State private var gatewayPasswordPlain = ""
@@ -1016,6 +1017,7 @@ struct EditorSheet: View {
         guard let node else { return }
         snapshot = node.attributes
         dirtyAtOpen = model.dirty
+        savesAtOpen = model.saveCount
         loadPasswords(node)
     }
 
@@ -1033,13 +1035,9 @@ struct EditorSheet: View {
         }
         if let node {
             node.attributes = snapshot
-            // Don't forcibly clear dirty if the doc was already dirty before we opened.
-            if !dirtyAtOpen {
-                // If we entered clean, restoring also restores the clean flag.
-                model.dirty = false
-            } else {
-                model.dirty = true
-            }
+            // Clean again only if it was clean at opening and nothing was written since:
+            // a save in between put the edits being discarded into the file.
+            model.dirty = dirtyAtOpen || model.saveCount != savesAtOpen
             model.treeVersion &+= 1
         }
         model.editorVisible = false
