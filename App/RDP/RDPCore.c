@@ -143,22 +143,24 @@ static void mrng_log_open(void) {
     diagLogBytes = (diagLogFile && fstat(fileno(diagLogFile), &st) == 0) ? st.st_size : 0;
 }
 
-// Writes src into the gzip file dst. False on any read or write error.
-static bool mrng_log_gzip(const char *src, const char *dst) {
-    FILE *in = fopen(src, "rb");
-    if (!in) return false;
+// Writes the open file in into the gzip file dst. False on any read or write error.
+static bool mrng_log_gzip(FILE *in, const char *dst) {
     gzFile out = gzopen(dst, "wb");
-    if (!out) {
-        fclose(in);
-        return false;
-    }
+    if (!out) return false;
     char buffer[64 * 1024];
     bool ok = true;
-    size_t n;
-    while (ok && (n = fread(buffer, 1, sizeof buffer, in)) > 0)
-        ok = gzwrite(out, buffer, (unsigned)n) == (int)n;
-    ok = ok && !ferror(in);
-    fclose(in);
+    for (;;) {
+        size_t n = fread(buffer, 1, sizeof buffer, in);
+        if (n > 0 && gzwrite(out, buffer, (unsigned)n) != (int)n) {
+            ok = false;
+            break;
+        }
+        // A short count is the end of the file or a read error: nothing more is read either way.
+        if (n < sizeof buffer) {
+            ok = !ferror(in);
+            break;
+        }
+    }
     return gzclose(out) == Z_OK && ok;
 }
 
@@ -176,9 +178,13 @@ static void mrng_log_compress(void *context) {
         mrng_log_path(stem, i, ".gz", gz, sizeof gz);
         mrng_log_path(stem, i, ".gz.part", part, sizeof part);
         unlink(part);
+        // Read, and dated, through the descriptor it was opened with, not looked up by name again.
+        FILE *in = fopen(plain, "rb");
+        if (!in) continue;
         struct stat st;
-        if (stat(plain, &st) != 0) continue;
-        if (mrng_log_gzip(plain, part)) {
+        bool ok = fstat(fileno(in), &st) == 0 && mrng_log_gzip(in, part);
+        fclose(in);
+        if (ok) {
             // The date stays the one of the last line in it, not the one of the compression.
             struct timespec times[2] = { st.st_atimespec, st.st_mtimespec };
             utimensat(AT_FDCWD, part, times, 0);
