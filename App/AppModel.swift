@@ -1275,7 +1275,11 @@ final class AppModel: ObservableObject {
         SessionFullScreen.leave(id)
     }
 
-    func connect(_ node: MRNGNode) {
+    /// `newTab`: always open another session, as the tab menu's Duplicate does. Otherwise a tab
+    /// of this connection that has died is reconnected, and a live one is brought forward when
+    /// Settings asks for it, the way mRemoteNG jumps to an open connection: a second RDP logon
+    /// as the same user takes the Windows session away from the first tab.
+    func connect(_ node: MRNGNode, newTab: Bool = false) {
         guard !node.isContainer else { return }
         // mRemoteNG's "external application": run the External Tool the connection names,
         // with the connection's macros. On Windows it may be docked into the tab; here it runs
@@ -1285,12 +1289,19 @@ final class AppModel: ObservableObject {
             return
         }
         // A tab of this connection that has died is brought back where it is, rather than
-        // opening a second one beside it. A live tab is left alone: opening again while one
-        // is connected still means another session.
+        // opening a second one beside it. A live tab is brought forward only if Settings says
+        // so; by default opening again means another session, beside the tab in use.
         let wanted = kind(for: node)
-        if let dead = sessions.first(where: { $0.node === node && $0.kind == wanted && endedSessions.contains($0.id) }) {
-            reconnect(dead)
-            return
+        if !newTab {
+            let mine = sessions.filter { $0.node === node && $0.kind == wanted && !$0.temporary }
+            if prefs.reopenSwitchesToTab, let live = mine.first(where: { !endedSessions.contains($0.id) }) {
+                showSession(live.id)
+                return
+            }
+            if let dead = mine.first(where: { endedSessions.contains($0.id) }) {
+                reconnect(dead)
+                return
+            }
         }
         let session = Session(title: node.name, kind: wanted, node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
@@ -1449,7 +1460,7 @@ final class AppModel: ObservableObject {
         if session.temporary {
             connectTemporary(session.node, password: session.password)
         } else {
-            connect(session.node)
+            connect(session.node, newTab: true)
         }
     }
 
@@ -1516,7 +1527,8 @@ final class AppModel: ObservableObject {
               state.file == file else { return }
         for item in state.items {
             guard let node = node(byID: item.nodeID), !node.isContainer else { continue }
-            if item.sftp { openSFTP(node) } else { connect(node) }
+            // Every saved tab comes back, two of one connection included.
+            if item.sftp { openSFTP(node) } else { connect(node, newTab: true) }
         }
         if let sn = state.selectedNodeID,
            let match = sessions.first(where: { $0.node.id == sn && ($0.kind == .sftp) == state.selectedSftp }) {

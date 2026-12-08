@@ -495,6 +495,10 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Editor.ExternalAppHint" = "Runs that External Tool with this connection's host, user, port and password, in a terminal tab.";
 "Settings.TabHoverPreview" = "Live preview when the pointer rests on a tab";
 "Settings.TabHoverPreviewNote" = "Shows a small live picture of a tab that is not on screen, after the pointer rests on it for a moment. It never takes the keyboard or a click.";
+"Settings.ReopenOpenConnection" = "Opening a connection that is already open";
+"Settings.ReopenOpenConnection.NewTab" = "Open a new tab";
+"Settings.ReopenOpenConnection.SwitchToTab" = "Switch to its tab";
+"Settings.ReopenOpenConnectionNote" = "Switching to its tab keeps a single session per connection. A second RDP logon as the same user takes the Windows session away from the first tab. Duplicate tab in the tab menu always opens a new tab.";
 
 /* 1Password */
 "OnePassword.Reading" = "Reading from 1Password…";

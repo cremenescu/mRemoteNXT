@@ -358,6 +358,15 @@ struct AppearanceSettings: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker(t("Settings.ReopenOpenConnection"), selection: $prefs.reopenSwitchesToTab) {
+                        Text(t("Settings.ReopenOpenConnection.NewTab")).tag(false)
+                        Text(t("Settings.ReopenOpenConnection.SwitchToTab")).tag(true)
+                    }
+                    Text(t("Settings.ReopenOpenConnectionNote"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Toggle(t("Settings.CloseTabOnDisconnect"), isOn: $prefs.closeTabOnDisconnect)
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle(t("Settings.RDPReconnectWhenAvailable"), isOn: $prefs.rdpReconnectWhenAvailable)
