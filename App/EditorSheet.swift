@@ -149,15 +149,10 @@ struct EditorSheet: View {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     switch line {
                     case .page(let p):
-                        SidebarPageButton(page: p, selected: p == selected) { page = p }
+                        SidebarPageButton(symbol: p.symbol, tint: p.tint, label: p.label,
+                                          selected: p == selected) { page = p }
                     case .heading(let text):
-                        Text(text)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 8)
-                            .padding(.top, 10)
-                            .padding(.bottom, 3)
+                        SidebarHeading(text: text)
                     case .gap:
                         Color.clear.frame(height: 10)
                     }
@@ -1202,8 +1197,11 @@ struct InheritChain: View {
 }
 
 /// A page in the sidebar: its symbol on a coloured square, as System Settings draws them.
-private struct SidebarPageButton: View {
-    let page: EditorSheet.Page
+/// The connection editor and Settings both list their pages this way.
+struct SidebarPageButton: View {
+    let symbol: String
+    let tint: Color
+    let label: String
     let selected: Bool
     let action: () -> Void
 
@@ -1212,12 +1210,12 @@ private struct SidebarPageButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: page.symbol)
+                Image(systemName: symbol)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 20, height: 20)
-                    .background(page.tint, in: RoundedRectangle(cornerRadius: 5))
-                Text(page.label)
+                    .background(tint, in: RoundedRectangle(cornerRadius: 5))
+                Text(label)
                     .lineLimit(1)
                     .foregroundStyle(selected ? Color.white : Color.primary)
                 Spacer(minLength: 0)
@@ -1231,6 +1229,21 @@ private struct SidebarPageButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+}
+
+/// A heading over a group of sidebar pages, such as the protocol they are for.
+struct SidebarHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8)
+            .padding(.top, 10)
+            .padding(.bottom, 3)
     }
 }
 

@@ -44,6 +44,17 @@
 "Settings.Appearance" = "Aparência";
 "Settings.Tools" = "Ferramentas externas";
 "Settings.Language" = "Idioma";
+"Settings.Page.Keyboard" = "Teclado";
+"Settings.Page.Saving" = "Salvamento";
+"Settings.Page.Passwords" = "Senhas";
+"Settings.Page.Terminal" = "Terminal";
+"Settings.Page.Disconnect" = "Desconexão";
+"Settings.Page.Certificates" = "Certificados";
+"Settings.Page.Clipboard" = "Área de transferência";
+"Settings.Page.RDPKeyboard" = "Teclado RDP";
+"Settings.Page.RDPDisconnect" = "Desconexão RDP";
+"Settings.Page.RDPCertificates" = "Certificados RDP";
+"Settings.Page.VNCClipboard" = "Área de transferência VNC";
 "Settings.UIFontSize" = "Tamanho da fonte da interface: %d";
 "Settings.TerminalFontSize" = "Tamanho da fonte do terminal: %d";
 "Settings.TerminalTheme" = "Tema do terminal";
@@ -492,7 +503,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "OnePassword.FailedTitle" = "Não foi possível ler do 1Password";
 "OnePassword.Retry" = "Tentar novamente";
 "OnePassword.UseFile" = "Usar a senha do arquivo";
-"OnePassword.Error.NotInstalled" = "O op, a ferramenta de linha de comando do 1Password, não foi encontrado. Ajustes › Aparência explica como instalá-lo.";
+"OnePassword.Error.NotInstalled" = "O op, a ferramenta de linha de comando do 1Password, não foi encontrado. A página Ajustes › Senhas explica como instalá-lo.";
 "OnePassword.Error.NoItem" = "A conexão não tem um item do 1Password. Escolha um no editor, em Credenciais.";
 "OnePassword.Error.BadReference" = "“%@” não indica um item do 1Password. A forma é op://cofre/item.";
 "OnePassword.Error.NotIntegrated" = "O op não alcança o 1Password. Verifique se o 1Password está aberto e se “Integrate with 1Password CLI” está ativado em Settings › Developer.";

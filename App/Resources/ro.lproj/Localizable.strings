@@ -38,6 +38,17 @@
 "Settings.Appearance" = "Aspect";
 "Settings.Tools" = "Unelte externe";
 "Settings.Language" = "Limba";
+"Settings.Page.Keyboard" = "Tastatura";
+"Settings.Page.Saving" = "Salvare";
+"Settings.Page.Passwords" = "Parole";
+"Settings.Page.Terminal" = "Terminal";
+"Settings.Page.Disconnect" = "Deconectare";
+"Settings.Page.Certificates" = "Certificate";
+"Settings.Page.Clipboard" = "Clipboard";
+"Settings.Page.RDPKeyboard" = "Tastatura RDP";
+"Settings.Page.RDPDisconnect" = "Deconectare RDP";
+"Settings.Page.RDPCertificates" = "Certificate RDP";
+"Settings.Page.VNCClipboard" = "Clipboard VNC";
 "Settings.UIFontSize" = "Marime text interfata: %d";
 "Settings.TerminalFontSize" = "Marime text terminal: %d";
 "Settings.TerminalTheme" = "Tema terminal";
@@ -497,6 +508,10 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Editor.ExternalAppHint" = "Ruleaza acel tool extern cu host-ul, userul, portul si parola conexiunii, intr-un tab de terminal.";
 "Settings.TabHoverPreview" = "Preview live cand cursorul sta pe un tab";
 "Settings.TabHoverPreviewNote" = "Arata o imagine mica, live, a unui tab care nu e pe ecran, dupa ce cursorul sta putin pe el. Nu ia niciodata tastatura sau click-ul.";
+"Settings.ReopenOpenConnection" = "Deschiderea unei conexiuni deja deschise";
+"Settings.ReopenOpenConnection.NewTab" = "Deschide un tab nou";
+"Settings.ReopenOpenConnection.SwitchToTab" = "Treci la tab-ul ei";
+"Settings.ReopenOpenConnectionNote" = "Trecerea la tab-ul ei pastreaza o singura sesiune pe conexiune. O a doua autentificare RDP cu acelasi utilizator ia sesiunea Windows de la primul tab. Duplica tab, din meniul tab-ului, deschide mereu un tab nou.";
 
 /* 1Password */
 "OnePassword.Reading" = "Se citeste din 1Password…";
@@ -504,7 +519,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "OnePassword.FailedTitle" = "Nu s-a putut citi din 1Password";
 "OnePassword.Retry" = "Incearca din nou";
 "OnePassword.UseFile" = "Foloseste parola din fisier";
-"OnePassword.Error.NotInstalled" = "Nu am gasit op, unealta de linie de comanda 1Password. Setari › Aspect spune cum se instaleaza.";
+"OnePassword.Error.NotInstalled" = "Nu am gasit op, unealta de linie de comanda 1Password. Pagina Setari › Parole spune cum se instaleaza.";
 "OnePassword.Error.NoItem" = "Conexiunea n-are un item 1Password. Alege unul in editor, la Credentiale.";
 "OnePassword.Error.BadReference" = "„%@” nu e un item 1Password. Forma e op://vault/item.";
 "OnePassword.Error.NotIntegrated" = "op nu ajunge la 1Password. Verifica daca 1Password e pornit si daca „Integrate with 1Password CLI” e activat in Settings › Developer.";

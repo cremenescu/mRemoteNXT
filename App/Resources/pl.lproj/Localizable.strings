@@ -44,6 +44,17 @@
 "Settings.Appearance" = "Wygląd";
 "Settings.Tools" = "Narzędzia zewnętrzne";
 "Settings.Language" = "Język";
+"Settings.Page.Keyboard" = "Klawiatura";
+"Settings.Page.Saving" = "Zapisywanie";
+"Settings.Page.Passwords" = "Hasła";
+"Settings.Page.Terminal" = "Terminal";
+"Settings.Page.Disconnect" = "Rozłączenie";
+"Settings.Page.Certificates" = "Certyfikaty";
+"Settings.Page.Clipboard" = "Schowek";
+"Settings.Page.RDPKeyboard" = "Klawiatura RDP";
+"Settings.Page.RDPDisconnect" = "Rozłączenie RDP";
+"Settings.Page.RDPCertificates" = "Certyfikaty RDP";
+"Settings.Page.VNCClipboard" = "Schowek VNC";
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
 "Settings.TerminalTheme" = "Motyw terminala";
@@ -492,7 +503,7 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "OnePassword.FailedTitle" = "Nie udało się odczytać z 1Password";
 "OnePassword.Retry" = "Spróbuj ponownie";
 "OnePassword.UseFile" = "Użyj hasła z pliku";
-"OnePassword.Error.NotInstalled" = "Nie znaleziono op, narzędzia wiersza poleceń 1Password. Ustawienia › Wygląd wyjaśnia, jak je zainstalować.";
+"OnePassword.Error.NotInstalled" = "Nie znaleziono op, narzędzia wiersza poleceń 1Password. Jak je zainstalować, wyjaśnia strona Ustawienia › Hasła.";
 "OnePassword.Error.NoItem" = "Połączenie nie ma elementu 1Password. Wybierz go w edytorze, w sekcji Dane logowania.";
 "OnePassword.Error.BadReference" = "„%@” nie wskazuje elementu 1Password. Właściwa postać to op://sejf/element.";
 "OnePassword.Error.NotIntegrated" = "op nie może połączyć się z 1Password. Sprawdź, czy 1Password działa i czy opcja „Integrate with 1Password CLI” jest włączona w jego ustawieniach, w sekcji Developer.";

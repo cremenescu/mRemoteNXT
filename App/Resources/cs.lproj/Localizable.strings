@@ -44,6 +44,17 @@
 "Settings.Appearance" = "Vzhled";
 "Settings.Tools" = "Externí nástroje";
 "Settings.Language" = "Jazyk";
+"Settings.Page.Keyboard" = "Klávesnice";
+"Settings.Page.Saving" = "Ukládání";
+"Settings.Page.Passwords" = "Hesla";
+"Settings.Page.Terminal" = "Terminál";
+"Settings.Page.Disconnect" = "Odpojení";
+"Settings.Page.Certificates" = "Certifikáty";
+"Settings.Page.Clipboard" = "Schránka";
+"Settings.Page.RDPKeyboard" = "Klávesnice RDP";
+"Settings.Page.RDPDisconnect" = "Odpojení RDP";
+"Settings.Page.RDPCertificates" = "Certifikáty RDP";
+"Settings.Page.VNCClipboard" = "Schránka VNC";
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
 "Settings.TerminalTheme" = "Motiv terminálu";
@@ -507,7 +518,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "OnePassword.FailedTitle" = "Z 1Password se nepodařilo číst";
 "OnePassword.Retry" = "Zkusit znovu";
 "OnePassword.UseFile" = "Použít heslo ze souboru";
-"OnePassword.Error.NotInstalled" = "op, nástroj příkazové řádky 1Password, nebyl nalezen. Jak ho nainstalovat, popisuje Nastavení › Vzhled.";
+"OnePassword.Error.NotInstalled" = "op, nástroj příkazové řádky 1Password, nebyl nalezen. Jak ho nainstalovat, popisuje stránka Nastavení › Hesla.";
 "OnePassword.Error.NoItem" = "Připojení nemá položku 1Password. Vyberte ji v editoru v části Přihlašovací údaje.";
 "OnePassword.Error.BadReference" = "„%@“ neoznačuje položku 1Password. Má mít tvar op://trezor/položka.";
 "OnePassword.Error.NotIntegrated" = "op se nemůže spojit s 1Password. Zkontrolujte, že 1Password běží a že je v jeho Settings › Developer zapnuto „Integrate with 1Password CLI“.";
