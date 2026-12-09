@@ -11,7 +11,7 @@
 "Toolbar.EditSelected" = "Kenar çubuğunda seçili bağlantının tüm özelliklerini düzenle";
 "QuickConnect.Title" = "Hızlı bağlantı";
 "QuickConnect.Placeholder" = "Hızlı bağlantı: sunucu[:port]";
-"QuickConnect.Help" = "Bir sunucu yazın (isteğe bağlı kullanıcı@sunucu:port), protokolü seçmek için Return'e, yanında gösterilen protokolle bağlanmak için ⌘Return'e basın. Bağlantı kaydedilmez; ok daha önce yapılanları listeler.";
+"QuickConnect.Help" = "Bir sunucu yazın (isteğe bağlı kullanıcı@sunucu:port) ve bağlanmak için Return'e basın. Standart bir port protokolü seçer; aksi halde o adresle daha önce kullanılan ya da alanın yanında gösterilen protokol kullanılır. Orada bir protokol seçmek portunu doldurur. Bağlantı kaydedilmez; ok daha önce yapılanları listeler.";
 "QuickConnect.Protocol" = "Hızlı bağlantı protokolü";
 "QuickConnect.ClearHistory" = "Geçmişi temizle";
 "QuickConnect.NotSaved" = "Hızlı bağlantı: bağlantı yapılandırmanıza eklenmez.";

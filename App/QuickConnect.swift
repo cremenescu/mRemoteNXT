@@ -50,10 +50,12 @@ enum QuickConnectHistory {
 
 /// The toolbar's Quick Connect: a field for the host and, right after it, the protocol.
 ///
-/// Return opens a menu of the protocols, on the one the address will most likely want
-/// (a `ssh://` in front, the protocol it was used with before, or the one shown beside the
-/// field), so a second Return connects. ⌘Return connects at once with that protocol.
-/// The field's arrow lists the Quick Connects made before.
+/// Return connects at once, with the protocol QuickConnectAddress.protocolToConnect decides
+/// on: a scheme in front, a standard port, the protocol the address was used with before,
+/// or the one shown beside the field. Choosing a protocol beside the field, or an entry from
+/// the field's list of the Quick Connects made before, connects nothing: it sets the
+/// protocol and writes its standard port into the field, so the address shows where Return
+/// will go.
 struct QuickConnectBar: NSViewRepresentable {
     @EnvironmentObject var model: AppModel
 
@@ -78,7 +80,9 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
     private let picker = ProtocolButton(frame: .zero, pullsDown: true)
     private var currentProtocol = QuickConnectHistory.lastProtocol
     private var history: [QuickConnectHistoryEntry] = QuickConnectHistory.entries
-    private var keyMonitor: Any?
+    /// The port the last choice of a protocol wrote into the field, while it is still there.
+    /// The next choice replaces it; a port typed by hand stays.
+    private var filledPort: Int?
     private var historyObserver: NSObjectProtocol?
 
     init() {
@@ -117,31 +121,13 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     deinit {
-        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         if let historyObserver { NotificationCenter.default.removeObserver(historyObserver) }
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        if window == nil {
-            if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
-            keyMonitor = nil
-        } else if keyMonitor == nil {
-            // ⌘Return is caught before it reaches the field: a text field gets no
-            // insertNewline: for it, only a beep.
-            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self, self.isEditing(in: event.window), Self.isReturn(event),
-                      event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
-                else { return event }
-                self.connectNow()
-                return nil
-            }
-        }
     }
 
     // MARK: - Protocols
 
-    /// Shown on the button, ticked in its menu, and used by ⌘Return.
+    /// Shown on the button, ticked in its menu, and used by Return when neither the address
+    /// nor the history decides.
     private var selectedProtocol: String {
         get { currentProtocol }
         set {
@@ -197,16 +183,22 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: y), in: picker)
     }
 
-    /// Picking a protocol, even the one already ticked, connects when there is an address
-    /// in the field; otherwise it only becomes the protocol to connect with.
     @objc private func pickerChosen(_ item: NSMenuItem) {
         guard let proto = item.representedObject as? String else { return }
-        if QuickConnectAddress.parse(field.stringValue) != nil {
-            connect(with: proto)
-        } else {
-            selectedProtocol = proto
-            QuickConnectHistory.lastProtocol = proto
-        }
+        choose(proto, text: field.stringValue)
+    }
+
+    /// A protocol chosen beside the field or from the history: it becomes the protocol to
+    /// connect with, and `text` goes into the field without a scheme and with the protocol's
+    /// standard port when it has no port, or only one written in by an earlier choice.
+    /// Nothing connects.
+    private func choose(_ proto: String, text: String) {
+        selectedProtocol = proto
+        QuickConnectHistory.lastProtocol = proto
+        let port = QuickConnectAddress.parse(text)?.port
+        guard let newText = QuickConnectAddress.text(text, choosing: proto, filledPort: filledPort) else { return }
+        if port == nil || port == filledPort { filledPort = MRNGNode.defaultPort(for: proto) }
+        field.stringValue = newText
     }
 
     @objc private func clearHistory() {
@@ -215,60 +207,12 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
 
     // MARK: - Connecting
 
-    /// The protocol the typed text most likely wants.
-    private func likelyProtocol(for text: String) -> String {
-        if let p = QuickConnectAddress.parse(text)?.protocolType { return p }
-        let typed = text.trimmingCharacters(in: .whitespaces).lowercased()
-        if let used = history.first(where: { $0.address.lowercased() == typed }) { return used.protocolType }
-        return selectedProtocol
-    }
-
-    /// Return: the protocols, in a menu under the field.
-    private func showProtocolMenu() {
-        let text = field.stringValue
-        guard QuickConnectAddress.parse(text) != nil else { NSSound.beep(); return }
-        let likely = likelyProtocol(for: text)
-        let menu = NSMenu()
-        var highlighted: NSMenuItem?
-        for proto in QuickConnectAddress.protocols {
-            let item = protocolItem(proto, action: #selector(protocolChosen(_:)))
-            if proto == likely { item.state = .on; highlighted = item }
-            menu.addItem(item)
-        }
-        // Whole, below the field. Positioned on the likely item instead, the menu had to
-        // scroll near the top of the screen to show the ones above it. The likely one is
-        // highlighted by moving down to it once the menu is up, so Return takes it.
-        if let highlighted, let index = menu.items.firstIndex(of: highlighted) {
-            RunLoop.main.perform(inModes: [.eventTracking]) {
-                for _ in 0...index { Self.postKey(NSDownArrowFunctionKey, code: 125) }
-            }
-        }
-        let y = field.isFlipped ? field.bounds.maxY + 4 : field.bounds.minY - 4
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: y), in: field)
-    }
-
-    /// A key press, as the open menu would get it from the keyboard.
-    private static func postKey(_ key: Int, code: UInt16) {
-        let chars = String(Character(UnicodeScalar(UInt16(key))!))
-        for type in [NSEvent.EventType.keyDown, .keyUp] {
-            if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
-                                            timestamp: ProcessInfo.processInfo.systemUptime,
-                                            windowNumber: 0, context: nil, characters: chars,
-                                            charactersIgnoringModifiers: chars, isARepeat: false,
-                                            keyCode: code) {
-                NSApp.postEvent(event, atStart: false)
-            }
-        }
-    }
-
-    @objc private func protocolChosen(_ item: NSMenuItem) {
-        guard let proto = item.representedObject as? String else { return }
-        connect(with: proto)
-    }
-
-    /// ⌘Return.
+    /// Return: connect, with the protocol the address, the history or the button decides on.
     private func connectNow() {
-        connect(with: likelyProtocol(for: field.stringValue))
+        guard let proto = QuickConnectAddress.protocolToConnect(field.stringValue, history: history,
+                                                                 shown: selectedProtocol)
+        else { NSSound.beep(); return }
+        connect(with: proto)
     }
 
     private func connect(with proto: String) {
@@ -278,6 +222,7 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
         model.quickConnect(field.stringValue, protocolType: proto, in: window) { [weak self] connected in
             guard connected, let self else { return }
             self.field.stringValue = ""
+            self.filledPort = nil
             // The new tab takes the keyboard.
             self.window?.makeFirstResponder(nil)
         }
@@ -285,23 +230,10 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
 
     // MARK: - Keys
 
-    private static func isReturn(_ event: NSEvent) -> Bool {
-        event.keyCode == 36 || event.keyCode == 76 // Return, keypad Enter
-    }
-
-    private func isEditing(in window: NSWindow?) -> Bool {
-        guard let window, window === self.window, let editor = field.currentEditor() else { return false }
-        return window.firstResponder === editor
-    }
-
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
-            if NSApp.currentEvent?.modifierFlags.contains(.command) == true {
-                connectNow()
-            } else {
-                showProtocolMenu()
-            }
+            connectNow()
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             // Esc: empty the field, or leave it when it is empty already.
@@ -310,6 +242,11 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
         default:
             return false
         }
+    }
+
+    /// A port changed by hand is a typed one from then on.
+    func controlTextDidChange(_ notification: Notification) {
+        if QuickConnectAddress.parse(field.stringValue)?.port != filledPort { filledPort = nil }
     }
 
     // MARK: - History (the field's own list)
@@ -343,11 +280,18 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
         return nil
     }
 
-    /// Picking from the list shows that entry's protocol beside the field.
+    /// Picking from the list chooses that entry's protocol, as the button beside the field
+    /// does, and connects nothing.
     func comboBoxSelectionDidChange(_ notification: Notification) {
         let i = field.indexOfSelectedItem
         guard history.indices.contains(i) else { return }
-        selectedProtocol = history[i].protocolType
+        let entry = history[i]
+        // The combo box writes the entry's own text into the field after telling us.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.filledPort = nil
+            self.choose(entry.protocolType, text: entry.address)
+        }
     }
 }
 

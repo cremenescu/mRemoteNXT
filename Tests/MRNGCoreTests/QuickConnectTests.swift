@@ -82,4 +82,53 @@ final class QuickConnectTests: XCTestCase {
         XCTAssertEqual(many.count, 20)
         XCTAssertEqual(many.first?.address, "h29")
     }
+
+    func testStandardPorts() {
+        let ports = ["RDP": 3389, "VNC": 5900, "SSH2": 22, "Telnet": 23, "HTTP": 80, "HTTPS": 443]
+        for (proto, port) in ports {
+            XCTAssertEqual(QuickConnectAddress.protocolType(forPort: port), proto)
+        }
+        XCTAssertNil(QuickConnectAddress.protocolType(forPort: 2222))
+    }
+
+    func testProtocolToConnect() {
+        let history = [QuickConnectHistoryEntry(address: "box:2222", protocolType: "SSH2"),
+                       QuickConnectHistoryEntry(address: "root@web:22", protocolType: "SSH2"),
+                       QuickConnectHistoryEntry(address: "web:5900", protocolType: "VNC")]
+        func pick(_ s: String) -> String? {
+            QuickConnectAddress.protocolToConnect(s, history: history, shown: "RDP")
+        }
+        // 1. A scheme wins, even over a standard port of another protocol.
+        XCTAssertEqual(pick("telnet://box:22"), "Telnet")
+        // 2. A standard port, even over the history.
+        XCTAssertEqual(pick("web:3389"), "RDP")
+        XCTAssertEqual(pick("10.0.0.5:5900"), "VNC")
+        XCTAssertEqual(pick("10.0.0.5:443"), "HTTPS")
+        // 3. The history: the same address, or the same host when no port is typed.
+        XCTAssertEqual(pick("BOX:2222"), "SSH2")
+        XCTAssertEqual(pick("web"), "VNC")
+        XCTAssertEqual(pick("box"), "SSH2")
+        XCTAssertEqual(pick("root@web"), "SSH2")
+        // ...and failing that, the protocol shown beside the field.
+        XCTAssertEqual(pick("box:2223"), "RDP")
+        XCTAssertEqual(pick("other"), "RDP")
+        XCTAssertNil(pick(""))
+    }
+
+    func testChoosingAProtocolFillsThePort() {
+        func choose(_ s: String, _ p: String, filled: Int? = nil) -> String? {
+            QuickConnectAddress.text(s, choosing: p, filledPort: filled)
+        }
+        XCTAssertEqual(choose("10.0.0.5", "RDP"), "10.0.0.5:3389")
+        XCTAssertEqual(choose("root@box", "SSH2"), "root@box:22")
+        XCTAssertEqual(choose("fe80::1", "VNC"), "[fe80::1]:5900")
+        // A port written in by an earlier choice is replaced...
+        XCTAssertEqual(choose("10.0.0.5:3389", "VNC", filled: 3389), "10.0.0.5:5900")
+        // ...one typed is left alone.
+        XCTAssertEqual(choose("10.0.0.5:3390", "VNC"), "10.0.0.5:3390")
+        XCTAssertEqual(choose("10.0.0.5:3389", "VNC"), "10.0.0.5:3389")
+        // The scheme goes: the button says the protocol now.
+        XCTAssertEqual(choose("ssh2://root@box:2222", "SSH2"), "root@box:2222")
+        XCTAssertNil(choose("", "RDP"))
+    }
 }

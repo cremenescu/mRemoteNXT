@@ -79,6 +79,53 @@ public struct QuickConnectAddress: Equatable {
         return protocols.first { $0.lowercased() == s }
     }
 
+    /// The protocol a standard port stands for: 3389 RDP, 5900 VNC, 22 SSH2, 23 Telnet,
+    /// 80 HTTP, 443 HTTPS. nil for any other port.
+    public static func protocolType(forPort port: Int) -> String? {
+        protocols.first { MRNGNode.defaultPort(for: $0) == port }
+    }
+
+    /// The protocol Return connects with, decided in this order: a scheme in front of the
+    /// address, then a standard port, then the protocol the address was last used with in
+    /// `history` (newest first), and failing that `shown`, the one beside the field.
+    /// nil when the text is not an address.
+    public static func protocolToConnect(_ text: String, history: [QuickConnectHistoryEntry],
+                                         shown: String) -> String? {
+        guard let address = parse(text) else { return nil }
+        if let p = address.protocolType { return p }
+        if let port = address.port, let p = protocolType(forPort: port) { return p }
+        if let p = address.lastUsedProtocol(in: history) { return p }
+        return shown
+    }
+
+    /// The protocol of the newest history entry for this address. Without a port typed, an
+    /// entry for the same host with any port counts too: the port in it is usually the one
+    /// choosing its protocol wrote into the field.
+    public func lastUsedProtocol(in history: [QuickConnectHistoryEntry]) -> String? {
+        let typed = withoutProtocol.lowercased()
+        if let entry = history.first(where: { $0.address.lowercased() == typed }) {
+            return entry.protocolType
+        }
+        guard port == nil else { return nil }
+        return history.first { entry in
+            guard let other = QuickConnectAddress.parse(entry.address) else { return false }
+            return other.host.lowercased() == host.lowercased()
+                && other.user.lowercased() == user.lowercased()
+        }?.protocolType
+    }
+
+    /// The field's text once `protocolType` is chosen beside it: without a scheme in front
+    /// (the button says the protocol now), and with the protocol's standard port when no
+    /// port is typed. A typed port stays; `filledPort`, a port written in by an earlier
+    /// choice, is replaced by the new protocol's. nil when the text is not an address.
+    public static func text(_ text: String, choosing protocolType: String, filledPort: Int?) -> String? {
+        guard var address = parse(text) else { return nil }
+        if address.port == nil || address.port == filledPort {
+            address.port = MRNGNode.defaultPort(for: protocolType)
+        }
+        return address.withoutProtocol
+    }
+
     /// The picture from mRemoteNG's icon set that stands for a protocol. The set has none
     /// for VNC, so VNC gets the workstation it usually shows.
     public static func iconName(for protocolType: String) -> String {

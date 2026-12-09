@@ -11,7 +11,7 @@
 "Toolbar.EditSelected" = "Modifier toutes les propriétés de la connexion sélectionnée dans la barre latérale";
 "QuickConnect.Title" = "Connexion rapide";
 "QuickConnect.Placeholder" = "Connexion rapide : hôte[:port]";
-"QuickConnect.Help" = "Saisissez un hôte, éventuellement utilisateur@hôte:port, puis appuyez sur Retour pour choisir le protocole, ou ⌘Retour pour vous connecter avec le protocole affiché à côté. La connexion n’est pas enregistrée ; la flèche liste les précédentes.";
+"QuickConnect.Help" = "Saisissez un hôte, éventuellement utilisateur@hôte:port, puis appuyez sur Retour pour vous connecter. Un port standard choisit le protocole ; sinon celui déjà utilisé avec cette adresse, ou celui affiché à côté du champ. Choisir un protocole à cet endroit remplit son port. La connexion n’est pas enregistrée ; la flèche liste les précédentes.";
 "QuickConnect.Protocol" = "Protocole de connexion rapide";
 "QuickConnect.ClearHistory" = "Effacer l’historique";
 "QuickConnect.NotSaved" = "Connexion rapide : la connexion n’est pas ajoutée à votre configuration.";

@@ -11,7 +11,7 @@
 "Toolbar.EditSelected" = "Edit all properties of the connection selected in the sidebar";
 "QuickConnect.Title" = "Quick connect";
 "QuickConnect.Placeholder" = "Quick connect: host[:port]";
-"QuickConnect.Help" = "Type a host, optionally user@host:port, then press Return to choose the protocol, or ⌘Return to connect with the protocol shown next to it. The connection is not saved; the arrow lists the ones made before.";
+"QuickConnect.Help" = "Type a host, optionally user@host:port, and press Return to connect. A standard port picks the protocol; otherwise the one used with that address before, or the one shown next to the field. Choosing a protocol there fills in its port. The connection is not saved; the arrow lists the ones made before.";
 "QuickConnect.Protocol" = "Quick connect protocol";
 "QuickConnect.ClearHistory" = "Clear history";
 "QuickConnect.NotSaved" = "Quick connect: the connection is not added to your configuration.";
