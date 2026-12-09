@@ -150,10 +150,14 @@
 }
 
 - (void)testLinesWrittenWhileTheCompressorWorksAreNeitherLostNorRepeated {
-    // No waiting here: a full file goes on growing until the compressor is done with the
-    // last one, and rotates at the first line after that.
     rdpprobe_set_log_limit(1000);
     rdpcore_set_diagnostic_logging(1, _dir.fileSystemRepresentation);
+    // Turning the log on starts the compressor for whatever an earlier run left. With nothing
+    // to do it is soon idle, but on a busy machine it may not be done when all 300 lines are
+    // in, and then nothing rotates at all.
+    XCTAssertTrue(rdpcore_diagnostic_log_wait_idle(30));
+    // No waiting from here on: a full file goes on growing until the compressor is done with
+    // the last one, and rotates at the first line after that.
     for (int i = 0; i < 300; i++)
         rdpprobe_log([self entry:i].UTF8String);
     XCTAssertTrue(rdpcore_diagnostic_log_wait_idle(30));
@@ -172,6 +176,8 @@
     [rest removeObjectsInArray:names];
     XCTAssertEqualObjects(rest, @[]);
 
+    // The current file is empty when the last line written is the one that rotated it.
+    if ([self entriesIn:@"mRemoteNXT.log"].count == 0) [names removeLastObject];
     NSArray<NSNumber *> *all = [self allEntriesFrom:names];
     XCTAssertEqualObjects(all.lastObject, @299);
 }

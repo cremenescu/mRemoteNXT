@@ -168,7 +168,7 @@ struct EditorSheet: View {
     /// does not say.
     private func nodeCard(_ node: MRNGNode) -> some View {
         HStack(spacing: 10) {
-            NodeIconView(node: node, pixelated: true).frame(width: 32, height: 32)
+            NodeIconView(node: node).frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text(node.name).fontWeight(.semibold).lineLimit(1)
                 Text(metaLine(node))
@@ -680,7 +680,7 @@ struct EditorSheet: View {
         return Button { iconGridShown = true } label: {
             HStack(spacing: 6) {
                 if let img = IconLibrary.image(current) {
-                    Image(nsImage: img).resizable().interpolation(.none).frame(width: 16, height: 16)
+                    Image(nsImage: img).resizable().interpolation(.high).frame(width: 16, height: 16)
                 }
                 Text(current)
             }
@@ -1274,8 +1274,7 @@ private struct IconCell: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 if let img = IconLibrary.image(name) {
-                    // The set is drawn at 16 points: doubled pixel for pixel, not blurred.
-                    Image(nsImage: img).resizable().interpolation(.none).frame(width: 32, height: 32)
+                    Image(nsImage: img).resizable().interpolation(.high).frame(width: 32, height: 32)
                 }
                 Text(name)
                     .font(.system(size: 9.5))

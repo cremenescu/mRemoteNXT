@@ -1,0 +1,13 @@
+PuTTY's own icon, for the PuTTY connection icon above 16 pixels.
+
+mkicon.py is PuTTY's icons/mkicon.py as it is, from commit 2ec2b796ed24 of
+git://git.tartarus.org/simon/putty.git (mirrored at https://github.com/github/putty).
+LICENCE is PuTTY's licence, the MIT licence; it is also in NOTICE.
+
+putty-32.png, putty-64.png and putty-128.png are what it draws, in true colour:
+
+    python3 -I mkicon.py -T putty_icon 32 putty-32.pam    # and 64, 128
+
+It writes PAM files, which were converted to PNG without other changes.
+scripts/render-icons.swift then puts them in App/Resources/Icons/PuTTY.tiff, beside
+mRemoteNG's 16-pixel original.

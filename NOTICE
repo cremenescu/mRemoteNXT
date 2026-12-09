@@ -123,6 +123,67 @@ This product includes or links to third-party software:
    encoding.
    This software is based in part on the work of the Independent JPEG Group.
 ================================================================================
+7. Tux, the Linux penguin
+   Source: https://commons.wikimedia.org/wiki/File:Tux.svg
+   Drawn by Larry Ewing <lewing@isc.tamu.edu> with The GIMP, vectorised by
+   Simon Budig, SVG by Garrett LeSage (https://github.com/garrett/Tux).
+   The Linux icon above 16 pixels is drawn from scripts/icons-svg/Tux.svg by
+   scripts/render-icons.swift. Larry Ewing permits any use of the image provided
+   he and The GIMP are acknowledged. Simon Budig's terms, in full in
+   scripts/icons-svg/Tux-README:
+
+   These drawings are copyrighted by Larry Ewing and Simon Budig
+   (penguin-variant.sk also by Anja Gerwinski), redistribution is free but
+   has to include this README/Copyright notice.
+
+   The use of these drawings is free.
+================================================================================
+8. PuTTY icon
+   Source: https://git.tartarus.org/?p=simon/putty.git (icons/mkicon.py)
+   Copyright (c) 1997-2020 Simon Tatham and the PuTTY authors listed below
+   License: MIT License (text below)
+   The PuTTY icon above 16 pixels is what PuTTY's icons/mkicon.py draws; the
+   script and the images are in scripts/icons-putty.
+
+   PuTTY is copyright 1997-2020 Simon Tatham.
+
+   Portions copyright Robert de Bath, Joris van Rantwijk, Delian
+   Delchev, Andreas Schultz, Jeroen Massar, Wez Furlong, Nicolas Barry,
+   Justin Bradford, Ben Harris, Malcolm Smith, Ahmad Khalifa, Markus
+   Kuhn, Colin Watson, Christopher Staite, Lorenz Diener, Christian
+   Brabandt, Jeff Smith, Pavel Kryukov, Maxim Kuznetsov, Svyatoslav
+   Kuzmich, Nico Williams, Viktor Dukhovni, Josh Dersch, Lars Brinkhoff,
+   and CORE SDI S.A.
+
+   Permission is hereby granted, free of charge, to any person
+   obtaining a copy of this software and associated documentation files
+   (the "Software"), to deal in the Software without restriction,
+   including without limitation the rights to use, copy, modify, merge,
+   publish, distribute, sublicense, and/or sell copies of the Software,
+   and to permit persons to whom the Software is furnished to do so,
+   subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be
+   included in all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NONINFRINGEMENT.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE
+   FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+   CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+   WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+================================================================================
+9. Windows flag (2002-2012)
+   Source: https://commons.wikimedia.org/wiki/File:Unofficial_Windows_logo_variant_-_2002%E2%80%932012_(Multicolored).svg
+   SVG by Codename Lisa, derived from the black version of the logo.
+   Wikimedia Commons assesses it as PD-textlogo: public domain, as too simple
+   for copyright protection.
+   The Windows icon above 16 pixels is drawn from scripts/icons-svg/Windows.svg,
+   the same file recoloured to the colours of mRemoteNG's 16-pixel Windows icon.
+   The Windows logo is a trademark of Microsoft Corporation, used here only to
+   name the connection type.
+================================================================================
 
 No affiliation with the mRemoteNG project. "mRemoteNG" is used only as a
 compatibility reference for the confCons.xml file format.
