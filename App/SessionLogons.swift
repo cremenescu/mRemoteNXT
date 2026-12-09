@@ -75,6 +75,7 @@ extension AppModel {
                     guard let self else { return }
                     let wanted = self.request(part, of: session)
                     if items[wanted.reference] == nil, wanted.takesKey,
+                       FileManager.default.fileExists(atPath: SSHAgentKey.onePasswordSocket.path),
                        let kept = OnePasswordKeys.shared.item(for: wanted.reference) {
                         items[wanted.reference] = kept
                         // Read again behind the connection, for the next one.

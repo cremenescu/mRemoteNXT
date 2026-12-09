@@ -108,8 +108,9 @@ final class OnePasswordNames {
 /// SSH Key items, kept without their private half: all a connection takes from one is the
 /// public key and the user name, neither secret, and reading them through op costs a couple of
 /// seconds on every connect. A kept item is used at once and read again behind the
-/// connection, so a change in 1Password is there from the next connect on. Items with a
-/// password are never kept.
+/// connection, so a change in 1Password is there from the next connect on. An item's password
+/// is never kept: a kept item is used only while the 1Password agent is on, when the key
+/// logs on without it (ssh still asks for a password if the server refuses the key).
 @MainActor
 final class OnePasswordKeys {
     static let shared = OnePasswordKeys()
@@ -135,7 +136,7 @@ final class OnePasswordKeys {
     func remember(_ item: OnePasswordItem, for reference: String) {
         guard let k = Self.key(reference) else { return }
         let c = item.credentials
-        let key: Key? = c.publicKey.isEmpty || !c.password.isEmpty ? nil
+        let key: Key? = c.publicKey.isEmpty ? nil
             : Key(title: item.title, vault: item.vaultName, username: c.username, publicKey: c.publicKey)
         guard keys[k] != key else { return }
         keys[k] = key
