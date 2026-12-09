@@ -4,8 +4,10 @@
 
 import AppKit
 
-/// mRemoteNG icon set (v1.76.20), bundled as PNG in Resources/.
-/// Names match the values of the `Icon` attribute in confCons.xml.
+/// mRemoteNG's icon set (v1.76.20), bundled in Resources/Icons as one TIFF per icon with
+/// 16, 32, 64 and 128 pixel versions, so it stays sharp at any size and on any screen.
+/// `scripts/render-icons.swift` draws them. Names match the values of the `Icon` attribute
+/// in confCons.xml.
 enum IconLibrary {
     static let names: [String] = [
         "Anti Virus", "Backup", "Build Server", "Database", "Domain Controller", "ESX",
@@ -15,12 +17,20 @@ enum IconLibrary {
         "Workstation", "mRemote", "mRemoteNG",
     ]
 
+    /// Values whose picture is another one's. mRemote and mRemoteNG show this app's own icon;
+    /// the value in confCons.xml stays as it is, so mRemoteNG on Windows still shows its own.
+    private static let pictures: [String: String] = [
+        "mRemote": "mRemoteNXT",
+        "mRemoteNG": "mRemoteNXT",
+    ]
+
     private static var cache: [String: NSImage] = [:]
 
     static func image(_ name: String) -> NSImage? {
         if name.isEmpty { return nil }
         if let cached = cache[name] { return cached }
-        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+        let picture = pictures[name] ?? name
+        guard let url = Bundle.main.url(forResource: picture, withExtension: "tiff"),
               let img = NSImage(contentsOf: url) else { return nil }
         cache[name] = img
         return img
