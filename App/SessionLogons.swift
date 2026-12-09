@@ -12,7 +12,8 @@ import MRNGCore
 extension AppModel {
     /// The session's logons that are in 1Password, in the order they are read.
     private func partsToRead(for session: Session) -> [LogonPart] {
-        guard !session.temporary else { return [] }
+        // A temporary connection reads 1Password only when Quick Connect gave it an item.
+        guard !session.temporary || session.node.usesOnePassword else { return [] }
         let node = session.node
         let usesLogon = switch session.kind {
         case .ssh, .sftp, .rdp, .vnc, .http: true

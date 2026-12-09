@@ -15,6 +15,8 @@
 "QuickConnect.Protocol" = "Protocolo da conexão rápida";
 "QuickConnect.ClearHistory" = "Limpar histórico";
 "QuickConnect.NotSaved" = "Conexão rápida: a conexão não é adicionada à sua configuração.";
+"QuickConnect.OnePassword" = "Login";
+"QuickConnect.OnePassword.Typed" = "Digitado";
 
 /* Menus */
 "Menu.About" = "Sobre mRemoteNXT";

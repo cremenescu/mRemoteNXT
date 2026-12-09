@@ -41,6 +41,20 @@ final class OnePasswordService: ObservableObject {
         return item
     }
 
+    /// The items op lists, without secrets, kept a few minutes so Quick Connect does not
+    /// ask op for the whole list on every connect.
+    private var listed: (items: [OnePasswordListedItem], at: Date)?
+
+    /// The items whose websites name `host`, best first (see OnePasswordMatch). Empty when op
+    /// is missing, not allowed, or fails: Quick Connect then asks for the logon as before.
+    func items(forHost host: String, port: Int?) async -> [OnePasswordMatch.Match] {
+        if listed == nil || Date().timeIntervalSince(listed!.at) > 300 {
+            guard let items = try? await cli().items() else { return [] }
+            listed = (items, Date())
+        }
+        return OnePasswordMatch.matches(listed?.items ?? [], host: host, port: port)
+    }
+
     func checkTool() async {
         askedShell = false
         do {

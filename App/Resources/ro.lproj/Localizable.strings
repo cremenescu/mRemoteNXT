@@ -15,6 +15,8 @@
 "QuickConnect.Protocol" = "Protocolul conectarii rapide";
 "QuickConnect.ClearHistory" = "Sterge istoricul";
 "QuickConnect.NotSaved" = "Conectare rapida: conexiunea nu se adauga in configuratie.";
+"QuickConnect.OnePassword" = "Logare";
+"QuickConnect.OnePassword.Typed" = "Scrisa de mana";
 
 /* Meniuri */
 "Menu.NewFile" = "Configuratie noua...";

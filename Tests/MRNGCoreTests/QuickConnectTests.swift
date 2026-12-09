@@ -131,4 +131,14 @@ final class QuickConnectTests: XCTestCase {
         XCTAssertEqual(choose("ssh2://root@box:2222", "SSH2"), "root@box:2222")
         XCTAssertNil(choose("", "RDP"))
     }
+
+    func testHistoryKeepsTheOnePasswordItem() throws {
+        // Entries saved before the item was kept still read.
+        let old = try JSONDecoder().decode([QuickConnectHistoryEntry].self,
+                                           from: Data(#"[{"address":"dc-01","protocolType":"RDP"}]"#.utf8))
+        XCTAssertNil(old[0].onePassword)
+        let entry = QuickConnectHistoryEntry(address: "dc-01", protocolType: "RDP", onePassword: "op://v/i")
+        let back = try JSONDecoder().decode(QuickConnectHistoryEntry.self, from: JSONEncoder().encode(entry))
+        XCTAssertEqual(back.onePassword, "op://v/i")
+    }
 }
