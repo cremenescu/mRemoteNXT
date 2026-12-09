@@ -259,6 +259,7 @@
 "Menu.CheckForUpdates" = "Caută actualizări…";
 "Menu.HelpWindow" = "Ajutor mRemoteNXT";
 "Menu.ViewOnGitHub" = "Vezi sursa pe GitHub";
+"Menu.Reddit" = "Vezi r/mRemoteNXT pe Reddit";
 "Menu.ReportIssue" = "Raporteaza o problema...";
 "Menu.EmailAuthor" = "Trimite email autorului";
 

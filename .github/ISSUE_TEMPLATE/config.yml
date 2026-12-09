@@ -3,6 +3,9 @@ contact_links:
   - name: Security vulnerability
     url: https://github.com/cremenescu/mRemoteNXT/security/advisories/new
     about: Please report security issues privately, NOT via public issues. See SECURITY.md.
+  - name: Questions and tips on Reddit
+    url: https://www.reddit.com/r/mRemoteNXT/
+    about: r/mRemoteNXT is the place for questions, tips and talk about the app. Bugs and feature requests go in an issue here.
   - name: General question or feedback
     url: mailto:razvan@cremenescu.ro
     about: Not sure if it's a bug? Just email me.

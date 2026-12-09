@@ -143,6 +143,9 @@ struct MRNGCommands: Commands {
             Button(t("Menu.ViewOnGitHub")) {
                 open("https://github.com/cremenescu/mRemoteNXT")
             }
+            Button(t("Menu.Reddit")) {
+                open("https://www.reddit.com/r/mRemoteNXT/")
+            }
             Button(t("Menu.ReportIssue")) {
                 open("https://github.com/cremenescu/mRemoteNXT/issues/new")
             }
