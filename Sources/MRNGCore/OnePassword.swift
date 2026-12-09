@@ -182,14 +182,18 @@ public struct OnePasswordListedItem: Identifiable, Equatable {
     public let category: String
     /// The line 1Password shows under the title, usually the user name.
     public let detail: String
+    /// The item's websites, as typed in 1Password; Quick Connect matches a host against them.
+    public var urls: [String] = []
 
     private struct Vault: Decodable { var id: String?; var name: String? }
+    private struct URLEntry: Decodable { var href: String? }
     private struct Payload: Decodable {
         var id: String
         var title: String?
         var vault: Vault?
         var category: String?
         var additional_information: String?
+        var urls: [URLEntry]?
         var state: String?
     }
 
@@ -204,7 +208,8 @@ public struct OnePasswordListedItem: Identifiable, Equatable {
                 let detail = $0.additional_information ?? ""
                 return OnePasswordListedItem(id: $0.id, title: $0.title ?? "", vaultID: $0.vault?.id ?? "",
                                              vaultName: $0.vault?.name ?? "", category: $0.category ?? "",
-                                             detail: detail == "—" || detail == "-" ? "" : detail)
+                                             detail: detail == "—" || detail == "-" ? "" : detail,
+                                             urls: ($0.urls ?? []).compactMap(\.href).filter { !$0.isEmpty })
             }
             .sorted { ($0.title.lowercased(), $0.vaultName.lowercased(), $0.id) < ($1.title.lowercased(), $1.vaultName.lowercased(), $1.id) }
     }
