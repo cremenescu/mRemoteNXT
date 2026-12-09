@@ -18,28 +18,40 @@ public enum OnePasswordMatch {
         return (normalized(host), parts.port)
     }
 
+    /// An item whose website names the host. `samePort`: the website names the port asked for,
+    /// or no port at all. When false it names the host with another port (a router's web
+    /// page on 9443 for an SSH connection): often the same account, but not certainly.
+    public struct Match: Equatable {
+        public let item: OnePasswordListedItem
+        public let samePort: Bool
+    }
+
     /// The items with a website on `host`, best first: those that also name `port`, then those
-    /// that name no port. A website with another port is a different service and is left out.
-    /// With `port` nil, every website on the host counts.
-    public static func items(_ items: [OnePasswordListedItem], host: String,
-                             port: Int?) -> [OnePasswordListedItem] {
+    /// that name no port, then those that name the host with another port. With `port` nil,
+    /// every website on the host counts as the same port.
+    public static func matches(_ items: [OnePasswordListedItem], host: String,
+                               port: Int?) -> [Match] {
         let wanted = normalized(host)
         guard !wanted.isEmpty else { return [] }
-        var exact: [OnePasswordListedItem] = [], hostOnly: [OnePasswordListedItem] = []
+        var tiers: [[OnePasswordListedItem]] = [[], [], []]
         for item in items {
             var rank: Int?
             for url in item.urls {
                 guard let named = hostAndPort(of: url), named.host == wanted else { continue }
-                if port == nil || named.port == port { rank = 0; break }
-                if named.port == nil { rank = 1 }
+                let r = port == nil || named.port == port ? 0 : (named.port == nil ? 1 : 2)
+                rank = min(rank ?? r, r)
             }
-            switch rank {
-            case 0: exact.append(item)
-            case 1: hostOnly.append(item)
-            default: break
-            }
+            if let rank { tiers[rank].append(item) }
         }
-        return exact + hostOnly
+        return tiers[0].map { Match(item: $0, samePort: true) }
+            + tiers[1].map { Match(item: $0, samePort: true) }
+            + tiers[2].map { Match(item: $0, samePort: false) }
+    }
+
+    /// The items of `matches`, in the same order.
+    public static func items(_ items: [OnePasswordListedItem], host: String,
+                             port: Int?) -> [OnePasswordListedItem] {
+        matches(items, host: host, port: port).map(\.item)
     }
 
     /// Hosts compare without case, without IPv6 brackets and without a trailing dot.

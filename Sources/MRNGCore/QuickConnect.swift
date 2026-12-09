@@ -180,10 +180,14 @@ public struct QuickConnectHistoryEntry: Codable, Equatable {
     /// As typed, without the protocol: `[user@]host[:port]`.
     public var address: String
     public var protocolType: String
+    /// The 1Password item logged on with (an `op://` reference), nil when the logon was typed.
+    /// Only the reference: it names the item, it holds no secret.
+    public var onePassword: String?
 
-    public init(address: String, protocolType: String) {
+    public init(address: String, protocolType: String, onePassword: String? = nil) {
         self.address = address
         self.protocolType = protocolType
+        self.onePassword = onePassword
     }
 
     /// How it is listed and put back into the field: `ssh2://root@host:2222`. Typing it
