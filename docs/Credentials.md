@@ -40,6 +40,10 @@ The tab shows **Reading from 1Password…** while 1Password waits for your appro
 
 When the item is an SSH key, the app hands `ssh` only the public key, and the 1Password SSH agent signs with the private one, which never leaves 1Password. This helps when the agent holds many keys and servers refuse after too many attempts.
 
+Reading an item through `op` takes about two seconds, which the tab waits for on every connect. An SSH key item is read only once: the app keeps its public key, user name and title in `~/Library/Application Support/mRemoteNXT/1password-keys.json` (readable only by you), and from then on connects at once, after a restart too. The item's password and private key are never kept. Behind each connection the item is read again, so a change made in 1Password is used from the next connect on, and an item that can no longer be read is forgotten.
+
+The kept key is used only while the 1Password SSH agent is on. Then the key logs on without the item's password; if the server refuses the key, `ssh` asks for the password in the tab. With the agent off, the item is read through `op` as before, and its password is used. Items without an SSH key, such as logins, are read through `op` on every connect.
+
 ### Limits
 
 mRemoteNG 1.76, which writes schema 2.6, does not know the 1Password attributes and drops them when it saves the file.
