@@ -8,6 +8,7 @@
 [![Stars](https://img.shields.io/github/stars/cremenescu/mRemoteNXT?label=stars&color=yellow)](https://github.com/cremenescu/mRemoteNXT/stargazers)
 [![Forks](https://img.shields.io/github/forks/cremenescu/mRemoteNXT?label=forks&color=lightgrey)](https://github.com/cremenescu/mRemoteNXT/forks)
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-orange)](LICENSE)
+[![Reddit](https://img.shields.io/badge/reddit-r%2FmRemoteNXT-ff4500)](https://www.reddit.com/r/mRemoteNXT/)
 
 Native macOS multi-protocol remote connection client (SSH, RDP, VNC,
 Telnet, SFTP, HTTP/HTTPS) with direct import of `confCons.xml` files from
