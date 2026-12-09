@@ -47,12 +47,12 @@ final class OnePasswordService: ObservableObject {
 
     /// The items whose websites name `host`, best first (see OnePasswordMatch). Empty when op
     /// is missing, not allowed, or fails: Quick Connect then asks for the logon as before.
-    func items(forHost host: String, port: Int?) async -> [OnePasswordListedItem] {
+    func items(forHost host: String, port: Int?) async -> [OnePasswordMatch.Match] {
         if listed == nil || Date().timeIntervalSince(listed!.at) > 300 {
             guard let items = try? await cli().items() else { return [] }
             listed = (items, Date())
         }
-        return OnePasswordMatch.items(listed?.items ?? [], host: host, port: port)
+        return OnePasswordMatch.matches(listed?.items ?? [], host: host, port: port)
     }
 
     func checkTool() async {
