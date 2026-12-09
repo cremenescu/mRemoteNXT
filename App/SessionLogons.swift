@@ -7,7 +7,8 @@ import AppKit
 import MRNGCore
 
 // What a session logs on with. From the file it is there at once; from 1Password it has to be
-// read first, and the tab waits. It is read for every connect and reconnect, never kept.
+// read first, and the tab waits. It is read for every connect and reconnect, never kept, apart
+// from SSH Key items, whose public key is used at once and read again behind (OnePasswordKeys).
 
 extension AppModel {
     /// The session's logons that are in 1Password, in the order they are read.
@@ -73,6 +74,14 @@ extension AppModel {
                 do {
                     guard let self else { return }
                     let wanted = self.request(part, of: session)
+                    if items[wanted.reference] == nil, wanted.takesKey,
+                       FileManager.default.fileExists(atPath: SSHAgentKey.onePasswordSocket.path),
+                       let kept = OnePasswordKeys.shared.item(for: wanted.reference) {
+                        items[wanted.reference] = kept
+                        // Read again behind the connection, for the next one.
+                        let reference = wanted.reference
+                        Task { _ = try? await OnePasswordService.shared.item(reference) }
+                    }
                     if items[wanted.reference] == nil {
                         self.nowReading(session.id, part)
                         items[wanted.reference] = try await OnePasswordService.shared.item(wanted.reference)
