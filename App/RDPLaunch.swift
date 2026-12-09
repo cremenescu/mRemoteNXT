@@ -70,7 +70,7 @@ enum RDPLaunch {
             return
         }
         WindowRegistry.shared.focus(target)
-        askCredentials(for: node, source: source,
+        askCredentials(for: node, note: source + "\n\n" + t("RDPOpen.NotSaved"),
                        in: WindowRegistry.shared.window(for: target)) { password in
             guard let password else { return }
             target.connectTemporary(node, password: password)
@@ -86,7 +86,8 @@ enum RDPLaunch {
 
     /// Username (prefilled from the file) and password; `completion` gets nil when cancelled.
     /// The username is written back to the node, split into domain and user the way the
-    /// editor keeps them.
+    /// editor keeps them. `note`: where the connection comes from and that it is not saved.
+    /// Quick Connect asks through it too, for RDP and VNC.
     ///
     /// A sheet on the window the connection opens in, not an app-modal runModal(). While an
     /// app-modal loop runs, SwiftUI cannot hand a further .rdp file or rdp:// link to an
@@ -95,12 +96,12 @@ enum RDPLaunch {
     /// vanishing inside the modal loop throws NSToolbar's index-out-of-range exception and
     /// takes the app down. With a sheet the app is not in a modal session, the next open
     /// goes to the existing window, and AppKit queues its sheet behind this one.
-    private static func askCredentials(for node: MRNGNode, source: String, in window: NSWindow?,
-                                       completion: @escaping (String?) -> Void) {
+    static func askCredentials(for node: MRNGNode, note: String, in window: NSWindow?,
+                               completion: @escaping (String?) -> Void) {
         let alert = NSAlert()
-        let port = node.port == 3389 ? "" : ":\(node.port)"
+        let port = node.port == MRNGNode.defaultPort(for: node.protocolType) ? "" : ":\(node.port)"
         alert.messageText = String(format: t("RDPOpen.Title"), node.hostname + port)
-        alert.informativeText = source + "\n\n" + t("RDPOpen.NotSaved")
+        alert.informativeText = note
 
         let user = NSTextField(string: node.domain.isEmpty ? node.username : node.domain + "\\" + node.username)
         user.placeholderString = t("Editor.Field.Username")
