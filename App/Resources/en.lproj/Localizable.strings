@@ -21,6 +21,7 @@
 "Menu.CheckForUpdates" = "Check for Updates…";
 "Menu.HelpWindow" = "mRemoteNXT Help";
 "Menu.ViewOnGitHub" = "View Source on GitHub";
+"Menu.Reddit" = "Visit r/mRemoteNXT on Reddit";
 "Menu.ReportIssue" = "Report an Issue...";
 "Menu.EmailAuthor" = "Email the Author";
 "Menu.NewFile" = "New configuration...";
