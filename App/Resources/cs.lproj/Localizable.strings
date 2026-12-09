@@ -15,6 +15,8 @@
 "QuickConnect.Protocol" = "Protokol rychlého připojení";
 "QuickConnect.ClearHistory" = "Vymazat historii";
 "QuickConnect.NotSaved" = "Rychlé připojení: připojení se nepřidá do vaší konfigurace.";
+"QuickConnect.OnePassword" = "Přihlášení";
+"QuickConnect.OnePassword.Typed" = "Zadané ručně";
 
 /* Menus */
 "Menu.About" = "O aplikaci mRemoteNXT";

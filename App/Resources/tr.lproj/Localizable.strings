@@ -15,6 +15,8 @@
 "QuickConnect.Protocol" = "Hızlı bağlantı protokolü";
 "QuickConnect.ClearHistory" = "Geçmişi temizle";
 "QuickConnect.NotSaved" = "Hızlı bağlantı: bağlantı yapılandırmanıza eklenmez.";
+"QuickConnect.OnePassword" = "Oturum açma";
+"QuickConnect.OnePassword.Typed" = "Elle yazılan";
 
 /* Menus */
 "Menu.About" = "mRemoteNXT Hakkında";

@@ -1489,19 +1489,39 @@ final class AppModel: ObservableObject {
             return
         }
         let node = address.makeConnection(protocolType: protocolType)
+        var entry = QuickConnectHistoryEntry(address: address.withoutProtocol, protocolType: protocolType)
         let open: (String) -> Void = { [weak self] password in
-            QuickConnectHistory.remember(QuickConnectHistoryEntry(address: address.withoutProtocol,
-                                                                  protocolType: protocolType))
+            QuickConnectHistory.remember(entry)
             self?.connectTemporary(node, password: password)
             completion(true)
         }
-        guard protocolType == "RDP" || protocolType == "VNC" else { open(""); return }
+        let asks = protocolType == "RDP" || protocolType == "VNC"
+        guard asks || protocolType == "SSH2" else { open(""); return }
         // The document window the field belongs to. In full screen the toolbar sits in a
         // window of its own, which is no place for the sheet.
         let sheetWindow = WindowRegistry.shared.window(for: self) ?? window
-        RDPLaunch.askCredentials(for: node, note: t("QuickConnect.NotSaved"), in: sheetWindow) { password in
-            guard let password else { completion(false); return }
-            open(password)
+        let remembered = QuickConnectHistory.entries.first {
+            $0.text.caseInsensitiveCompare(entry.text) == .orderedSame
+        }?.onePassword
+        Task { @MainActor in
+            // The 1Password items whose website names the host. SSH asks in the terminal
+            // as before when there are none; RDP and VNC always ask in the sheet.
+            let matches = await OnePasswordService.shared.items(forHost: node.hostname, port: node.port)
+            guard asks || !matches.isEmpty else { open(""); return }
+            QuickConnectLogon.ask(for: node, matches: matches, remembered: remembered,
+                                  note: t("QuickConnect.NotSaved"), in: sheetWindow) { answer in
+                switch answer {
+                case nil:
+                    completion(false)
+                case .typed(let password):
+                    open(password)
+                case .onePassword(let reference):
+                    node.attributes["ExternalCredentialProvider"] = OnePasswordReference.providerName
+                    node.attributes["UserViaAPI"] = reference.text
+                    entry.onePassword = reference.text
+                    open("")
+                }
+            }
         }
     }
 
