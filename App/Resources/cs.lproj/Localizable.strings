@@ -9,6 +9,12 @@
 "Toolbar.CollapseAll" = "Sbalit vše";
 "Toolbar.SortAlphabetical" = "Seřadit abecedně (připojení, pak složky)";
 "Toolbar.EditSelected" = "Upravit všechny vlastnosti připojení vybraného v postranním panelu";
+"QuickConnect.Title" = "Rychlé připojení";
+"QuickConnect.Placeholder" = "Rychlé připojení: server[:port]";
+"QuickConnect.Help" = "Zadejte server, případně uživatel@server:port, a stiskem Enter se připojte. Protokol určí standardní port, jinak ten, se kterým byla adresa použita dříve, nebo ten zobrazený vedle pole. Výběrem protokolu vedle pole se doplní jeho port. Připojení se neukládá; šipka nabídne dříve použitá.";
+"QuickConnect.Protocol" = "Protokol rychlého připojení";
+"QuickConnect.ClearHistory" = "Vymazat historii";
+"QuickConnect.NotSaved" = "Rychlé připojení: připojení se nepřidá do vaší konfigurace.";
 
 /* Menus */
 "Menu.About" = "O aplikaci mRemoteNXT";

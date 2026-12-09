@@ -9,6 +9,12 @@
 "Toolbar.CollapseAll" = "Zwiń wszystko";
 "Toolbar.SortAlphabetical" = "Sortuj alfabetycznie (najpierw połączenia, potem foldery)";
 "Toolbar.EditSelected" = "Edytuj wszystkie właściwości połączenia zaznaczonego na pasku bocznym";
+"QuickConnect.Title" = "Szybkie połączenie";
+"QuickConnect.Placeholder" = "Szybkie połączenie: host[:port]";
+"QuickConnect.Help" = "Wpisz host, opcjonalnie użytkownik@host:port, i naciśnij Return, aby się połączyć. Standardowy port wybiera protokół; w przeciwnym razie ten użyty wcześniej z tym adresem lub ten pokazany obok pola. Wybranie tam protokołu wpisuje jego port. Połączenie nie jest zapisywane; strzałka pokazuje poprzednie.";
+"QuickConnect.Protocol" = "Protokół szybkiego połączenia";
+"QuickConnect.ClearHistory" = "Wyczyść historię";
+"QuickConnect.NotSaved" = "Szybkie połączenie: połączenie nie jest dodawane do konfiguracji.";
 
 /* Menus */
 "Menu.About" = "O programie mRemoteNXT";

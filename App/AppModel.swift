@@ -1464,13 +1464,45 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// A connection that is not part of the configuration (see RDPLaunch).
+    /// A connection that is not part of the configuration (see RDPLaunch and quickConnect).
     func connectTemporary(_ node: MRNGNode, password: String) {
-        var session = Session(title: node.name, kind: .rdp, node: node,
+        var session = Session(title: node.name, kind: kind(for: node), node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
         session.temporary = true
         session.filePassword = password
         open(session, nameInTitle: .plain)
+    }
+
+    // MARK: - Quick Connect
+
+    /// The Quick Connect field's: connect to what was typed, over `protocolType`, without
+    /// adding anything to the configuration. RDP and VNC ask for the logon first, as an .rdp
+    /// file does, in a sheet on `window` (the field's); both may be left empty, for a VNC
+    /// server without a password. The terminal protocols ask in the terminal, HTTP needs
+    /// nothing up front. `completion` gets false when the text is no address, or the logon
+    /// was cancelled.
+    func quickConnect(_ text: String, protocolType: String, in window: NSWindow?,
+                      completion: @escaping (Bool) -> Void = { _ in }) {
+        guard let address = QuickConnectAddress.parse(text) else {
+            NSSound.beep()
+            completion(false)
+            return
+        }
+        let node = address.makeConnection(protocolType: protocolType)
+        let open: (String) -> Void = { [weak self] password in
+            QuickConnectHistory.remember(QuickConnectHistoryEntry(address: address.withoutProtocol,
+                                                                  protocolType: protocolType))
+            self?.connectTemporary(node, password: password)
+            completion(true)
+        }
+        guard protocolType == "RDP" || protocolType == "VNC" else { open(""); return }
+        // The document window the field belongs to. In full screen the toolbar sits in a
+        // window of its own, which is no place for the sheet.
+        let sheetWindow = WindowRegistry.shared.window(for: self) ?? window
+        RDPLaunch.askCredentials(for: node, note: t("QuickConnect.NotSaved"), in: sheetWindow) { password in
+            guard let password else { completion(false); return }
+            open(password)
+        }
     }
 
     // MARK: - Session restore (remember open connections across launches)
