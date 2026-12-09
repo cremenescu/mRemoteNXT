@@ -36,9 +36,15 @@ final class OnePasswordService: ObservableObject {
     /// allowed to read a moment ago.
     func item(_ reference: String) async throws -> OnePasswordItem {
         guard let parsed = OnePasswordReference(reference) else { throw OnePasswordError.badReference(reference) }
-        let item = try await cli().item(parsed)
-        OnePasswordNames.shared.remember(parsed, title: item.title, vault: item.vaultName)
-        return item
+        do {
+            let item = try await cli().item(parsed)
+            OnePasswordNames.shared.remember(parsed, title: item.title, vault: item.vaultName)
+            OnePasswordKeys.shared.remember(item, for: reference)
+            return item
+        } catch {
+            if !(error is CancellationError) { OnePasswordKeys.shared.forget(reference) }
+            throw error
+        }
     }
 
     /// The items op lists, without secrets, kept a few minutes so Quick Connect does not
@@ -97,6 +103,59 @@ final class OnePasswordNames {
 
     /// Without the account: it only says which copy of 1Password's data to ask.
     private static func key(_ r: OnePasswordReference) -> String { r.vault + "/" + r.item }
+}
+
+/// SSH Key items, kept without their private half: all a connection takes from one is the
+/// public key and the user name, neither secret, and reading them through op costs a couple of
+/// seconds on every connect. A kept item is used at once and read again behind the
+/// connection, so a change in 1Password is there from the next connect on. Items with a
+/// password are never kept.
+@MainActor
+final class OnePasswordKeys {
+    static let shared = OnePasswordKeys()
+
+    struct Key: Codable, Equatable {
+        var title: String
+        var vault: String
+        var username: String
+        var publicKey: String
+    }
+
+    private let file = AppSupport.directory.appendingPathComponent("1password-keys.json")
+    private lazy var keys: [String: Key] =
+        (try? JSONDecoder().decode([String: Key].self, from: Data(contentsOf: file))) ?? [:]
+
+    func item(for reference: String) -> OnePasswordItem? {
+        guard let key = Self.key(reference).flatMap({ keys[$0] }) else { return nil }
+        return OnePasswordItem(title: key.title, vaultName: key.vault,
+                               credentials: OnePasswordCredentials(username: key.username, publicKey: key.publicKey))
+    }
+
+    /// Keeps the item when it is a key alone, and forgets it otherwise.
+    func remember(_ item: OnePasswordItem, for reference: String) {
+        guard let k = Self.key(reference) else { return }
+        let c = item.credentials
+        let key: Key? = c.publicKey.isEmpty || !c.password.isEmpty ? nil
+            : Key(title: item.title, vault: item.vaultName, username: c.username, publicKey: c.publicKey)
+        guard keys[k] != key else { return }
+        keys[k] = key
+        guard let data = try? JSONEncoder().encode(keys) else { return }
+        try? data.write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
+
+    func forget(_ reference: String) {
+        guard let k = Self.key(reference), keys[k] != nil else { return }
+        keys[k] = nil
+        guard let data = try? JSONEncoder().encode(keys) else { return }
+        try? data.write(to: file, options: .atomic)
+    }
+
+    /// Only references by ID: a name can come to mean another item.
+    private static func key(_ reference: String) -> String? {
+        guard let r = OnePasswordReference(reference), r.isByID else { return nil }
+        return r.account + "/" + r.vault + "/" + r.item
+    }
 }
 
 /// The app's folder in Application Support, created when first asked for.

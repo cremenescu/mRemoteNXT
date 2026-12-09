@@ -135,6 +135,12 @@ public struct OnePasswordItem: Equatable {
         var fields: [Field]?
     }
 
+    public init(title: String, vaultName: String, credentials: OnePasswordCredentials) {
+        self.title = title
+        self.vaultName = vaultName
+        self.credentials = credentials
+    }
+
     /// The fields are matched by mRemoteNG's rules: first by purpose, which Login items have,
     /// then a text field by id, then by label. Concealed fields count as text for the
     /// password, because the password of a Server item has no purpose and is concealed —
