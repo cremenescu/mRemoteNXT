@@ -307,7 +307,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 
 /* Terminal: Option as Meta (issue #9 — AltGr layouts) */
 "Settings.OptionAsMeta" = "Používat Option jako klávesu Meta";
-"Settings.OptionAsMetaNote" = "Vypnuto: Option skládá znaky tak, jak to zamýšlí vaše rozložení klávesnice — nutné u rozložení, kde Option píše @, [, { a podobně. Zapnuto: Option+klávesa místo toho pošle prefix ESC, kterému Emacs a readline říkají Meta. Option+šipka v obou případech skáče po slovech.";
+"Settings.OptionAsMetaNote" = "Vypnuto: Option skládá znaky tak, jak to zamýšlí vaše rozložení klávesnice — nutné u rozložení, kde Option píše @, [, { a podobně. Zapnuto: Option+klávesa místo toho pošle prefix ESC, kterému Emacs a readline říkají Meta. Vypnuto: Option+šipka skáče po slovech; zapnuto: odejde jako Alt+šipka, stejně jako s jakoukoli jinou klávesou Meta.";
 
 /* Context menu: move / copy to a folder */
 "Context.MoveTo" = "Přesunout do";

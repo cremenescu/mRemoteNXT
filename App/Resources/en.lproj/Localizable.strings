@@ -308,7 +308,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 
 /* Terminal: Option as Meta (issue #9 — AltGr layouts) */
 "Settings.OptionAsMeta" = "Use Option as Meta key";
-"Settings.OptionAsMetaNote" = "Off, Option composes characters the way your keyboard layout intends — needed on layouts where Option types @, [, { and friends. On, Option+key sends an ESC prefix instead, which is what Emacs and readline call Meta. Option+arrow moves by word either way.";
+"Settings.OptionAsMetaNote" = "Off, Option composes characters the way your keyboard layout intends — needed on layouts where Option types @, [, { and friends. On, Option+key sends an ESC prefix instead, which is what Emacs and readline call Meta. Off, Option+arrow moves by word; on, it goes out as Alt+arrow, like any other Meta key.";
 
 /* Context menu: move / copy to a folder */
 "Context.MoveTo" = "Move to";
