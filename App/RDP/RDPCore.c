@@ -35,6 +35,7 @@
 #include <winpr/error.h>
 #include <winpr/wlog.h>
 #include <winpr/sysinfo.h>
+#include <winpr/input.h>
 
 
 #include <openssl/provider.h>
@@ -1544,6 +1545,15 @@ void rdpcore_key_scancode(RDPCore *core, uint8_t code, bool extended, bool down)
     UINT16 flags = down ? KBD_FLAGS_DOWN : KBD_FLAGS_RELEASE;
     if (extended) flags |= KBD_FLAGS_EXTENDED;
     freerdp_input_send_keyboard_event(in, flags, code);
+}
+
+uint16_t rdpcore_scancode_for_mac_keycode(uint16_t keycode) {
+    // WinPR takes the Mac keycode as it is, with no offset, and marks E0 with KBDEXT.
+    DWORD vk = GetVirtualKeyCodeFromKeycode(keycode, WINPR_KEYCODE_TYPE_APPLE);
+    if (vk == 0) return 0;
+    DWORD sc = GetVirtualScanCodeFromVirtualKeyCode(vk, WINPR_KBD_TYPE_IBM_ENHANCED);
+    if ((sc & 0xFF) == 0) return 0;
+    return (uint16_t)(sc & (0xFF | KBDEXT));
 }
 
 void rdpcore_key_special(RDPCore *core, int key, bool down) {
