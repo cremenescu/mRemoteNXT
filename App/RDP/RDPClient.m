@@ -638,6 +638,7 @@ static NSError *mrng_fileError(NSInteger code) {
     rdpcore_key_scancode(_core, code, extended, down);
 }
 - (void)keySpecial:(NSInteger)key down:(BOOL)down { rdpcore_key_special(_core, (int)key, down); }
++ (uint16_t)scancodeForMacKeyCode:(uint16_t)keyCode { return rdpcore_scancode_for_mac_keycode(keyCode); }
 
 - (void)applyRemoteClipboardData:(NSData *)data format:(uint32_t)formatId {
     NSPasteboard *pb = NSPasteboard.generalPasteboard;
