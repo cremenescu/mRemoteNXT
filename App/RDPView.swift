@@ -40,12 +40,15 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     private var desktop = CGSize(width: 1280, height: 800)
     private var statusLayer: CATextLayer?
     private var didConnectOnce = false
-    /// Modifiers as the server last heard them. Tracked separately from the Mac's flags
-    /// because they don't map one to one: Command can stand in for Ctrl, Option can be kept
-    /// away from Alt, and Alt is let go early while a composed character goes out.
-    private var sentCtrl = false
-    private var sentShift = false
-    private var sentAlt = false
+    /// Modifiers as the server last heard them. Tracked apart from the Mac's flags because
+    /// they don't map one to one: a Command key can be Ctrl or Win, Option can be kept away
+    /// from Alt, and Alt is let go while a composed character goes out.
+    private var keys = CommandKeyTracker()
+    /// True while the session can take input: key equivalents are claimed only then, so a
+    /// tab whose connection failed or is waiting for the server leaves them to the menus.
+    private var connected = false
+    /// Window and app notifications that take the keyboard away from the session.
+    private var focusObservers: [NSObjectProtocol] = []
     private var cadObserver: NSObjectProtocol?
     /// Called on disconnect AFTER a successful connection (not on connect failure).
     var onDisconnect: (() -> Void)?
@@ -105,6 +108,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     deinit {
         client?.stop()
         if let obs = cadObserver { NotificationCenter.default.removeObserver(obs) }
+        focusObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
     func stop() {
         stopped = true
@@ -126,7 +130,23 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     private var resizeWork: DispatchWorkItem?
 
     // Connect only after the view has a real size -> RDP resolution = tab pixels (Retina-aware).
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); startIfNeeded() }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        focusObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        focusObservers = []
+        if let w = window {
+            // Keys held while the window or the app goes to the background never see their
+            // release here: ⌘Tab, Spotlight, a click in another window.
+            let center = NotificationCenter.default
+            focusObservers = [
+                center.addObserver(forName: NSWindow.didResignKeyNotification, object: w,
+                                   queue: .main) { [weak self] _ in self?.releaseInput() },
+                center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
+                                   queue: .main) { [weak self] _ in self?.releaseInput() },
+            ]
+        }
+        startIfNeeded()
+    }
 
     /// Connecting is gated on the view having a real size, and a view can be handed one
     /// long after it was created — the last restored tab is laid out once, at zero size,
@@ -249,21 +269,38 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         UserDefaults.standard.object(forKey: "commandWClosesTab") as? Bool ?? true
     }
 
-    /// Which Command key stands in for Ctrl. Read per event, so a change applies at once.
-    static var commandAsCtrl: CommandAsCtrl {
-        CommandAsCtrl(rawValue: UserDefaults.standard.string(forKey: "rdpCommandAsCtrl") ?? "") ?? .both
+    /// What each Command key does, and the other keyboard settings, read from the defaults
+    /// per event, so a change applies at once.
+    static var commandKeySettings: CommandKeySettings {
+        let d = UserDefaults.standard
+        let roles = CommandKeySettings.roles(left: d.string(forKey: "rdpLeftCommand"),
+                                             right: d.string(forKey: "rdpRightCommand"),
+                                             commandAsCtrl: d.string(forKey: "rdpCommandAsCtrl"))
+        return CommandKeySettings(left: roles.left, right: roles.right,
+                                  optionSendsAlt: optionSendsAlt,
+                                  commandWClosesTab: commandWClosesTab,
+                                  commandQQuits: d.object(forKey: "commandQQuits") as? Bool ?? true,
+                                  loneLeftCommandOpensStart: d.bool(forKey: "rdpLoneCommandStart"),
+                                  winOnlyInFullScreen: d.bool(forKey: "rdpWinOnlyInFullScreen"))
     }
 
-    /// Whether the Command key held in `flags` is one that stands in for Ctrl. The
-    /// device-dependent bits tell the two Command keys apart (NX_DEVICELCMDKEYMASK and
-    /// NX_DEVICERCMDKEYMASK in IOKit's event headers).
+    /// The modifier keys held in `flags`. The device-dependent bits tell the two Command keys
+    /// apart (NX_DEVICELCMDKEYMASK and NX_DEVICERCMDKEYMASK in IOKit's event headers); an
+    /// event that carries neither counts as the left one.
+    static func held(_ flags: NSEvent.ModifierFlags) -> HeldModifiers {
+        let command = flags.contains(.command)
+        let right = command && flags.rawValue & 0x10 != 0
+        let left = command && (flags.rawValue & 0x08 != 0 || !right)
+        return HeldModifiers(control: flags.contains(.control), shift: flags.contains(.shift),
+                             option: flags.contains(.option), leftCommand: left, rightCommand: right)
+    }
+
+    /// Whether the Command key held in `flags` is one set to Ctrl. For VNC, where a Command
+    /// key set to Win acts as one set to Mac.
     static func redirectedCommandHeld(_ flags: NSEvent.ModifierFlags) -> Bool {
-        guard flags.contains(.command) else { return false }
-        switch commandAsCtrl {
-        case .both: return true
-        case .left: return flags.rawValue & 0x08 != 0
-        case .right: return flags.rawValue & 0x10 != 0
-        }
+        let h = held(flags)
+        let s = commandKeySettings
+        return (h.leftCommand && s.left == .ctrl) || (h.rightCommand && s.right == .ctrl)
     }
 
     /// How the remote desktop is sized, from the connection's Resolution attribute.
@@ -512,6 +549,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     func rdpClient(_ client: RDPClient, didConnectWithWidth width: Int32, height: Int32) {
         desktop = CGSize(width: Int(width), height: Int(height))
         didConnectOnce = true
+        connected = true
         connectedAt = Date()
     }
 
@@ -678,12 +716,16 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     }
 
     func rdpClient(_ client: RDPClient, isReconnectingAttempt attempt: Int32) {
+        connected = false
+        releaseInput()
         let host = session.node.hostname
         showStatus(attempt == 0 ? String(format: t("RDP.Reconnecting"), host)
                                 : String(format: t("RDP.ReconnectingAttempt"), host, Int(attempt), 10))
     }
 
     func rdpClient(_ client: RDPClient, didDisconnectWithError error: String?, reason: String?) {
+        connected = false
+        releaseInput()
         dismissCertificatePrompt()
         // The explanation first; FreeRDP's own wording, which names the exact code, under it.
         if let reason {
@@ -765,11 +807,11 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     override func mouseMoved(with e: NSEvent)    { let (x, y) = rdpPoint(e); client?.mouseMoveTo(x: x, y: y) }
     override func mouseDragged(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseMoveTo(x: x, y: y) }
     override func rightMouseDragged(with e: NSEvent) { let (x, y) = rdpPoint(e); client?.mouseMoveTo(x: x, y: y) }
-    override func mouseDown(with e: NSEvent)     { let (x, y) = rdpPoint(e); client?.mouseButton(1, down: true, x: x, y: y) }
+    override func mouseDown(with e: NSEvent)     { clicked(e); let (x, y) = rdpPoint(e); client?.mouseButton(1, down: true, x: x, y: y) }
     override func mouseUp(with e: NSEvent)       { let (x, y) = rdpPoint(e); client?.mouseButton(1, down: false, x: x, y: y) }
-    override func rightMouseDown(with e: NSEvent){ let (x, y) = rdpPoint(e); client?.mouseButton(2, down: true, x: x, y: y) }
+    override func rightMouseDown(with e: NSEvent){ clicked(e); let (x, y) = rdpPoint(e); client?.mouseButton(2, down: true, x: x, y: y) }
     override func rightMouseUp(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseButton(2, down: false, x: x, y: y) }
-    override func otherMouseDown(with e: NSEvent){ let (x, y) = rdpPoint(e); client?.mouseButton(3, down: true, x: x, y: y) }
+    override func otherMouseDown(with e: NSEvent){ clicked(e); let (x, y) = rdpPoint(e); client?.mouseButton(3, down: true, x: x, y: y) }
     override func otherMouseUp(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseButton(3, down: false, x: x, y: y) }
     override func scrollWheel(with e: NSEvent)   { let (x, y) = rdpPoint(e); client?.scrollSteps(Int32(e.deltaY.rounded()), x: x, y: y) }
 
@@ -794,54 +836,128 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 
     // MARK: - Keyboard
 
-    /// Key equivalents reach the view before the menu bar. Only ⌘W is claimed here, and only
-    /// when Settings gives it to the session: everything else stays with the menus.
+    /// Sends what the modifier tracker decided.
+    private func send(_ events: [RemoteKeyEvent]) {
+        guard let client else { return }
+        for event in events {
+            switch event {
+            case .modifier(let m, let down):
+                let key: RDPSpecialKey
+                switch m {
+                case .ctrl: key = .keyControl
+                case .shift: key = .keyShift
+                case .alt: key = .keyAlt
+                case .win: key = .keyCommand  // the left Windows key, E0 5B
+                }
+                client.keySpecial(key.rawValue, down: down)
+            case .scancode(let code, let extended, let down):
+                client.keyScancode(code, extended: extended, down: down)
+            }
+        }
+    }
+
+    /// Brings the tracker up to date with Settings and with where the session is shown.
+    private func refreshKeySettings() {
+        keys.settings = Self.commandKeySettings.effective(inFullScreen: SessionFullScreen.isOut(session.id))
+    }
+
+    /// The system's counts of key presses and clicks. They move for the keys macOS keeps for
+    /// itself as well (⌘Tab, ⌘Space, ⌘⇧4), which never reach the view; reading them needs
+    /// no permission.
+    private static func inputCounts() -> InputCounts {
+        func count(_ type: CGEventType) -> UInt32 {
+            CGEventSource.counterForEventType(.hidSystemState, eventType: type)
+        }
+        return InputCounts(keyDowns: count(.keyDown), leftClicks: count(.leftMouseDown),
+                           rightClicks: count(.rightMouseDown), otherClicks: count(.otherMouseDown))
+    }
+
+    private func clicked(_ e: NSEvent) {
+        refreshKeySettings()
+        send(keys.click(held: Self.held(e.modifierFlags)))
+    }
+
+    /// Lets go of every modifier the server still holds: the session lost the keyboard, and
+    /// the releases would go elsewhere.
+    private func releaseInput() {
+        send(keys.releaseAll())
+    }
+
+    override func resignFirstResponder() -> Bool {
+        releaseInput()
+        return super.resignFirstResponder()
+    }
+
+    /// Presses and releases a key that types no character, or the key at that position;
+    /// false when there is none to send.
+    private func tapKey(_ keyCode: UInt16) -> Bool {
+        guard let client else { return false }
+        if let special = Self.specialKey(for: keyCode) {
+            client.keySpecial(special, down: true)
+            client.keySpecial(special, down: false)
+        } else if let key = Self.functionKey(for: keyCode) {
+            client.keyScancode(key.code, extended: key.extended, down: true)
+            client.keyScancode(key.code, extended: key.extended, down: false)
+        } else if let code = Self.scancode(for: keyCode) {
+            client.keyScancode(code, extended: false, down: true)
+            client.keyScancode(code, extended: false, down: false)
+        } else {
+            return false
+        }
+        return true
+    }
+
+    private static func hasKey(_ keyCode: UInt16) -> Bool {
+        specialKey(for: keyCode) != nil || functionKey(for: keyCode) != nil || scancode(for: keyCode) != nil
+    }
+
+    /// Key equivalents reach the view before the menu bar. While the session is connected,
+    /// a Command key set to Win takes every chord, and one set to Ctrl takes ⌘W and ⌘Q when
+    /// Settings gives them to the session; everything else stays with the menus. The press
+    /// and the release go out together: AppKit doesn't deliver the key's release while
+    /// Command is held.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if !Self.commandWClosesTab, event.type == .keyDown, window?.firstResponder === self,
-           event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
-           event.charactersIgnoringModifiers?.lowercased() == "w",
-           Self.redirectedCommandHeld(event.modifierFlags),
-           let code = Self.scancode(for: event.keyCode) {
-            // Ctrl is already down on the server: flagsChanged pressed it with Command.
-            client?.keyScancode(code, extended: false, down: true)
-            client?.keyScancode(code, extended: false, down: false)
+        guard event.type == .keyDown, window?.firstResponder === self else {
+            return super.performKeyEquivalent(with: event)
+        }
+        refreshKeySettings()
+        let plan = keys.keyEquivalent(character: event.charactersIgnoringModifiers,
+                                      held: Self.held(event.modifierFlags),
+                                      connected: connected, hasKey: Self.hasKey(event.keyCode))
+        switch plan {
+        case .menu:
+            return super.performKeyEquivalent(with: event)
+        case .key(let before):
+            send(before)
+            _ = tapKey(event.keyCode)
+            return true
+        case .events(let events):
+            // A held chord repeats; Alt+F4 once is enough.
+            if !event.isARepeat { send(events) }
             return true
         }
-        return super.performKeyEquivalent(with: event)
     }
 
     override func keyDown(with e: NSEvent) { handleKey(e, down: true) }
     override func keyUp(with e: NSEvent)   { handleKey(e, down: false) }
 
-    /// Maps modifier changes (Shift/Ctrl/Option/Cmd) to RDP scancodes.
-    /// Cmd is "virtualized" as Ctrl so Mac shortcuts (Cmd+C) become Ctrl+C in Windows —
-    /// both Command keys by default, or just the one chosen in Settings.
+    /// Modifier changes (Shift, Ctrl, Option, Command) as the tracker maps them: a Command
+    /// key can be Ctrl, Win or the Mac's, as chosen in Settings.
     override func flagsChanged(with event: NSEvent) {
-        let flags = event.modifierFlags
-        let ctrl = flags.contains(.control) || Self.redirectedCommandHeld(flags)
-        if ctrl != sentCtrl {
-            client?.keySpecial(RDPSpecialKey.keyControl.rawValue, down: ctrl)
-            sentCtrl = ctrl
-        }
-        let shift = flags.contains(.shift)
-        if shift != sentShift {
-            client?.keySpecial(RDPSpecialKey.keyShift.rawValue, down: shift)
-            sentShift = shift
-        }
-        let alt = flags.contains(.option) && Self.optionSendsAlt
-        if alt != sentAlt {
-            client?.keySpecial(RDPSpecialKey.keyAlt.rawValue, down: alt)
-            sentAlt = alt
-        }
+        refreshKeySettings()
+        send(keys.modifiersChanged(to: Self.held(event.modifierFlags), keyCode: event.keyCode,
+                                   counts: Self.inputCounts()))
     }
 
     private func handleKey(_ e: NSEvent, down: Bool) {
         let flags = e.modifierFlags
-        let redirectedCommand = Self.redirectedCommandHeld(flags)
-        // A Command key that doesn't stand in for Ctrl belongs to the Mac. Whatever reaches
-        // us with it held was not a menu shortcut, and typing the bare letter would be wrong.
-        if flags.contains(.command), !redirectedCommand { return }
-        let ctrlHeld = flags.contains(.control) || redirectedCommand
+        let optionComposes = flags.contains(.option) && e.characters != e.charactersIgnoringModifiers
+        refreshKeySettings()
+        // nil: a Command key that belongs to the Mac is held. Whatever reaches us with it
+        // was not a menu shortcut, and typing the bare letter would be wrong.
+        guard let plan = keys.key(down: down, held: Self.held(flags), composing: optionComposes) else { return }
+        send(plan.before)
+        let ctrlHeld = keys.ctrlHeld(Self.held(flags))
         // Ctrl+Option+Delete is the Mac spelling of Ctrl+Alt+Del: the Mac's Delete is the PC's
         // Backspace, and the secure attention sequence wants Del. Ctrl is already down on the
         // server; Alt may not be, when Option is kept away from it.
@@ -849,10 +965,11 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             if down {
                 let alt = RDPSpecialKey.keyAlt.rawValue
                 let del = RDPSpecialKey.keyDelete.rawValue
-                if !sentAlt { client?.keySpecial(alt, down: true) }
+                let altSent = keys.sent.contains(.alt)
+                if !altSent { client?.keySpecial(alt, down: true) }
                 client?.keySpecial(del, down: true)
                 client?.keySpecial(del, down: false)
-                if !sentAlt { client?.keySpecial(alt, down: false) }
+                if !altSent { client?.keySpecial(alt, down: false) }
             }
             return
         }
@@ -871,7 +988,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         // unicode path types the letter instead of firing the accelerator. Plain
         // typing stays on unicode so any keyboard layout produces the right character
         // without the client and server layouts having to agree.
-        if ctrlHeld, let code = Self.scancode(for: e.keyCode) {
+        if plan.shortcut, let code = Self.scancode(for: e.keyCode) {
             client?.keyScancode(code, extended: false, down: down)
             return
         }
@@ -884,8 +1001,6 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         // Option is left out of the position path on purpose. macOS composes with Option where
         // Windows composes with AltGr, and Alt plus a position would arrive as a menu
         // accelerator; what Option composes goes by character instead, just below.
-        let optionComposes = e.modifierFlags.contains(.option)
-            && e.characters != e.charactersIgnoringModifiers
         if !down, tappedKeys.remove(e.keyCode) != nil { return }
         // A character the Mac composed with Option, or any character when the layouts only
         // come close: send the keystroke that types it on the Windows layout — AltGr and Shift
@@ -910,14 +1025,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         }
         // Option is a modifier to macOS and a composition key to the layout, and we cannot
         // have it both ways: flagsChanged has already pressed Alt on the server, so sending
-        // `@` now would arrive as Alt+@ and be read as an accelerator rather than text.
-        // Release it for the duration. Whichever way the user lets go of Option afterwards,
-        // flagsChanged sends its own release — a duplicate release is harmless, a stuck Alt
-        // is not.
-        if down, sentAlt, e.modifierFlags.contains(.option), e.characters != e.charactersIgnoringModifiers {
-            client?.keySpecial(RDPSpecialKey.keyAlt.rawValue, down: false)
-            sentAlt = false
-        }
+        // `@` with it would arrive as Alt+@ and be read as an accelerator rather than text.
+        // The tracker let go of it above, for a key Option composes.
         client?.keyChar(UInt16(scalar.value & 0xFFFF), down: down)
     }
 
@@ -929,13 +1038,10 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
               let chars = e.characters, chars.count == 1, let ch = chars.first,
               let key = WindowsLayouts.key(for: ch, klid: klid) else { return false }
         let shift = RDPSpecialKey.keyShift.rawValue
-        let alt = RDPSpecialKey.keyAlt.rawValue
         // Option may be holding Alt down on the server; AltGr is the right Alt, and a left
         // Alt held with it would turn the keystroke into a menu accelerator.
-        if sentAlt {
-            client.keySpecial(alt, down: false)
-            sentAlt = false
-        }
+        send(keys.letGo(.alt))
+        let sentShift = keys.sent.contains(.shift)
         let flipShift = key.shift != sentShift
         if flipShift { client.keySpecial(shift, down: key.shift) }
         if key.altGr { client.keyScancode(0x38, extended: true, down: true) }
@@ -1088,10 +1194,8 @@ struct RDPContainer: NSViewRepresentable {
     }
 }
 
-/// Which Command key stands in for Ctrl in an RDP session; the other stays the Mac's.
-enum CommandAsCtrl: String, CaseIterable, Identifiable {
-    case both, left, right
-    var id: String { rawValue }
+extension CommandKeyRole: Identifiable {
+    public var id: String { rawValue }
 }
 
 // MARK: - Keyboard layout

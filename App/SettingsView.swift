@@ -262,15 +262,29 @@ struct SettingsView: View {
     /// The keys that act the same in every kind of session.
     @ViewBuilder private var keyboardPage: some View {
         Section {
-            noted(t("Settings.CommandAsCtrlNote")) {
-                Picker(t("Settings.CommandAsCtrl"), selection: $prefs.rdpCommandAsCtrl) {
-                    Text(t("Settings.CommandAsCtrl.Both")).tag(CommandAsCtrl.both)
-                    Text(t("Settings.CommandAsCtrl.Left")).tag(CommandAsCtrl.left)
-                    Text(t("Settings.CommandAsCtrl.Right")).tag(CommandAsCtrl.right)
+            noted(t("Settings.CommandKeysNote")) {
+                commandRolePicker(t("Settings.LeftCommand"), selection: $prefs.rdpLeftCommand)
+                commandRolePicker(t("Settings.RightCommand"), selection: $prefs.rdpRightCommand)
+            }
+            // Shown only where they do something, so no switch sits disabled showing a
+            // stored state that doesn't apply.
+            if prefs.rdpLeftCommand == .win {
+                noted(t("Settings.LoneCommandStartNote")) {
+                    Toggle(t("Settings.LoneCommandStart"), isOn: $prefs.rdpLoneCommandStart)
+                }
+            }
+            if prefs.rdpLeftCommand == .win || prefs.rdpRightCommand == .win {
+                noted(t("Settings.WinOnlyInFullScreenNote")) {
+                    Toggle(t("Settings.WinOnlyInFullScreen"), isOn: $prefs.rdpWinOnlyInFullScreen)
                 }
             }
             noted(t("Settings.CommandWClosesTabNote")) {
                 Toggle(t("Settings.CommandWClosesTab"), isOn: $prefs.commandWClosesTab)
+            }
+            if prefs.rdpLeftCommand == .ctrl || prefs.rdpRightCommand == .ctrl {
+                noted(t("Settings.CommandQQuitsNote")) {
+                    Toggle(t("Settings.CommandQQuits"), isOn: $prefs.commandQQuits)
+                }
             }
         }
     }
@@ -524,6 +538,14 @@ struct SettingsView: View {
         VStack(alignment: .leading) {
             Text(String(format: format, Int(value.wrappedValue)))
             Slider(value: value, in: range, step: 1)
+        }
+    }
+
+    private func commandRolePicker(_ title: String, selection: Binding<CommandKeyRole>) -> some View {
+        Picker(title, selection: selection) {
+            Text(t("Settings.CommandKey.Mac")).tag(CommandKeyRole.mac)
+            Text(t("Settings.CommandKey.Ctrl")).tag(CommandKeyRole.ctrl)
+            Text(t("Settings.CommandKey.Win")).tag(CommandKeyRole.win)
         }
     }
 

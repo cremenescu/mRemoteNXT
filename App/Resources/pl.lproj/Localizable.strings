@@ -348,11 +348,6 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Keyboard.Unknown" = "Klawiatura: „%@” nie została rozpoznana, więc tekst jest wysyłany jako znaki — programy konsolowe, takie jak PowerShell, je ignorują. ABC lub U.S. działają wszędzie.";
 "Settings.OptionSendsAlt" = "Klawisz Option wysyła Alt (RDP)";
 "Settings.OptionSendsAltNote" = "Znaki, które układ Maca wpisuje z Option, takie jak @ czy [, i tak docierają jako te znaki. Wyłącz, jeśli Option nigdy nie ma docierać do Windows jako Alt.";
-"Settings.CommandAsCtrl" = "Command działa jak Ctrl (RDP i VNC)";
-"Settings.CommandAsCtrl.Both" = "Oba klawisze Command";
-"Settings.CommandAsCtrl.Left" = "Tylko lewy Command";
-"Settings.CommandAsCtrl.Right" = "Tylko prawy Command";
-"Settings.CommandAsCtrlNote" = "⌘C, ⌘V i podobne docierają do zdalnego komputera jako Ctrl+C i Ctrl+V. Przy jednym wybranym klawiszu drugi Command zostaje przy Macu i nic nie wpisuje w sesji. Ctrl+Option+Delete wysyła Ctrl+Alt+Del. Do Maca przez VNC Command pozostaje Command.";
 "Settings.VNCClipboard" = "Wspólny schowek z sesjami VNC (tekst)";
 "Settings.VNCClipboardNote" = "Tekst skopiowany na Macu trafia do serwera widocznej karty VNC, a tekst skopiowany tam wraca na Maca. Dla wszystkich połączeń VNC; pliki i obrazy nie są przenoszone.";
 "Editor.Gateway" = "Brama usług pulpitu zdalnego";

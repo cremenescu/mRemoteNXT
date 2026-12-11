@@ -348,11 +348,6 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Keyboard.Unknown" = "Klavye: “%@” tanınmadı, bu yüzden yazılanlar karakter olarak gönderiliyor — PowerShell gibi konsol programları bunları yok sayar. ABC veya U.S. her yerde çalışır.";
 "Settings.OptionSendsAlt" = "Option tuşu Alt gönderir (RDP)";
 "Settings.OptionSendsAltNote" = "Mac düzeninin Option ile yazdığı @ veya [ gibi karakterler her zaman o karakter olarak ulaşır. Option'ın Windows'a hiç Alt olarak ulaşmasını istemiyorsanız bunu kapatın.";
-"Settings.CommandAsCtrl" = "Command, Ctrl gibi davranır (RDP ve VNC)";
-"Settings.CommandAsCtrl.Both" = "Her iki Command tuşu";
-"Settings.CommandAsCtrl.Left" = "Yalnızca sol Command";
-"Settings.CommandAsCtrl.Right" = "Yalnızca sağ Command";
-"Settings.CommandAsCtrlNote" = "⌘C, ⌘V ve benzerleri uzak bilgisayara Ctrl+C ve Ctrl+V olarak ulaşır. Yalnızca biri seçildiğinde diğer Command tuşu Mac'te kalır ve oturumda hiçbir şey yazmaz. Ctrl+Option+Delete, Ctrl+Alt+Del gönderir. VNC ile bir Mac'e Command, Command olarak kalır.";
 "Settings.VNCClipboard" = "Panoyu VNC oturumlarıyla paylaş (metin)";
 "Settings.VNCClipboardNote" = "Mac'te kopyalanan metin ekrandaki VNC sekmesinin sunucusuna gider, orada kopyalanan metin Mac'e geri gelir. Tüm VNC bağlantıları için; dosyalar ve görüntüler aktarılmaz.";
 "Editor.Gateway" = "Uzak Masaüstü Ağ Geçidi";

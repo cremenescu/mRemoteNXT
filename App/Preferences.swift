@@ -4,6 +4,7 @@
 
 import Foundation
 import SwiftUI
+import MRNGCore
 
 /// Settings that belong to the application, not to a configuration file.
 ///
@@ -92,7 +93,8 @@ final class Preferences: ObservableObject {
     @Published var rdpInterpolation: String = "automatic" {
         didSet { UserDefaults.standard.set(rdpInterpolation, forKey: "rdpInterpolation") }
     }
-    /// ⌘W closes the tab (the default) or, off, reaches an RDP session as Ctrl+W.
+    /// ⌘W closes the tab (the default) or, off, reaches a connected session: as Ctrl+W from
+    /// a Command key set to Ctrl.
     @Published var commandWClosesTab: Bool = true {
         didSet { UserDefaults.standard.set(commandWClosesTab, forKey: "commandWClosesTab") }
     }
@@ -100,9 +102,32 @@ final class Preferences: ObservableObject {
     @Published var fullScreenMenuBar: FullScreenMenuBarMode = .system {
         didSet { UserDefaults.standard.set(fullScreenMenuBar.rawValue, forKey: "fullScreenMenuBar") }
     }
-    /// Which Command key stands in for Ctrl in RDP sessions, and in VNC sessions to a PC.
-    @Published var rdpCommandAsCtrl: CommandAsCtrl = .both {
-        didSet { UserDefaults.standard.set(rdpCommandAsCtrl.rawValue, forKey: "rdpCommandAsCtrl") }
+    /// What each Command key does in RDP sessions, and in VNC sessions to a PC: the Mac's,
+    /// Ctrl, or the Windows key (RDP only). Both are written together: with either missing,
+    /// the "Command acts as Ctrl" value of earlier versions decides.
+    @Published var rdpLeftCommand: CommandKeyRole = .ctrl {
+        didSet { saveCommandRoles() }
+    }
+    @Published var rdpRightCommand: CommandKeyRole = .ctrl {
+        didSet { saveCommandRoles() }
+    }
+    private func saveCommandRoles() {
+        UserDefaults.standard.set(rdpLeftCommand.rawValue, forKey: "rdpLeftCommand")
+        UserDefaults.standard.set(rdpRightCommand.rawValue, forKey: "rdpRightCommand")
+    }
+    /// ⌘Q quits (the default) or, off, reaches a connected RDP session as Alt+F4 from a
+    /// Command key set to Ctrl.
+    @Published var commandQQuits: Bool = true {
+        didSet { UserDefaults.standard.set(commandQQuits, forKey: "commandQQuits") }
+    }
+    /// The left Command key, set to Win, pressed and released on its own opens Start.
+    @Published var rdpLoneCommandStart: Bool = false {
+        didSet { UserDefaults.standard.set(rdpLoneCommandStart, forKey: "rdpLoneCommandStart") }
+    }
+    /// A Command key set to Win is the Windows key only while the session is in its own
+    /// full screen.
+    @Published var rdpWinOnlyInFullScreen: Bool = false {
+        didSet { UserDefaults.standard.set(rdpWinOnlyInFullScreen, forKey: "rdpWinOnlyInFullScreen") }
     }
     /// Text copied on the Mac reaches VNC servers, and theirs comes back (VNCNSView reads the
     /// same key). On by default.
@@ -196,7 +221,15 @@ final class Preferences: ObservableObject {
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
         if let v = d.string(forKey: "rdpServerVerification") { rdpServerVerification = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
-        if let v = d.string(forKey: "rdpCommandAsCtrl"), let c = CommandAsCtrl(rawValue: v) { rdpCommandAsCtrl = c }
+        let roles = CommandKeySettings.roles(left: d.string(forKey: "rdpLeftCommand"),
+                                             right: d.string(forKey: "rdpRightCommand"),
+                                             commandAsCtrl: d.string(forKey: "rdpCommandAsCtrl"))
+        // Only when they differ, so opening the app doesn't write the defaults.
+        if roles.left != rdpLeftCommand { rdpLeftCommand = roles.left }
+        if roles.right != rdpRightCommand { rdpRightCommand = roles.right }
+        if let v = d.object(forKey: "commandQQuits") as? Bool { commandQQuits = v }
+        if let v = d.object(forKey: "rdpLoneCommandStart") as? Bool { rdpLoneCommandStart = v }
+        if let v = d.object(forKey: "rdpWinOnlyInFullScreen") as? Bool { rdpWinOnlyInFullScreen = v }
         if let v = d.object(forKey: "vncClipboard") as? Bool { vncClipboard = v }
         if let v = d.object(forKey: "showWhatsNewAfterUpdate") as? Bool { showWhatsNewAfterUpdate = v }
         if let v = d.string(forKey: "lastWhatsNewBuild") { lastWhatsNewBuild = v }
