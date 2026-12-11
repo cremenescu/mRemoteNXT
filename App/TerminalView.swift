@@ -288,9 +288,12 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
             // Any key at all ends the one-shot password answer, whatever else this monitor
             // decides to do with the event afterwards.
             if self.window?.firstResponder === self { self.disarmPasswordPrompt() }
+            // Only the four modifier keys count: AppKit also sets .numericPad and .function
+            // on every arrow key, so comparing all device-independent flags never matched
+            // and Option+arrow reached SwiftTerm, which drops it.
             guard !self.optionAsMetaKey,
                   self.window?.firstResponder === self,
-                  event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .option
+                  event.modifierFlags.intersection([.shift, .control, .option, .command]) == .option
             else { return event }
             switch event.keyCode {
             case 123: self.send(txt: "\u{1b}b"); return nil   // Left
