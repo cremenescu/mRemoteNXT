@@ -122,9 +122,11 @@ extension SettingsFileEntry {
             apply: { v in if options().contains(where: { $0.0 == v }) { prefs[keyPath: path] = v } })
     }
 
-    /// A folder on this Mac, or none. One that is not on this Mac is left as it is.
+    /// A folder on this Mac, or none. One that is not on this Mac is left as it is. `then`
+    /// runs after a folder from a file has been applied.
     static func folder(_ element: String, _ attribute: String, _ page: SettingsView.Page, _ labelKey: String,
-                       _ path: ReferenceWritableKeyPath<Preferences, String>) -> SettingsFileEntry {
+                       _ path: ReferenceWritableKeyPath<Preferences, String>,
+                       then: (@MainActor () -> Void)? = nil) -> SettingsFileEntry {
         let prefs = Preferences.shared
         func there(_ p: String) -> Bool {
             var dir: ObjCBool = false
@@ -137,7 +139,11 @@ extension SettingsFileEntry {
             problem: { $0.isEmpty || there($0) ? nil : t("Settings.ImportFolderMissing") },
             isCurrent: { $0 == prefs[keyPath: path] },
             shown: { $0.isEmpty ? t("Settings.SharedFolderNone") : ($0 as NSString).abbreviatingWithTildeInPath },
-            apply: { v in if v.isEmpty || there(v) { prefs[keyPath: path] = v } })
+            apply: { v in
+                guard v.isEmpty || there(v) else { return }
+                prefs[keyPath: path] = v
+                then?()
+            })
     }
 
     /// The interface language, which LanguageManager keeps rather than Preferences.
@@ -176,13 +182,15 @@ extension SettingsFileEntry {
 }
 
 /// What the settings file holds: every setting in the Settings window, page by page in the
-/// order of the window, then the external tools and the Quick Connect history. Master
-/// passwords are not in it (they are in the Keychain, one per configuration file).
+/// order of the window, the remembered RDP certificates with their page, then the external
+/// tools and the Quick Connect history. Master passwords are not in it (they are in the
+/// Keychain, one per configuration file).
 @MainActor
 enum SettingsFileTable {
     // BEGIN settings-file coverage. Tests/MRNGCoreTests/SettingsFileTests.swift checks that
     // every @Published setting in Preferences.swift is named in this block, as a key path or
-    // as one left out, so a setting added later cannot be forgotten here.
+    // as one left out, and that the pages of Settings read nothing kept elsewhere that is not
+    // in `stores`, so a setting added later cannot be forgotten here.
     static var entries: [SettingsFileEntry] { [
         .language(),
         .toggle("General", "RestoreWindows", .general, "Settings.RestoreWindows", \.restoreWindows),
@@ -212,6 +220,11 @@ enum SettingsFileTable {
         },
         .count("Saving", "BackupKeepCount", .saving, "Settings.BackupKeep", \.backupKeepCount, [0, 5, 10, 20, 50, 100]) {
             $0 == 0 ? t("Settings.BackupKeepOff") : String(format: t("Settings.BackupKeepCount"), $0)
+        },
+        // After a reinstall it brings the folder back, and the configuration in it opens when
+        // no window has a file open.
+        .folder("Saving", "ConnectionsFolder", .saving, "Settings.ConFiles", \.connectionsFolderPath) {
+            DispatchQueue.main.async { ConnectionsFolder.openIfNothingOpen() }
         },
         .toggle("Passwords", "ShowPasswordPlain", .passwords, "Settings.ShowPasswordPlain", \.showPasswordPlain),
         .points("Terminal", "FontSize", .terminal, "Settings.TerminalFontSize", \.terminalFontSize, 8...28),
@@ -254,10 +267,26 @@ enum SettingsFileTable {
     /// The external tools, a Tool element each under ExternalTools.
     static let tools: ReferenceWritableKeyPath<Preferences, [ExternalTool]> = \.externalTools
 
+    /// The remembered RDP certificates, a Certificate element each under RDPCertificates ›
+    /// Remembered: the server, the fingerprint, and who the certificate was issued to, when it
+    /// was trusted and until when it is valid.
+    static var certificates: RDPCertificateTrust.DefaultsStore { .shared }
+
     /// Kept out of the file on purpose: they say what this Mac has done, not how it is set up.
     static let leftOut: Set<String> = [
-        "lastWhatsNewBuild",                        // the release notes already shown here
-        "settingsFileEnabled", "settingsFilePath",  // where this Mac writes the file
+        "lastWhatsNewBuild",                            // the release notes already shown here
+        "settingsFolderEnabled", "settingsFolderPath",  // where this Mac saves the file
+    ]
+
+    /// What the pages of Settings show from elsewhere than Preferences, by the type that keeps
+    /// it: where it is in the file, or why it is left out.
+    static let stores: [String: String] = [
+        "LanguageManager": "in the file: General, Language",
+        "DefaultsStore": "in the file: the remembered RDP certificates (certificates above)",
+        "AppModel": "left out: the configuration in the front window, whose master password is in the Keychain",
+        "WindowRegistry": "left out: which window is in front",
+        "SettingsFileStore": "left out: whether the last save of this file worked",
+        "OnePasswordService": "left out: whether this Mac has the 1Password CLI",
     ]
     // END settings-file coverage
 
@@ -277,7 +306,15 @@ enum SettingsFileTable {
             }
             let mine = all.filter { $0.page == page }
             guard let name = mine.first?.element else { continue }
-            out.append(SettingsFile.Element(name, mine.map { .init($0.attribute, $0.current()) }))
+            let attributes: [SettingsFile.Attribute] = mine.map { .init($0.attribute, $0.current()) }
+            if page == .rdpCerts {
+                // An empty Remembered says there are none; a file without it leaves them as they are.
+                out.append(SettingsFile.Element(name, attributes, children: [
+                    SettingsFile.Element("Remembered", children: certificates.entries().map(certificateElement)),
+                ]))
+                continue
+            }
+            out.append(SettingsFile.Element(name, attributes))
         }
         out.append(SettingsFile.Element("QuickConnect", [.init("Protocol", QuickConnectHistory.lastProtocol)],
                                         children: QuickConnectHistory.entries.map { e in
@@ -288,11 +325,37 @@ enum SettingsFileTable {
         }))
         return out
     }
+
+    private static func certificateElement(_ c: RDPCertificateTrust.RememberedCertificate) -> SettingsFile.Element {
+        var a: [SettingsFile.Attribute] = [.init("Server", c.key), .init("Fingerprint", c.fingerprint)]
+        if let d = c.details {
+            a.append(.init("Subject", d.subject))
+            a.append(.init("Trusted", SettingsFile.timestamp(d.trusted)))
+            if let notAfter = d.notAfter { a.append(.init("NotAfter", SettingsFile.timestamp(notAfter))) }
+        }
+        return SettingsFile.Element("Certificate", a)
+    }
+
+    /// A Certificate element of a file, nil unless it names a server ("host:port") and a
+    /// fingerprint. Details count only complete, as the store keeps them.
+    static func certificate(_ e: SettingsFile.Element) -> RDPCertificateTrust.RememberedCertificate? {
+        guard let server = e.value("Server")?.trimmingCharacters(in: .whitespaces).lowercased(),
+              server.range(of: #"^[^\s:][^\s]*:\d{1,5}$"#, options: .regularExpression) != nil,
+              let fingerprint = e.value("Fingerprint")?.trimmingCharacters(in: .whitespaces).uppercased(),
+              fingerprint.range(of: #"^[0-9A-F]{2}(:[0-9A-F]{2})+$"#, options: .regularExpression) != nil
+        else { return nil }
+        let dates = ISO8601DateFormatter()
+        var details: RDPCertificateTrust.RememberedCertificate.Details?
+        if let subject = e.value("Subject"), let trusted = e.value("Trusted").flatMap(dates.date(from:)) {
+            details = .init(subject: subject, notAfter: e.value("NotAfter").flatMap(dates.date(from:)), trusted: trusted)
+        }
+        return .init(key: server, fingerprint: fingerprint, details: details)
+    }
 }
 
-/// Writes the settings to the file chosen in Settings › Saving, the way a configuration is
-/// saved: at the autosave interval when something has changed since the last write, and at
-/// quit; each write first copies the file into the backups folder next to it.
+/// Writes the settings to confSettings.xml in the folder chosen in Settings › Saving, the way
+/// a configuration is saved: at the autosave interval when something has changed since the
+/// last write, and at quit; each write first copies the file into the backups folder beside it.
 ///
 /// Two Macs writing to one file (a synced folder) each write their own settings when one of
 /// them changes; the last write wins and the other's version stays in backups.
@@ -324,8 +387,13 @@ final class SettingsFileStore: ObservableObject {
 
     /// The file the settings are written to, nil while the switch is off.
     var url: URL? {
-        guard prefs.settingsFileEnabled, !prefs.settingsFilePath.isEmpty else { return nil }
-        return URL(fileURLWithPath: prefs.settingsFilePath)
+        guard prefs.settingsFolderEnabled, !prefs.settingsFolderPath.isEmpty else { return nil }
+        return Self.file(in: URL(fileURLWithPath: prefs.settingsFolderPath, isDirectory: true))
+    }
+
+    /// The settings file of a folder: always confSettings.xml.
+    static func file(in folder: URL) -> URL {
+        folder.appendingPathComponent(SettingsFile.defaultFileName)
     }
 
     static var appVersion: String {
@@ -397,28 +465,28 @@ final class SettingsFileStore: ObservableObject {
         writeIfChanged()
     }
 
-    /// Start writing to `url`, chosen with the switch in Settings or with Choose...: it is
-    /// written at once, a file already there going to backups first.
-    func enable(at url: URL) {
-        prefs.settingsFilePath = url.path
-        prefs.settingsFileEnabled = true
+    /// Start saving to `folder`, chosen with the switch in Settings or with Choose...: the
+    /// settings in use are written at once, a file already there going to backups first.
+    func enable(folder: URL) {
+        prefs.settingsFolderPath = folder.path
+        prefs.settingsFolderEnabled = true
         lastBody = nil
         problem = nil
-        write(SettingsFileTable.elements(), to: url)
+        write(SettingsFileTable.elements(), to: Self.file(in: folder))
     }
 
-    /// Keep writing to the file whose settings were just imported. Nothing is written unless
-    /// something differs from it, a setting this version does not have, say.
-    func adopt(_ url: URL) {
-        prefs.settingsFilePath = url.path
-        prefs.settingsFileEnabled = true
+    /// Keep saving to the folder whose settings were just imported. Nothing is written unless
+    /// something differs from its file, a setting this version does not have, say.
+    func adopt(folder: URL) {
+        prefs.settingsFolderPath = folder.path
+        prefs.settingsFolderEnabled = true
         lastBody = nil
         problem = nil
         writeIfChanged()
     }
 
     func disable() {
-        prefs.settingsFileEnabled = false
+        prefs.settingsFolderEnabled = false
         problem = nil
     }
 
@@ -494,6 +562,7 @@ struct SettingsImportPlan {
     private(set) var skipped: [Row] = []
     private var settings: [(SettingsFileEntry, String)] = []
     private var tools: [ExternalTool]?
+    private var certificates: [RDPCertificateTrust.RememberedCertificate]?
     private var history: [QuickConnectHistoryEntry]?
     private var historyProtocol: String?
 
@@ -554,6 +623,21 @@ struct SettingsImportPlan {
                         settings.append((entry, a.value))
                     }
                 }
+                if element.name == "RDPCertificates",
+                   let remembered = element.children.first(where: { $0.name == "Remembered" }) {
+                    let list = remembered.children.filter { $0.name == "Certificate" }
+                        .compactMap(SettingsFileTable.certificate)
+                    let now = SettingsFileTable.certificates.entries()
+                    // A server named twice keeps its last fingerprint, as replaceAll does.
+                    func pins(_ l: [RDPCertificateTrust.RememberedCertificate]) -> [String: String] {
+                        Dictionary(l.map { ($0.key, $0.fingerprint) }, uniquingKeysWith: { _, last in last })
+                    }
+                    guard pins(list) != pins(now) else { continue }
+                    let number = LanguageManager.shared.number
+                    changes[.rdpCerts, default: []].append(Row(label: SettingsFileEntry.rowLabel("Settings.CertRemembered"),
+                                                               now: number(now.count), file: number(list.count)))
+                    certificates = list
+                }
             }
         }
         groups = SettingsView.Page.allCases.compactMap { page in
@@ -570,6 +654,7 @@ struct SettingsImportPlan {
     func apply() {
         for (entry, value) in settings { entry.apply(value) }
         if let tools { Preferences.shared[keyPath: SettingsFileTable.tools] = tools }
+        if let certificates { SettingsFileTable.certificates.replaceAll(with: certificates) }
         if let history { QuickConnectHistory.replace(with: history) }
         if let historyProtocol { QuickConnectHistory.lastProtocol = historyProtocol }
     }

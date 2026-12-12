@@ -176,25 +176,39 @@ final class SettingsFileTests: XCTestCase {
 
     // MARK: - Every setting is in the file
 
+    private var repo: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    /// The text between BEGIN and END settings-file coverage in App/SettingsFile.swift.
+    private func coverageBlock() throws -> String {
+        let table = try String(contentsOf: repo.appendingPathComponent("App/SettingsFile.swift"), encoding: .utf8)
+        let begin = try XCTUnwrap(table.range(of: "// BEGIN settings-file coverage"))
+        let end = try XCTUnwrap(table.range(of: "// END settings-file coverage"))
+        return String(table[begin.upperBound..<end.lowerBound])
+    }
+
+    /// The list a declaration in the block is set to, from "= [" to its closing bracket.
+    private func list(_ declaration: String, in block: String) throws -> String {
+        let start = try XCTUnwrap(block.range(of: declaration), "\(declaration) not in the coverage block")
+        let open = try XCTUnwrap(block.range(of: "= [", range: start.upperBound..<block.endIndex))
+        let close = try XCTUnwrap(block.range(of: "]", range: open.upperBound..<block.endIndex))
+        return String(block[open.upperBound..<close.lowerBound])
+    }
+
     /// Every @Published setting in App/Preferences.swift is either in the settings file's
     /// table (App/SettingsFile.swift, a key path between the coverage markers) or left out of
     /// it by name on purpose. A setting added later fails here until it is one or the other,
     /// so the file can never quietly miss one.
     func testEveryPreferenceIsInTheSettingsFileOrLeftOutOnPurpose() throws {
-        let repo = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let preferences = try String(contentsOf: repo.appendingPathComponent("App/Preferences.swift"), encoding: .utf8)
-        let table = try String(contentsOf: repo.appendingPathComponent("App/SettingsFile.swift"), encoding: .utf8)
-
         let settings = matches(#"@Published\s+(?:private\(set\)\s+)?var\s+(\w+)"#, in: preferences)
         XCTAssertGreaterThan(settings.count, 30, "Preferences.swift not read as expected")
 
-        let begin = try XCTUnwrap(table.range(of: "// BEGIN settings-file coverage"))
-        let end = try XCTUnwrap(table.range(of: "// END settings-file coverage"))
-        let block = String(table[begin.upperBound..<end.lowerBound])
+        let block = try coverageBlock()
         let inFile = matches(#"\\\.(\w+)"#, in: block)
-        let leftOutStart = try XCTUnwrap(block.range(of: "static let leftOut"))
-        let leftOut = matches(#""(\w+)""#, in: String(block[leftOutStart.lowerBound...]))
+        let leftOut = matches(#""(\w+)""#, in: try list("static let leftOut", in: block))
 
         let missing = settings.subtracting(inFile).subtracting(leftOut)
         XCTAssertTrue(missing.isEmpty, """
@@ -205,10 +219,110 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertTrue(leftOut.isSubset(of: settings), "Left out but not in Preferences: \(leftOut.subtracting(settings).sorted())")
     }
 
+    /// The pages of Settings may show only what the settings file holds or names as left out:
+    /// a setting of Preferences (the test above), or something kept by a type listed in
+    /// SettingsFileTable.stores. Read from the source of SettingsView.swift and of the views it
+    /// shows from other files, as far as they lead.
+    func testEverySettingsPageShowsOnlyWhatTheSettingsFileCovers() throws {
+        let source = try settingsPagesSource()
+        XCTAssertTrue(source.contains("ConnectionsFolderRow"), "the views Settings shows were not followed")
+        let block = try coverageBlock()
+        let stores = matches(#""(\w+)":"#, in: try list("static let stores", in: block))
+
+        XCTAssertFalse(source.contains("@AppStorage"), """
+            A page of Settings keeps a value with @AppStorage, outside Preferences: make it a setting \
+            of Preferences, which the settings file covers.
+            """)
+        XCTAssertTrue(matches(#"(UserDefaults\s*(?:\.standard|\())"#, in: source).isEmpty, """
+            A page of Settings reads or writes UserDefaults itself: make it a setting of Preferences, \
+            which the settings file covers.
+            """)
+
+        // The types the pages get things from: singletons and environment objects.
+        var used = matches(#"\b([A-Z]\w*)\.shared\b"#, in: source)
+            .union(matches(#"@EnvironmentObject\s+(?:\w+\s+)*var\s+\w+\s*:\s*(\w+)"#, in: source))
+        used = used.filter { !$0.hasPrefix("NS") && $0 != "Preferences" }
+        XCTAssertTrue(used.isSubset(of: stores), """
+            The pages of Settings use \(used.subtracting(stores).sorted()), which the settings file does \
+            not cover: put what it keeps in the file (SettingsFileTable in App/SettingsFile.swift), or \
+            name the type in SettingsFileTable.stores with the reason it is left out.
+            """)
+        XCTAssertTrue(stores.isSubset(of: used), "In SettingsFileTable.stores but no page uses it: \(stores.subtracting(used).sorted())")
+
+        // What the controls are bound to: $root.property, where root is one of these stores,
+        // Preferences, or an element of a list of Preferences that is in the file.
+        let inFile = matches(#"\\\.(\w+)"#, in: block)
+        var roots = Set(pairs(#"var\s+(\w+)\s*=\s*(?:\w+\.)*(\w+)\.shared\b"#, in: source)
+            .filter { $0.1 == "Preferences" || stores.contains($0.1) }.map(\.0))
+        roots.formUnion(pairs(#"@EnvironmentObject\s+(?:\w+\s+)*var\s+(\w+)\s*:\s*(\w+)"#, in: source)
+            .filter { stores.contains($0.1) }.map(\.0))
+        roots.formUnion(pairs(#"ForEach\(\$\w+\.(\w+)\)\s*\{\s*\$(\w+)\s+in"#, in: source)
+            .filter { inFile.contains($0.0) }.map(\.1))
+        let bound = matches(#"\$([A-Za-z_]\w*)\.\w+"#, in: source)
+        XCTAssertTrue(bound.isSubset(of: roots), """
+            Controls in Settings are bound to \(bound.subtracting(roots).sorted().map { "$" + $0 }), \
+            which the settings file does not cover: bind them to a setting of Preferences, or name the \
+            type that keeps them in SettingsFileTable.stores.
+            """)
+    }
+
+    /// SettingsView.swift, and the declarations of the views from App it shows, followed from
+    /// view to view.
+    private func settingsPagesSource() throws -> String {
+        let app = repo.appendingPathComponent("App")
+        var views: [String: String] = [:]
+        for name in try FileManager.default.contentsOfDirectory(atPath: app.path) where name.hasSuffix(".swift") {
+            let text = try String(contentsOf: app.appendingPathComponent(name), encoding: .utf8)
+            for chunk in declarations(in: text) {
+                if let view = matches(#"^(?:(?:private|fileprivate)\s+)?struct\s+(\w+)\s*:\s*View\b"#, in: chunk).first {
+                    views[view] = chunk
+                }
+            }
+        }
+        var source = try String(contentsOf: app.appendingPathComponent("SettingsView.swift"), encoding: .utf8)
+        var seen: Set<String> = ["SettingsView"]
+        var queue = [source]
+        while let text = queue.popLast() {
+            for name in matches(#"\b([A-Z]\w*)\s*\("#, in: text) where !seen.contains(name) {
+                guard let chunk = views[name] else { continue }
+                seen.insert(name)
+                source += "\n" + chunk
+                queue.append(chunk)
+            }
+        }
+        return source
+    }
+
+    /// A file cut where a type or an extension starts at the beginning of a line.
+    private func declarations(in text: String) -> [String] {
+        let start = try! NSRegularExpression(
+            pattern: #"^(?:(?:private|fileprivate|public|internal)\s+)?(?:final\s+)?(?:struct|class|enum|extension|protocol|actor)\s"#)
+        var chunks: [String] = []
+        var current = ""
+        for line in text.components(separatedBy: "\n") {
+            if start.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil, !current.isEmpty {
+                chunks.append(current)
+                current = ""
+            }
+            current += line + "\n"
+        }
+        chunks.append(current)
+        return chunks
+    }
+
     private func matches(_ pattern: String, in text: String) -> Set<String> {
         let re = try! NSRegularExpression(pattern: pattern)
         return Set(re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
             Range($0.range(at: 1), in: text).map { String(text[$0]) }
         })
+    }
+
+    /// The first two groups of every match.
+    private func pairs(_ pattern: String, in text: String) -> [(String, String)] {
+        let re = try! NSRegularExpression(pattern: pattern)
+        return re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { m in
+            guard let a = Range(m.range(at: 1), in: text), let b = Range(m.range(at: 2), in: text) else { return nil }
+            return (String(text[a]), String(text[b]))
+        }
     }
 }

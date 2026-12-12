@@ -12,26 +12,46 @@ import MRNGCore
 /// Saving, and File › Import Settings... and Export Settings....
 @MainActor
 enum SettingsFileUI {
-    /// Where the panels open: the settings file's folder, else that of the configuration in
-    /// the frontmost window.
+    /// Where the panels open: the settings folder, else the connections folder, else that of
+    /// the configuration in the frontmost window.
     static var suggestedFolder: URL? {
-        let path = Preferences.shared.settingsFilePath
+        let path = Preferences.shared.settingsFolderPath
         if !path.isEmpty {
-            let url = URL(fileURLWithPath: path)
-            if SettingsFileStore.folderExists(for: url) { return url.deletingLastPathComponent() }
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            if SettingsFileStore.folderExists(for: SettingsFileStore.file(in: folder)) { return folder }
         }
-        return WindowRegistry.shared.frontModel?.fileURL?.deletingLastPathComponent()
+        return ConnectionsFolder.url ?? WindowRegistry.shared.frontModel?.fileURL?.deletingLastPathComponent()
     }
 
-    /// The switch, and Choose... beside the file: asks where, then writes there at once.
-    /// False when the panel was cancelled.
+    /// The switch, and Choose... beside the folder: asks for a folder and saves the settings
+    /// there. A folder whose confSettings.xml holds other settings asks first whether to keep
+    /// the current ones or import those. False when the settings are not being saved there
+    /// (yet): the panel was cancelled, or that question is still open.
     @discardableResult
-    static func chooseFile() -> Bool {
-        let path = Preferences.shared.settingsFilePath
-        guard let url = askWhereToSave(name: path.isEmpty ? nil : (path as NSString).lastPathComponent)
-        else { return false }
-        SettingsFileStore.shared.enable(at: url)
-        return true
+    static func chooseFolder() -> Bool {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = t("Settings.SharedFolderChoose")
+        if let dir = suggestedFolder { panel.directoryURL = dir }
+        guard panel.runModal() == .OK, let folder = panel.url else { return false }
+        let store = SettingsFileStore.shared
+        let file = SettingsFileStore.file(in: folder)
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            store.enable(folder: folder)
+            return true
+        }
+        guard let doc = read(file) else { return false }
+        let plan = SettingsImportPlan(doc)
+        // The settings it holds are the ones in use: nothing to choose between.
+        if plan.isEmpty {
+            store.adopt(folder: folder)
+            return true
+        }
+        present(doc, plan: plan, from: file, kind: .folder(folder))
+        return false
     }
 
     static func exportSettings() {
@@ -49,15 +69,29 @@ enum SettingsFileUI {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         if let dir = suggestedFolder { panel.directoryURL = dir }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url, let doc = read(url) else { return }
+        // A confSettings.xml can be where the settings are saved from now on; a copy in a
+        // backups folder, or a file of another name, is only read.
+        let folder = url.deletingLastPathComponent()
+        let prefs = Preferences.shared
+        let savingThere = prefs.settingsFolderEnabled
+            && URL(fileURLWithPath: prefs.settingsFolderPath).standardizedFileURL == folder.standardizedFileURL
+        let offer = url.lastPathComponent.caseInsensitiveCompare(SettingsFile.defaultFileName) == .orderedSame
+            && folder.lastPathComponent.caseInsensitiveCompare(FileBackups.folderName) != .orderedSame
+            && !savingThere
+        present(doc, plan: SettingsImportPlan(doc), from: url, kind: .menu(offersFolder: offer))
+    }
+
+    /// A settings file, or nil after saying why it could not be read.
+    private static func read(_ url: URL) -> SettingsFile.Document? {
         // A settings file is a few kilobytes; anything near this size is something else.
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
         guard size < 4 << 20, let data = try? Data(contentsOf: url),
               let doc = try? SettingsFile.read(data) else {
             alert(t("Settings.ImportFailedTitle"), String(format: t("Settings.ImportFailedBody"), url.lastPathComponent))
-            return
+            return nil
         }
-        present(doc, from: url)
+        return doc
     }
 
     private static func askWhereToSave(name: String?) -> URL? {
@@ -80,11 +114,18 @@ enum SettingsFileUI {
     /// Kept while the sheet is up: neither the window nor its parent holds it.
     private static var sheetWindow: NSWindow?
 
+    enum SheetKind {
+        /// File › Import Settings...: whether to offer saving the settings in the file's folder.
+        case menu(offersFolder: Bool)
+        /// The folder chosen for the settings already holds others.
+        case folder(URL)
+    }
+
     /// The import sheet, over the frontmost window; on its own when there is none.
-    private static func present(_ doc: SettingsFile.Document, from url: URL) {
-        let plan = SettingsImportPlan(doc)
-        // No close button when it stands alone: Cancel and Import are the only ways out, so
-        // the window is always let go of.
+    private static func present(_ doc: SettingsFile.Document, plan: SettingsImportPlan, from url: URL,
+                                kind: SheetKind) {
+        // No close button when it stands alone: the buttons are the only ways out, so the
+        // window is always let go of.
         let window = NSWindow(contentRect: .zero, styleMask: [.titled],
                               backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
@@ -92,19 +133,42 @@ enum SettingsFileUI {
         let parent = [NSApp.keyWindow, NSApp.mainWindow].compactMap { $0 }.first {
             $0.isVisible && !$0.isSheet && $0.attachedSheet == nil && $0.canBecomeMain
         }
-        let finish: (Bool, Bool) -> Void = { [weak window] importIt, keepSaving in
+        let finish: (SettingsImportSheet.Choice) -> Void = { [weak window] choice in
             if let window {
                 if let parent { parent.endSheet(window) } else { window.close() }
             }
             // Not while its own button is still handling the click.
             DispatchQueue.main.async { sheetWindow = nil }
-            guard importIt else { return }
-            SettingsFileStore.shared.keepCurrent(besides: url)
-            plan.apply()
-            if keepSaving { SettingsFileStore.shared.adopt(url) }
+            let store = SettingsFileStore.shared
+            switch choice {
+            case .cancel:
+                break
+            case .keepCurrent:
+                // Written over the file, which goes to backups first.
+                if case .folder(let folder) = kind { store.enable(folder: folder) }
+            case .importIt(let keepSaving):
+                // Importing this copy undoes the import.
+                store.keepCurrent(besides: url)
+                plan.apply()
+                switch kind {
+                case .folder(let folder): store.adopt(folder: folder)
+                case .menu: if keepSaving { store.adopt(folder: url.deletingLastPathComponent()) }
+                }
+            }
         }
-        let sheet = SettingsImportSheet(fileName: url.lastPathComponent, subtitle: subtitle(doc),
-                                        plan: plan, finish: finish)
+        let title: String
+        var offersFolder = false, keepsCurrent = false
+        switch kind {
+        case .menu(let offers):
+            title = String(format: t("Settings.ImportTitle"), url.lastPathComponent)
+            offersFolder = offers
+        case .folder(let folder):
+            title = String(format: t("Settings.FolderHasSettingsTitle"), folder.lastPathComponent)
+            keepsCurrent = true
+        }
+        let sheet = SettingsImportSheet(title: title, subtitle: subtitle(doc), plan: plan,
+                                        offersKeepSaving: offersFolder, offersKeepCurrent: keepsCurrent,
+                                        finish: finish)
         // Measured once and kept. An NSHostingController sized by .preferredContentSize asks
         // SwiftUI for its size again on every constraint pass, and while the sheet opened
         // that turned into passes without end, which AppKit stops with an exception.
@@ -152,18 +216,29 @@ enum SettingsFileUI {
 /// Before an import: what will change, page by page, with the value now and the one in the
 /// file, then what cannot be applied here and why.
 struct SettingsImportSheet: View {
+    enum Choice {
+        case cancel
+        /// The folder chosen for the settings holds others: write the current ones over them.
+        case keepCurrent
+        case importIt(keepSaving: Bool)
+    }
+
     // Observed so every t(...) re-evaluates on a language change.
     @EnvironmentObject private var lang: LanguageManager
-    let fileName: String
+    let title: String
     let subtitle: String?
     let plan: SettingsImportPlan
-    let finish: (_ importIt: Bool, _ keepSaving: Bool) -> Void
+    /// File › Import Settings... on a confSettings.xml: keep saving the settings in its folder.
+    let offersKeepSaving: Bool
+    /// The folder chosen for the settings already holds some.
+    let offersKeepCurrent: Bool
+    let finish: (Choice) -> Void
     @State private var keepSaving = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(String(format: t("Settings.ImportTitle"), fileName))
+                Text(title)
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
@@ -175,13 +250,18 @@ struct SettingsImportSheet: View {
             } else {
                 SettingsImportList(plan: plan)
             }
-            Toggle(t("Settings.ImportKeepSaving"), isOn: $keepSaving)
-                .toggleStyle(.checkbox)
+            if offersKeepSaving {
+                Toggle(t("Settings.ImportKeepSaving"), isOn: $keepSaving)
+                    .toggleStyle(.checkbox)
+            }
             HStack {
                 Spacer()
-                Button(t("Delete.Cancel")) { finish(false, false) }
+                Button(t("Delete.Cancel")) { finish(.cancel) }
                     .keyboardShortcut(.cancelAction)
-                Button(t("Settings.ImportButton")) { finish(true, keepSaving) }
+                if offersKeepCurrent {
+                    Button(t("Settings.FolderKeepMine")) { finish(.keepCurrent) }
+                }
+                Button(t("Settings.ImportButton")) { finish(.importIt(keepSaving: offersKeepSaving && keepSaving)) }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -283,9 +363,9 @@ private struct SettingsImportList: View {
     }
 }
 
-/// Settings › Saving: where the settings file is, when it was last written, or why it could
-/// not be.
-struct SettingsFileRow: View {
+/// Settings › Saving: the folder the settings are saved in, when they were last written
+/// there, or why they could not be.
+struct SettingsFolderRow: View {
     @ObservedObject private var prefs = Preferences.shared
     @ObservedObject private var store = SettingsFileStore.shared
     @State private var folderThere = true
@@ -293,19 +373,21 @@ struct SettingsFileRow: View {
     /// A disk that is ejected or comes back while Settings is open.
     private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
-    private var url: URL { URL(fileURLWithPath: prefs.settingsFilePath) }
+    private var url: URL {
+        SettingsFileStore.file(in: URL(fileURLWithPath: prefs.settingsFolderPath, isDirectory: true))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(t("Settings.SettingsFileLocation"))
+                Text(t("Settings.FolderLabel"))
                 Spacer()
-                Text((prefs.settingsFilePath as NSString).abbreviatingWithTildeInPath)
-                    .foregroundStyle(.secondary)
+                Text((prefs.settingsFolderPath as NSString).abbreviatingWithTildeInPath)
+                    .foregroundStyle(folderThere ? Color.secondary : Color.red)
                     .lineLimit(1)
                     .truncationMode(.head)
-                    .help(prefs.settingsFilePath)
-                Button(t("Settings.SharedFolderChoose")) { SettingsFileUI.chooseFile() }
+                    .help(prefs.settingsFolderPath)
+                Button(t("Settings.SharedFolderChoose")) { SettingsFileUI.chooseFolder() }
                 Button(t("Settings.RevealLog")) { reveal() }
                     .disabled(!folderThere)
             }
@@ -313,7 +395,7 @@ struct SettingsFileRow: View {
         }
         .onAppear(perform: refresh)
         .onChange(of: store.writes) { refresh() }
-        .onChange(of: prefs.settingsFilePath) { refresh() }
+        .onChange(of: prefs.settingsFolderPath) { refresh() }
         .onReceive(tick) { _ in refresh() }
     }
 

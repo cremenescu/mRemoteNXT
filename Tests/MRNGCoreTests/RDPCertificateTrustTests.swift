@@ -245,4 +245,28 @@ BggqhkjOPQQDAgNHADBEAiAVVUWYpbUwfLb+JEMr9Ca3dIlTDCUEdN6lnVnEzNOI
                            ["10.0.0.5:3389", "srv9.example:443", "srv9.example:3389", "srv10.example:3389"])
         }
     }
+
+    /// What an imported settings file does: its list in place of the one remembered here,
+    /// read back the same way, details included.
+    func testReplaceAllPutsTheListInPlace() throws {
+        let info = try infoA()
+        let trusted = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        try withDefaultsStore { store, defaults in
+            store.remember(info, for: "old.example:3389")
+            let list: [RDPCertificateTrust.RememberedCertificate] = [
+                .init(key: "a.example:3389", fingerprint: fingerprintA,
+                      details: .init(subject: "rdp-test-a.example", notAfter: info.notAfter, trusted: trusted)),
+                .init(key: "b.example:3389", fingerprint: "AB:CD", details: nil),
+            ]
+            store.replaceAll(with: list)
+            XCTAssertEqual(store.entries(), list)
+            XCTAssertNil(store.fingerprint(for: "old.example:3389"))
+            XCTAssertEqual(store.fingerprint(for: "a.example:3389"), fingerprintA)
+            // An empty list forgets them all, and leaves nothing behind.
+            store.replaceAll(with: [])
+            XCTAssertEqual(store.count, 0)
+            XCTAssertNil(defaults.object(forKey: "rdpTrustedCertificates"))
+            XCTAssertNil(defaults.object(forKey: "rdpTrustedCertificateDetails"))
+        }
+    }
 }

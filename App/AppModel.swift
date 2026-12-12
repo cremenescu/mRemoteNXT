@@ -1214,6 +1214,43 @@ final class AppModel: ObservableObject {
         FileBackups.backUp(url, keep: prefs.backupKeepCount)
     }
 
+    /// The file was moved to `url` (Settings › Saving › Connection files). What the app keeps
+    /// under its path goes with it: the master password remembered in the Keychain, the open
+    /// folders of the tree, the sessions to reopen and its place in the list at launch. The
+    /// copies made so far stay in the backups folder of the old place; the next save makes
+    /// one beside the new.
+    func fileMoved(to url: URL) {
+        guard let old = fileURL else { return }
+        let defaults = UserDefaults.standard
+        MasterPasswordStore.move(from: old, to: url)
+        // What a file replaced at the new path left under it goes first.
+        let oldExpanded = AppModel.expandedKey(for: old.path)
+        let newExpanded = AppModel.expandedKey(for: url.path)
+        defaults.removeObject(forKey: newExpanded)
+        if let ids = defaults.array(forKey: oldExpanded) { defaults.set(ids, forKey: newExpanded) }
+        defaults.removeObject(forKey: oldExpanded)
+        // The saved state names its file too, and is only reopened for that one.
+        let oldSessions = AppModel.sessionsKey(for: old.path)
+        let newSessions = AppModel.sessionsKey(for: url.path)
+        defaults.removeObject(forKey: newSessions)
+        if let data = defaults.data(forKey: oldSessions),
+           let state = try? JSONDecoder().decode(SavedSessionState.self, from: data),
+           let moved = try? JSONEncoder().encode(SavedSessionState(
+               file: url.path, items: state.items, selectedNodeID: state.selectedNodeID,
+               selectedSftp: state.selectedSftp, selectedPanel: state.selectedPanel)) {
+            defaults.set(moved, forKey: newSessions)
+        }
+        defaults.removeObject(forKey: oldSessions)
+        if defaults.string(forKey: "lastOpenedFile") == old.path {
+            defaults.set(url.path, forKey: "lastOpenedFile")
+        }
+        fileURL = url
+        // A file still locked is unlocked from where it is now.
+        if let locked = lockedFile { lockedFile = (url, locked.check) }
+        if needsMasterPassword != nil { needsMasterPassword = url }
+        WindowRegistry.shared.syncOpenDocuments()
+    }
+
     func kind(for node: MRNGNode) -> Session.Kind {
         switch node.protocolType {
         case "SSH1", "SSH2": return .ssh
@@ -1708,8 +1745,10 @@ final class AppModel: ObservableObject {
     }
 
     private func expandedKey() -> String? {
-        fileURL.map { "expanded:" + $0.path }
+        fileURL.map { AppModel.expandedKey(for: $0.path) }
     }
+
+    private static func expandedKey(for path: String) -> String { "expanded:" + path }
 
     private func saveExpanded() {
         guard let key = expandedKey() else { return }
