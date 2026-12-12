@@ -437,6 +437,10 @@ struct ContentView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .environment(\.defaultMinListRowHeight, model.rowHeight)
+                    // The rows take their clicks with a tap gesture and never the keyboard:
+                    // without this the search, Quick Connect or a field of the panel kept
+                    // the caret through a click on the tree.
+                    .background(EndsTextEditingOnClick())
                     // "Reveal in sidebar" sets scrollTarget; FlatRow.id is the node id, so
                     // the proxy can reach it. Cleared async so revealing the same node twice
                     // still registers as a change.

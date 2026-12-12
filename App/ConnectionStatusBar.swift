@@ -386,9 +386,8 @@ struct ConnectionStatusBar: View {
 }
 
 /// Ends the edit in a field of the panel when the mouse goes down anywhere else in its
-/// window. The tree above is a List whose rows take their clicks with a tap gesture and
-/// never become first responder, so a click on another connection left the caret in the
-/// field, which by then showed that connection and would have taken the typing for it.
+/// window, and not only in the tree, whose clicks end any edit (EndsTextEditingOnClick).
+/// A field left in edit shows the next connection selected and takes the typing for it.
 private final class PanelEditEnder: ObservableObject {
     private var monitor: Any?
     private weak var window: NSWindow?
@@ -414,25 +413,13 @@ private final class PanelEditEnder: ObservableObject {
 
     /// Ends the edit, if a field of the window is still being edited.
     func endEditing() {
-        guard let window, editedField(in: window) != nil else { return }
+        guard let window, TextEditing.field(in: window) != nil else { return }
         window.makeFirstResponder(nil)
     }
 
-    /// The click goes on in every case and does what it always did, once the edit has
-    /// ended. One inside the field itself is left alone: it places the caret or selects.
     private func mouseDown(_ event: NSEvent) {
-        guard let window, event.window === window,
-              let field = editedField(in: window),
-              !field.convert(field.bounds, to: nil).contains(event.locationInWindow)
-        else { return }
-        window.makeFirstResponder(nil)
-    }
-
-    /// The field being edited. AppKit edits a text field through the window's field editor,
-    /// which is then the first responder and has the field as its delegate.
-    private func editedField(in window: NSWindow) -> NSView? {
-        guard let editor = window.firstResponder as? NSTextView, editor.isFieldEditor else { return nil }
-        return (editor.delegate as? NSView) ?? editor
+        guard let window, event.window === window else { return }
+        TextEditing.end(in: window, for: event)
     }
 
     deinit {
