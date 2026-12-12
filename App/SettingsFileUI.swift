@@ -105,9 +105,15 @@ enum SettingsFileUI {
         }
         let sheet = SettingsImportSheet(fileName: url.lastPathComponent, subtitle: subtitle(doc),
                                         plan: plan, finish: finish)
-        let host = NSHostingController(rootView: sheet.environmentObject(LanguageManager.shared))
-        host.sizingOptions = .preferredContentSize
-        window.contentViewController = host
+        // Measured once and kept. An NSHostingController sized by .preferredContentSize asks
+        // SwiftUI for its size again on every constraint pass, and while the sheet opened
+        // that turned into passes without end, which AppKit stops with an exception.
+        let hosting = NSHostingView(rootView: sheet.environmentObject(LanguageManager.shared))
+        let size = hosting.fittingSize
+        hosting.sizingOptions = []
+        hosting.frame = NSRect(origin: .zero, size: size)
+        window.contentView = hosting
+        window.setContentSize(size)
         sheetWindow = window
         if let parent {
             parent.beginSheet(window)
