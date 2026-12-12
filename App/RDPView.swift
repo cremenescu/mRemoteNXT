@@ -860,6 +860,12 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             client?.keySpecial(special, down: down)
             return
         }
+        // Keys that type no character go by position, with whatever modifiers are held:
+        // sent as characters, F1 arrived as U+F704 and Home as U+F729, which Windows can't read.
+        if let key = Self.functionKey(for: e.keyCode) {
+            client?.keyScancode(key.code, extended: key.extended, down: down)
+            return
+        }
         // Shortcuts (Ctrl+C, Cmd+Z, ...) must go out as scancodes: Windows treats a
         // unicode key event as literal text and ignores the held modifiers, so the
         // unicode path types the letter instead of firing the accelerator. Plain
@@ -1001,6 +1007,24 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         case 44: return 0x35  // /
         default: return nil
         }
+    }
+
+    /// F1–F20, Home, End, Page Up, Page Down and Help (the PC's Insert, where Apple's
+    /// keyboards had it), by macOS keycode (HIToolbox's kVK_ constants).
+    private static let functionKeyCodes: Set<UInt16> = [
+        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111,  // F1–F12
+        105, 107, 113, 106, 64, 79, 80, 90,                      // F13–F20
+        115, 119, 116, 121, 114,                                 // Home, End, PgUp, PgDn, Help
+    ]
+
+    /// The set-1 scancode of a key that types no character, from FreeRDP's own table for
+    /// Mac keycodes (WinPR). F13 and F15 come out there as Print Screen and Pause, two keys
+    /// a Mac keyboard doesn't have.
+    static func functionKey(for keyCode: UInt16) -> (code: UInt8, extended: Bool)? {
+        guard functionKeyCodes.contains(keyCode) else { return nil }
+        let sc = RDPClient.scancode(forMacKeyCode: keyCode)
+        guard sc & 0xFF != 0 else { return nil }
+        return (UInt8(sc & 0xFF), sc & 0x100 != 0)
     }
 
     static func specialKey(for keyCode: UInt16) -> Int? {

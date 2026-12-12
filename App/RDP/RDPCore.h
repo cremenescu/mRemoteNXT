@@ -196,6 +196,9 @@ void rdpcore_key_special(RDPCore *core, int key, bool down);
 // "Ctrl down + unicode c" just types a 'c'. Sending the scancode lets the server
 // combine it with the modifier scancodes into a real accelerator.
 void rdpcore_key_scancode(RDPCore *core, uint8_t code, bool extended, bool down);
+// The set-1 scancode of a Mac key, from WinPR's table for Apple keycodes: the low byte is
+// the code, 0x100 marks the E0 prefix, 0 means the table has no key for it.
+uint16_t rdpcore_scancode_for_mac_keycode(uint16_t keycode);
 
 #ifdef __cplusplus
 }
