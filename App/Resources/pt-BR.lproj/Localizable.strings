@@ -76,7 +76,7 @@
 "Settings.Autosave" = "Salvar alterações automaticamente";
 "Settings.AutosaveOff" = "Desativado";
 "Settings.AutosaveMinutes" = "A cada %d min";
-"Settings.AutosaveNote" = "Grava a configuração automaticamente enquanto houver alterações não salvas, para que fechar uma janela ou sair não possa perdê-las. O backup na pasta de backups ainda é feito uma vez por arquivo aberto, antes do primeiro salvamento.";
+"Settings.AutosaveNote" = "Grava a configuração automaticamente enquanto houver alterações não salvas, para que fechar uma janela ou sair não possa perdê-las.";
 "Settings.BackupKeep" = "Cópias de backup a manter";
 "Settings.BackupKeepOff" = "Não fazer backup";
 "Settings.BackupKeepCount" = "%d cópias";

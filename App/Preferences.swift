@@ -174,6 +174,20 @@ final class Preferences: ObservableObject {
     @Published var externalTools: [ExternalTool] = [] {
         didSet { saveTools() }
     }
+    /// Whether these settings are also saved to a folder, and to which one (see
+    /// SettingsFileStore). Both are where the file is, so neither goes in the file itself.
+    @Published var settingsFolderEnabled: Bool = false {
+        didSet { UserDefaults.standard.set(settingsFolderEnabled, forKey: "settingsFolderEnabled") }
+    }
+    @Published var settingsFolderPath: String = "" {
+        didSet { UserDefaults.standard.set(settingsFolderPath, forKey: "settingsFolderPath") }
+    }
+    /// Settings › Saving › Connection files: the folder the configuration in the front window
+    /// was moved to, and where New configuration... and Open confCons.xml... start. Empty =
+    /// none chosen (see ConnectionsFolder).
+    @Published var connectionsFolderPath: String = "" {
+        didSet { UserDefaults.standard.set(connectionsFolderPath, forKey: "connectionsFolderPath") }
+    }
 
     private init() {
         let d = UserDefaults.standard
@@ -209,6 +223,9 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "autosaveMinutes") as? Int { autosaveMinutes = v }
         if let v = d.object(forKey: "backupKeepCount") as? Int { backupKeepCount = v }
         if let v = d.object(forKey: "diagnosticLogging") as? Bool { diagnosticLogging = v }
+        if let v = d.object(forKey: "settingsFolderEnabled") as? Bool { settingsFolderEnabled = v }
+        if let v = d.string(forKey: "settingsFolderPath") { settingsFolderPath = v }
+        if let v = d.string(forKey: "connectionsFolderPath") { connectionsFolderPath = v }
         Preferences.applyDiagnosticLogging(diagnosticLogging)
         loadTools()
     }

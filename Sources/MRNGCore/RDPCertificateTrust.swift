@@ -160,12 +160,24 @@ public enum RDPCertificateTrust {
         /// were kept.
         public let details: Details?
 
+        public init(key: String, fingerprint: String, details: Details?) {
+            self.key = key
+            self.fingerprint = fingerprint
+            self.details = details
+        }
+
         public struct Details: Equatable, Sendable {
             /// Who the certificate was issued to.
             public let subject: String
             public let notAfter: Date?
             /// When it was trusted.
             public let trusted: Date
+
+            public init(subject: String, notAfter: Date?, trusted: Date) {
+                self.subject = subject
+                self.notAfter = notAfter
+                self.trusted = trusted
+            }
         }
     }
 
@@ -234,6 +246,23 @@ public enum RDPCertificateTrust {
             lock.lock(); defer { lock.unlock() }
             defaults.removeObject(forKey: key)
             defaults.removeObject(forKey: detailsKey)
+        }
+        /// Puts `list` in place of every remembered certificate: the settings file's list,
+        /// when one is imported. Details are kept as `remember` keeps them, under the
+        /// fingerprint they describe.
+        public func replaceAll(with list: [RememberedCertificate]) {
+            lock.lock(); defer { lock.unlock() }
+            var fingerprints: [String: String] = [:]
+            var details: [String: Any] = [:]
+            for c in list {
+                fingerprints[c.key] = c.fingerprint
+                guard let d = c.details else { continue }
+                var x: [String: Any] = ["fingerprint": c.fingerprint, "subject": d.subject, "trusted": d.trusted]
+                if let notAfter = d.notAfter { x["notAfter"] = notAfter }
+                details[c.key] = x
+            }
+            store(fingerprints, under: key)
+            store(details, under: detailsKey)
         }
         public var count: Int {
             lock.lock(); defer { lock.unlock() }

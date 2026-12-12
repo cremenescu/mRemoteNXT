@@ -294,6 +294,44 @@ struct SettingsView: View {
                 }
             }
         }
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(t("Settings.SettingsFolderSave"), isOn: settingsFolderSwitch)
+                note(t("Settings.SettingsFolderNote"))
+            }
+            if prefs.settingsFolderEnabled {
+                SettingsFolderRow()
+            }
+        } header: {
+            Text(t("Settings.SettingsFile"))
+        } footer: {
+            note(t("Settings.SettingsFileMenuNote"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        Section {
+            ConnectionsFolderRow()
+        } header: {
+            Text(t("Settings.ConFiles"))
+        }
+    }
+
+    /// On asks for the folder, and the settings are saved there at once (or, when it already
+    /// holds some, once the sheet that asks about them is answered); cancelling leaves the
+    /// switch off.
+    private var settingsFolderSwitch: Binding<Bool> {
+        Binding(
+            get: { prefs.settingsFolderEnabled },
+            set: { on in
+                if on {
+                    // After the click has been handled: the panel is modal. Cancelled, the
+                    // switch the click turned on is drawn off again.
+                    DispatchQueue.main.async {
+                        if !SettingsFileUI.chooseFolder() { prefs.objectWillChange.send() }
+                    }
+                } else {
+                    SettingsFileStore.shared.disable()
+                }
+            })
     }
 
     @ViewBuilder private var passwordsPage: some View {

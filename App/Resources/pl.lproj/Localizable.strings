@@ -76,7 +76,7 @@
 "Settings.Autosave" = "Zapisuj zmiany automatycznie";
 "Settings.AutosaveOff" = "Wyłączone";
 "Settings.AutosaveMinutes" = "Co %d min";
-"Settings.AutosaveNote" = "Zapisuje konfigurację samodzielnie, dopóki ma niezapisane zmiany, więc zamknięcie okna ani wyjście z programu ich nie utraci. Kopia w folderze backups nadal powstaje raz na otwarty plik, przed pierwszym zapisem.";
+"Settings.AutosaveNote" = "Zapisuje konfigurację samodzielnie, dopóki ma niezapisane zmiany, więc zamknięcie okna ani wyjście z programu ich nie utraci.";
 "Settings.BackupKeep" = "Przechowywane kopie zapasowe";
 "Settings.BackupKeepOff" = "Bez kopii";
 "Settings.BackupKeepCount" = "%d kopii";

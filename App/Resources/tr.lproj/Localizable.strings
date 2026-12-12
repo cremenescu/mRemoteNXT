@@ -76,7 +76,7 @@
 "Settings.Autosave" = "Değişiklikleri otomatik kaydet";
 "Settings.AutosaveOff" = "Kapalı";
 "Settings.AutosaveMinutes" = "Her %d dk";
-"Settings.AutosaveNote" = "Kaydedilmemiş değişiklikler varken yapılandırmayı kendiliğinden yazar, böylece pencereyi kapatmak veya uygulamadan çıkmak veri kaybına yol açmaz. backups klasöründeki yedek, açılan dosya başına ilk kaydetmeden önce bir kez oluşturulur.";
+"Settings.AutosaveNote" = "Kaydedilmemiş değişiklikler varken yapılandırmayı kendiliğinden yazar, böylece pencereyi kapatmak veya uygulamadan çıkmak veri kaybına yol açmaz.";
 "Settings.BackupKeep" = "Saklanacak yedek kopyalar";
 "Settings.BackupKeepOff" = "Yedekleme";
 "Settings.BackupKeepCount" = "%d kopya";
