@@ -24,6 +24,9 @@ struct ConnectionStatusBar: View {
     @State private var loadingPassword = false
     /// While 1Password is asked for a password to copy, so a second click does not ask again.
     @State private var copyingFromOnePassword = false
+    /// The field that has the keyboard, by the attribute it edits.
+    @FocusState private var focusedField: String?
+    @StateObject private var editEnder = PanelEditEnder()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,8 +46,21 @@ struct ConnectionStatusBar: View {
                 }
                 .background(.bar)
         }
-        .onChange(of: model.selectedNodeID) { _, _ in loadPassword() }
+        .onChange(of: model.selectedNodeID) { _, _ in
+            // The panel shows another connection now, and a field still being edited would
+            // take the typing for it. Ended a turn later, once the field shows that
+            // connection, so what the edit hands back as it ends is its own value.
+            if focusedField != nil {
+                let ender = editEnder
+                DispatchQueue.main.async { ender.endEditing() }
+            }
+            loadPassword()
+        }
+        .onChange(of: focusedField) { _, field in
+            if field == nil { editEnder.stop() } else { editEnder.start() }
+        }
         .onAppear { loadPassword() }
+        .onDisappear { editEnder.stop() }
     }
 
     private func loadPassword() {
@@ -105,6 +121,7 @@ struct ConnectionStatusBar: View {
                 }))
                 .textFieldStyle(.roundedBorder)
                 .font(.callout)
+                .focused($focusedField, equals: "Name")
             if let trailing {
                 Text(trailing).font(.caption).foregroundStyle(.secondary).fixedSize()
             }
@@ -126,6 +143,7 @@ struct ConnectionStatusBar: View {
                     set: { node.attributes["Hostname"] = $0; model.markDirty() }))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.callout, design: .monospaced))
+                    .focused($focusedField, equals: "Hostname")
                 Text(":").foregroundStyle(.secondary)
                 TextField("", text: Binding(
                     get: {
@@ -142,6 +160,7 @@ struct ConnectionStatusBar: View {
                     .frame(width: 52)
                     .disabled(portInherited)
                     .foregroundStyle(portInherited ? .secondary : .primary)
+                    .focused($focusedField, equals: "Port")
                 copyButton(t("StatusBar.Host"), hostString(node))
                 chainSlot(node, "InheritPort")
             }
@@ -168,6 +187,7 @@ struct ConnectionStatusBar: View {
                     .font(.system(.callout, design: .monospaced))
                     .disabled(inheriting)
                     .foregroundStyle(inheriting ? .secondary : .primary)
+                    .focused($focusedField, equals: key)
                 copyButton(label, shown)
                 chainSlot(node, inheritKey)
             }
@@ -248,6 +268,7 @@ struct ConnectionStatusBar: View {
                 .font(.system(.callout, design: .monospaced))
                 .disabled(inheriting)
                 .foregroundStyle(inheriting ? .secondary : .primary)
+                .focused($focusedField, equals: "Password")
                 .onChange(of: passwordPlain) { _, newValue in
                     // Only what was typed. Filling the field from the node, after a selection
                     // or a click on the chain, leaves the stored password as it is: one that
@@ -361,5 +382,60 @@ struct ConnectionStatusBar: View {
     private func hostString(_ node: MRNGNode) -> String {
         let h = node.hostname
         return h.isEmpty ? "" : "\(h):\(node.port)"
+    }
+}
+
+/// Ends the edit in a field of the panel when the mouse goes down anywhere else in its
+/// window. The tree above is a List whose rows take their clicks with a tap gesture and
+/// never become first responder, so a click on another connection left the caret in the
+/// field, which by then showed that connection and would have taken the typing for it.
+private final class PanelEditEnder: ObservableObject {
+    private var monitor: Any?
+    private weak var window: NSWindow?
+
+    /// A field of the panel has just taken the keyboard, which it only does in the window
+    /// in front.
+    func start() {
+        guard monitor == nil, let window = NSApp.keyWindow else { return }
+        self.window = window
+        monitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
+            self?.mouseDown(event)
+            return event
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        window = nil
+    }
+
+    /// Ends the edit, if a field of the window is still being edited.
+    func endEditing() {
+        guard let window, editedField(in: window) != nil else { return }
+        window.makeFirstResponder(nil)
+    }
+
+    /// The click goes on in every case and does what it always did, once the edit has
+    /// ended. One inside the field itself is left alone: it places the caret or selects.
+    private func mouseDown(_ event: NSEvent) {
+        guard let window, event.window === window,
+              let field = editedField(in: window),
+              !field.convert(field.bounds, to: nil).contains(event.locationInWindow)
+        else { return }
+        window.makeFirstResponder(nil)
+    }
+
+    /// The field being edited. AppKit edits a text field through the window's field editor,
+    /// which is then the first responder and has the field as its delegate.
+    private func editedField(in window: NSWindow) -> NSView? {
+        guard let editor = window.firstResponder as? NSTextView, editor.isFieldEditor else { return nil }
+        return (editor.delegate as? NSView) ?? editor
+    }
+
+    deinit {
+        if let monitor { NSEvent.removeMonitor(monitor) }
     }
 }
