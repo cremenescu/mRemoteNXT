@@ -76,7 +76,7 @@
 "Settings.Autosave" = "Enregistrer les modifications automatiquement";
 "Settings.AutosaveOff" = "Désactivé";
 "Settings.AutosaveMinutes" = "Toutes les %d min";
-"Settings.AutosaveNote" = "Écrit la configuration de lui-même tant qu'elle comporte des modifications non enregistrées, pour que fermer une fenêtre ou quitter ne puisse pas les perdre. La sauvegarde dans le dossier backups reste faite une fois par fichier ouvert, avant le premier enregistrement.";
+"Settings.AutosaveNote" = "Écrit la configuration de lui-même tant qu'elle comporte des modifications non enregistrées, pour que fermer une fenêtre ou quitter ne puisse pas les perdre.";
 "Settings.BackupKeep" = "Copies de sauvegarde à conserver";
 "Settings.BackupKeepOff" = "Ne pas sauvegarder";
 "Settings.BackupKeepCount" = "%d copies";

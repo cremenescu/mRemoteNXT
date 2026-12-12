@@ -165,6 +165,9 @@ struct MRNGCommands: Commands {
                 .disabled(model?.doc == nil)
             Button(t("Menu.ImportRDP")) { model?.importRDPFilesPanel() }
                 .disabled(model?.doc == nil)
+            // The app's settings, so with no window open as well.
+            Button(t("Menu.ImportSettings")) { SettingsFileUI.importSettings() }
+            Button(t("Menu.ExportSettings")) { SettingsFileUI.exportSettings() }
             Divider()
             // Cmd+W closes a tab, as in Safari — it used to close the window and take every
             // open connection down with it, one key away from Cmd+Q.

@@ -35,6 +35,7 @@
 |---|---|---|
 | Save changes automatically | every 5 min | Writes the file on its own while it has unsaved changes. |
 | Backup copies to keep | 10 | Copies in `backups/` next to the file; the oldest beyond this number are deleted. |
+| Save the settings to a file | off | Keeps these settings in a file you choose, written like the configuration. See [The settings file](#the-settings-file). |
 
 ## Passwords
 
@@ -107,3 +108,29 @@ The commands that can be run on a connection. See [External tools](External-Tool
 | Setting | Default | What it does |
 |---|---|---|
 | Diagnostic logging (RDP) | off | Writes `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`. |
+
+## The settings file
+
+**File › Export Settings…** writes the settings to an XML file, `confSettings.xml` unless you name it otherwise, and **File › Import Settings…** reads one back, so that after a reinstall, or on another Mac, the app is set up as before without going through every page again.
+
+The file holds every setting on these pages, the external tools with their command lines as they are, and the Quick Connect history, in clear text. The master passwords are not in it (they stay in the Keychain, one per configuration file), and neither are the remembered RDP certificates. It is laid out like a configuration file, one element per page with its settings as attributes:
+
+```xml
+<mRemoteNXTSettings ConfVersion="1.0" App="…" Saved="…">
+  <General Language="auto" RestoreWindows="true" RestoreSessions="true" ReopenSwitchesToTab="false" ShowWhatsNewAfterUpdate="true" />
+  <Appearance UIFontSize="13" RowHeight="22" ShowProtocol="false" TabHoverPreview="false" FullScreenMenuBar="system" />
+  <!-- one element for each page of Settings -->
+  <ExternalTools>
+    <Tool Name="Ping" CommandLine="ping -c 5 %Host%" />
+  </ExternalTools>
+  <QuickConnect Protocol="SSH2">
+    <Entry Protocol="SSH2" Address="admin@server01" />
+  </QuickConnect>
+</mRemoteNXTSettings>
+```
+
+**Save the settings to a file**, under Saving, keeps such a file up to date the way a configuration is saved. Turned on, it asks where (the folder of the configuration in the front window is proposed) and writes the file at once. After that it writes it at the autosave interval when a setting has changed since the last write, and when the app quits; with autosave off, only when the app quits. Each write first copies the file into `backups/` next to it, as many copies as **Backup copies to keep**, and a configuration file in the same folder keeps its own copies apart. The row under the switch shows where the file is and when it was last written. When its folder is not there, a disk that was ejected or a share that is not mounted, the row turns red, and the file is written as soon as the folder is back.
+
+Importing shows what would change before anything does: the settings that differ, page by page, with the value now and the one in the file. Settings missing from the file are left as they are. A setting this version does not have, a value it does not know, or a shared folder that is not on this Mac is listed under **Not applied**, with the reason, and left as it is too. **Keep saving the settings to this file**, on unless you clear it, turns on **Save the settings to a file** with the file you imported. Before the import, the settings in use are written into `backups/` next to that file, so importing that copy undoes the import.
+
+Two Macs can keep the same file, in a synced folder for instance. Each one writes its own settings, the last write is the one in the file, and the version it replaced is in `backups/`.

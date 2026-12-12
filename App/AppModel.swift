@@ -1207,48 +1207,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Copy the file aside before overwriting it, then drop the oldest copies beyond the
-    /// configured count. Same shape as mRemoteNG (FileBackupCreator + FileBackupPruner):
-    /// one copy per save, newest N kept, count 0 turns the feature off.
-    ///
-    /// One deliberate difference: a count of 0 only stops NEW copies, it does not delete
-    /// the ones already there. mRemoteNG's pruner would remove all of them, and quietly
-    /// throwing away every backup because a setting was toggled is not a trade worth making.
+    /// configured count. Same shape as mRemoteNG (FileBackupCreator + FileBackupPruner): one
+    /// copy per save, newest N kept, count 0 turns the feature off. The settings file is
+    /// backed up by the same code (FileBackups), so the two rotate alike in a shared folder.
     private func backUp(_ url: URL) {
-        let keep = prefs.backupKeepCount
-        guard keep > 0, FileManager.default.fileExists(atPath: url.path) else { return }
-        let backups = url.deletingLastPathComponent()
-            .appendingPathComponent("backups", isDirectory: true)
-        try? FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
-
-        // Named after the file being saved, not a fixed "confCons": several documents can
-        // live in one folder and share this backups directory, and a shared name would let
-        // one document's rotation delete another's copies.
-        let base = url.deletingPathExtension().lastPathComponent
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd_HHmmss"
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        let stamp = fmt.string(from: Date())
-        try? FileManager.default.copyItem(
-            at: url, to: backups.appendingPathComponent("\(base)-\(stamp).xml"))
-
-        prune(backups, base: base, keep: keep)
-    }
-
-    private func prune(_ dir: URL, base: String, keep: Int) {
-        guard let all = try? FileManager.default.contentsOfDirectory(
-                at: dir, includingPropertiesForKeys: nil) else { return }
-        // Strict match on our own naming, so nothing else the user keeps in that folder is
-        // ever a candidate for deletion.
-        let escaped = NSRegularExpression.escapedPattern(for: base)
-        guard let re = try? NSRegularExpression(
-                pattern: "^\(escaped)-\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.xml$") else { return }
-        let mine = all.map(\.lastPathComponent).filter { name in
-            re.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
-        }
-        // The stamp sorts lexicographically, so descending by name is newest first.
-        for name in mine.sorted(by: >).dropFirst(keep) {
-            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
-        }
+        FileBackups.backUp(url, keep: prefs.backupKeepCount)
     }
 
     func kind(for node: MRNGNode) -> Session.Kind {

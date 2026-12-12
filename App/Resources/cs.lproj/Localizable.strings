@@ -79,7 +79,7 @@
 "Settings.Autosave" = "Ukládat změny automaticky";
 "Settings.AutosaveOff" = "Vypnuto";
 "Settings.AutosaveMinutes" = "Jednou za %d min";
-"Settings.AutosaveNote" = "Zapisuje konfiguraci sama, dokud má neuložené změny, takže zavřením okna ani ukončením aplikace se nic neztratí. Záloha ve složce backups se stále vytváří jednou pro každý otevřený soubor, před prvním uložením.";
+"Settings.AutosaveNote" = "Zapisuje konfiguraci sama, dokud má neuložené změny, takže zavřením okna ani ukončením aplikace se nic neztratí.";
 "Settings.BackupKeep" = "Počet uchovávaných záloh";
 "Settings.BackupKeepOff" = "Nezálohovat";
 "Settings.BackupKeepCount" = "%d kopií";

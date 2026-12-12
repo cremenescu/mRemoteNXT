@@ -174,6 +174,14 @@ final class Preferences: ObservableObject {
     @Published var externalTools: [ExternalTool] = [] {
         didSet { saveTools() }
     }
+    /// Whether these settings are also written to a file, and to which one (see
+    /// SettingsFileStore). Both belong to this Mac, so neither goes in the file itself.
+    @Published var settingsFileEnabled: Bool = false {
+        didSet { UserDefaults.standard.set(settingsFileEnabled, forKey: "settingsFileEnabled") }
+    }
+    @Published var settingsFilePath: String = "" {
+        didSet { UserDefaults.standard.set(settingsFilePath, forKey: "settingsFilePath") }
+    }
 
     private init() {
         let d = UserDefaults.standard
@@ -209,6 +217,8 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "autosaveMinutes") as? Int { autosaveMinutes = v }
         if let v = d.object(forKey: "backupKeepCount") as? Int { backupKeepCount = v }
         if let v = d.object(forKey: "diagnosticLogging") as? Bool { diagnosticLogging = v }
+        if let v = d.object(forKey: "settingsFileEnabled") as? Bool { settingsFileEnabled = v }
+        if let v = d.string(forKey: "settingsFilePath") { settingsFilePath = v }
         Preferences.applyDiagnosticLogging(diagnosticLogging)
         loadTools()
     }

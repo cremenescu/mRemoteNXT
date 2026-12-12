@@ -294,6 +294,36 @@ struct SettingsView: View {
                 }
             }
         }
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(t("Settings.SettingsFileSave"), isOn: settingsFileSwitch)
+                note(t("Settings.SettingsFileNote"))
+                note(t("Settings.SettingsFileMenuNote"))
+            }
+            if prefs.settingsFileEnabled {
+                SettingsFileRow()
+            }
+        } header: {
+            Text(t("Settings.SettingsFile"))
+        }
+    }
+
+    /// On asks where the file goes, and it is written there at once; cancelling the panel
+    /// leaves the switch off.
+    private var settingsFileSwitch: Binding<Bool> {
+        Binding(
+            get: { prefs.settingsFileEnabled },
+            set: { on in
+                if on {
+                    // After the click has been handled: the panel is modal. Cancelled, the
+                    // switch the click turned on is drawn off again.
+                    DispatchQueue.main.async {
+                        if !SettingsFileUI.chooseFile() { prefs.objectWillChange.send() }
+                    }
+                } else {
+                    SettingsFileStore.shared.disable()
+                }
+            })
     }
 
     @ViewBuilder private var passwordsPage: some View {
