@@ -180,6 +180,9 @@ static int rotation_of(uint16_t flags) {
                 [out addObject:[NSString stringWithFormat:@"key %@ 0x%02X%@", (in[i].flags & kKeyRelease) ? @"up" : @"down",
                                                           in[i].code, (in[i].flags & kKeyExtended) ? @" ext" : @""]];
                 break;
+            case RDPPROBE_PAUSE:
+                [out addObject:@"pause"];
+                break;
             case RDPPROBE_UNICODE:
                 [out addObject:[NSString stringWithFormat:@"unicode %@ U+%04X", (in[i].flags & kKeyRelease) ? @"up" : @"down",
                                                           in[i].code]];
@@ -269,6 +272,31 @@ static int rotation_of(uint16_t flags) {
     }
     rdpcore_key_special(core, 99, true);
     XCTAssertEqualObjects(self.sentInput, @[]);
+}
+
+/// The keys that type no character go by WinPR's table for Apple keycodes, which comes with
+/// FreeRDP from Homebrew: a FreeRDP update that moved one of them fails here.
+- (void)testMacKeysWithoutACharacterGetTheirScancodesFromWinPR {
+    const struct { uint16_t keyCode; uint16_t scancode; const char *name; } table[] = {
+        { 122, 0x3B, "F1" }, { 120, 0x3C, "F2" }, { 99, 0x3D, "F3" }, { 118, 0x3E, "F4" },
+        { 96, 0x3F, "F5" }, { 97, 0x40, "F6" }, { 98, 0x41, "F7" }, { 100, 0x42, "F8" },
+        { 101, 0x43, "F9" }, { 109, 0x44, "F10" }, { 103, 0x57, "F11" }, { 111, 0x58, "F12" },
+        { 105, 0x137, "F13 (Print Screen)" }, { 107, 0x65, "F14" }, { 113, 0x146, "F15 (Break)" },
+        { 106, 0x67, "F16" }, { 64, 0x68, "F17" }, { 79, 0x69, "F18" }, { 80, 0x6A, "F19" },
+        { 90, 0x6B, "F20" },
+        { 115, 0x147, "Home" }, { 119, 0x14F, "End" }, { 116, 0x149, "Page Up" },
+        { 121, 0x151, "Page Down" }, { 114, 0x152, "Help (Insert)" },
+    };
+    for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
+        XCTAssertEqual(rdpcore_scancode_for_mac_keycode(table[i].keyCode), table[i].scancode, @"%s", table[i].name);
+    }
+}
+
+/// Pause has no scancode of its own; FreeRDP's pause event sends E1 1D 45, press and release
+/// together, as mstsc does.
+- (void)testPauseGoesAsFreeRDPsPauseEvent {
+    rdpcore_key_pause(self.core);
+    XCTAssertEqualObjects(self.sentInput, @[ @"pause" ]);
 }
 
 - (void)testScancodesAndTypedText {

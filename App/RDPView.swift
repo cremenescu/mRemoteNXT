@@ -862,6 +862,13 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         }
         // Keys that type no character go by position, with whatever modifiers are held:
         // sent as characters, F1 arrived as U+F704 and Home as U+F729, which Windows can't read.
+        // F15 sits where a PC keyboard has Pause. Pause has no scancode of its own: it goes as
+        // E1 1D 45, press and release together, as mstsc sends it, and nothing on the release.
+        // With Ctrl held it is Break, which the table below gives as E0 46.
+        if e.keyCode == 113, !ctrlHeld {
+            if down { client?.keyPause() }
+            return
+        }
         if let key = Self.functionKey(for: e.keyCode) {
             client?.keyScancode(key.code, extended: key.extended, down: down)
             return
@@ -1018,8 +1025,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     ]
 
     /// The set-1 scancode of a key that types no character, from FreeRDP's own table for
-    /// Mac keycodes (WinPR). F13 and F15 come out there as Print Screen and Pause, two keys
-    /// a Mac keyboard doesn't have.
+    /// Mac keycodes (WinPR). F13 and F15 come out there as Print Screen and Break (E0 46,
+    /// what a keyboard sends for Ctrl+Pause), two keys a Mac keyboard doesn't have.
     static func functionKey(for keyCode: UInt16) -> (code: UInt8, extended: Bool)? {
         guard functionKeyCodes.contains(keyCode) else { return nil }
         let sc = RDPClient.scancode(forMacKeyCode: keyCode)

@@ -22,7 +22,7 @@ extern "C" {
 
 // MARK: - Input the engine sends
 
-enum { RDPPROBE_MOUSE = 1, RDPPROBE_KEY = 2, RDPPROBE_UNICODE = 3 };
+enum { RDPPROBE_MOUSE = 1, RDPPROBE_KEY = 2, RDPPROBE_UNICODE = 3, RDPPROBE_PAUSE = 4 };
 
 typedef struct {
     int kind;

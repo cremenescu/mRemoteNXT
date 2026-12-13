@@ -1547,6 +1547,11 @@ void rdpcore_key_scancode(RDPCore *core, uint8_t code, bool extended, bool down)
     freerdp_input_send_keyboard_event(in, flags, code);
 }
 
+void rdpcore_key_pause(RDPCore *core) {
+    rdpInput *in = coreInput(core); if (!in) return;
+    freerdp_input_send_keyboard_pause_event(in);
+}
+
 uint16_t rdpcore_scancode_for_mac_keycode(uint16_t keycode) {
     // WinPR takes the Mac keycode as it is, with no offset, and marks E0 with KBDEXT.
     DWORD vk = GetVirtualKeyCodeFromKeycode(keycode, WINPR_KEYCODE_TYPE_APPLE);
