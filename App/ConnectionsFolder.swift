@@ -4,6 +4,7 @@
 
 import SwiftUI
 import AppKit
+import Combine
 import MRNGCore
 
 /// Settings › Saving › Connection files: the folder the configuration in the front window is
