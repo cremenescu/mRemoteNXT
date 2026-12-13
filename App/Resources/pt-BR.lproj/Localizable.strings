@@ -348,11 +348,6 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Keyboard.Unknown" = "Teclado: “%@” não foi reconhecido, então a digitação é enviada como caracteres — programas de console como o PowerShell os ignoram. ABC ou U.S. funcionam em todo lugar.";
 "Settings.OptionSendsAlt" = "A tecla Option envia Alt (RDP)";
 "Settings.OptionSendsAltNote" = "Os caracteres que o layout do Mac digita com Option, como @ ou [, sempre chegam como esses caracteres. Desative se nunca quiser que o Option chegue ao Windows como Alt.";
-"Settings.CommandAsCtrl" = "Command funciona como Ctrl (RDP e VNC)";
-"Settings.CommandAsCtrl.Both" = "As duas teclas Command";
-"Settings.CommandAsCtrl.Left" = "Só o Command esquerdo";
-"Settings.CommandAsCtrl.Right" = "Só o Command direito";
-"Settings.CommandAsCtrlNote" = "⌘C, ⌘V e afins chegam ao computador remoto como Ctrl+C e Ctrl+V. Com só uma tecla escolhida, a outra tecla Command fica com o Mac e não digita nada na sessão. Ctrl+Option+Delete envia Ctrl+Alt+Del. Para um Mac via VNC, Command continua Command.";
 "Settings.VNCClipboard" = "Compartilhar a área de transferência com sessões VNC (texto)";
 "Settings.VNCClipboardNote" = "O texto copiado no Mac vai para o servidor da aba VNC na tela, e o texto copiado lá volta para o Mac. Para todas as conexões VNC; arquivos e imagens não passam.";
 "Editor.Gateway" = "Gateway de Área de Trabalho Remota";
