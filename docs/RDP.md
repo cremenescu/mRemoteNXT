@@ -58,6 +58,8 @@ When the connection drops, the tab reconnects on its own and shows each attempt.
 
 **Diagnostic logging (RDP)** in Settings writes FreeRDP's log to `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`; **Show in Finder** opens the folder. Attach it to a bug report about an RDP connection.
 
+Passwords, what you type and the text you copy are not in it. The account you are signed in with, and the codes that resume a session without the password, are cut out; logs from 0.10.0 and earlier still have them. The names and addresses of the servers are in it, and the names of shared folders and copied files and the path of your home folder can be, so look through it before you post it.
+
 ## Not supported yet
 
 Printers, smart cards, serial ports and the microphone are not redirected. The clipboard is always shared, since `RedirectClipboard` is not read. Drive redirection is one shared folder, not whole drives.
