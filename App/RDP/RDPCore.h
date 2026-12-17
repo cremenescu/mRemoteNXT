@@ -118,6 +118,9 @@ enum {
     RDPCORE_SOUND_NONE = 2,     // DoNotPlay
 };
 void rdpcore_set_sound(RDPCore *core, int mode);
+// Whether the server may also pick one of the newer versions of the graphics pipeline, 10 to
+// 10.7. Must be called before rdpcore_start; without it only 8 and 8.1 are offered.
+void rdpcore_set_newer_graphics(RDPCore *core, bool on);
 // Reach the host through an RD Gateway. Must be called before rdpcore_start. usage: 1 =
 // always, 2 = detect (TSC_PROXY_MODE_*). sameCredentials says the gateway takes the
 // session's own logon; the credentials passed here are used either way, so they must be the

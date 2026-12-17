@@ -55,6 +55,12 @@ bool rdpprobe_drive(RDPCore *core, int index, char *name, size_t nameSize, char 
 bool rdpprobe_static_channel(RDPCore *core, const char *name, char *args, size_t size);
 bool rdpprobe_dynamic_channel(RDPCore *core, const char *name, char *args, size_t size);
 
+/// The versions of the graphics pipeline a server is offered (RDPGFX_CAPVERSION_*), in order,
+/// read from the message FreeRDP's own graphics channel sends when a session opens it.
+/// Returns how many the message has, of which at most `max` go to `out`; -1 when the channel
+/// did not open or its first message was something else.
+int rdpprobe_graphics_versions(RDPCore *core, uint32_t *out, int max);
+
 /// true when missing credentials would be asked for by FreeRDP's own command-line prompt,
 /// which reads the terminal: a GUI app has none.
 bool rdpprobe_asks_on_terminal(RDPCore *core);

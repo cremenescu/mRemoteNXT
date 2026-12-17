@@ -1233,6 +1233,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_bool(s, FreeRDP_GfxProgressive, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxH264, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxAVC444v2, TRUE);
+    rdpcore_set_newer_graphics(core, false);
     freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
     // Ask the server to say why it ends a session (RNS_UD_CS_SUPPORT_ERRINFO_PDU). Windows
     // sends the Set Error Info PDU only to a client that asks (MS-RDPBCGR 2.2.5.1.1); without
@@ -1535,6 +1536,18 @@ void rdpcore_set_keyboard_layout(RDPCore *core, uint32_t klid) {
     // called, so the copy it makes of the field always saw 0 and the layout never left.
     if (core->context && klid)
         freerdp_settings_set_uint32(core->context->settings, FreeRDP_KeyboardLayout, klid);
+}
+
+void rdpcore_set_newer_graphics(RDPCore *core, bool on) {
+    if (!core || !core->context) return;
+    // FreeRDP 3.27.1, in release 0.10.0, offered versions 8 and 8.1 of the pipeline; since
+    // 3.34.0 (its commit 86364ef60) it offers 10 to 10.7 as well, and Windows picks one of those.
+    //
+    // The filter has one bit for each version to leave out, in the order of the library's own
+    // list. That order depends on how the library was built, so the test
+    // testTheServerIsOfferedTheTwoOldestGraphicsVersions reads what really goes out.
+    const UINT32 twoOldest = 0x3;
+    freerdp_settings_set_uint32(core->context->settings, FreeRDP_GfxCapsFilter, on ? 0 : ~twoOldest);
 }
 
 void rdpcore_set_sound(RDPCore *core, int mode) {

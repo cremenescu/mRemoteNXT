@@ -364,6 +364,26 @@ static int rotation_of(uint16_t flags) {
     XCTAssertFalse(rdpprobe_bool([self make:a], "FreeRDP_SupportGraphicsPipeline"));
 }
 
+- (void)testTheServerIsOfferedTheTwoOldestGraphicsVersions {
+    // Read off the channel: the filter counts positions in a list the library builds, so the
+    // setting alone would not show an update that moves them.
+    uint32_t versions[32] = {0};
+    XCTAssertEqual(rdpprobe_graphics_versions(self.core, versions, 32), 2);
+    XCTAssertEqual(versions[0], 0x00080004u);   // 8
+    XCTAssertEqual(versions[1], 0x00080105u);   // 8.1
+}
+
+- (void)testTheNewerGraphicsVersionsAreOfferedWhenAskedFor {
+    rdpcore_set_newer_graphics(self.core, true);
+    uint32_t versions[32] = {0};
+    XCTAssertGreaterThan(rdpprobe_graphics_versions(self.core, versions, 32), 2);
+    XCTAssertEqual(versions[0], 0x00080004u);
+    XCTAssertEqual(versions[1], 0x00080105u);
+    BOOL newest = NO;
+    for (size_t i = 0; i < 32; i++) newest |= versions[i] == 0x000A0701u;   // 10.7
+    XCTAssertTrue(newest);
+}
+
 - (void)testAFolderIsSharedUnderASafeName {
     const struct { NSString *folder; NSString *share; } cases[] = {
         { @"Proiecte", @"Proiecte" },

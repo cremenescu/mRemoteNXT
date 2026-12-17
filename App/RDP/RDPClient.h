@@ -102,6 +102,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// BringToThisComputer, LeaveAtRemoteComputer or DoNotPlay (also anything else). Set before -start.
 - (void)setSound:(NSString *)redirectSound;
 
+/// Lets the server pick one of the newer versions of the graphics pipeline, 10 to 10.7, not
+/// only 8 or 8.1. Set before -start.
+- (void)setNewerGraphics:(BOOL)on;
+
 /// Reach the host through an RD Gateway. Set before -start. usage: 1 = always, 2 = detect.
 /// The credentials are the ones to log on to the gateway with — the connection's own when
 /// sameCredentials is YES.
