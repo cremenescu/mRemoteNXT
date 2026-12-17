@@ -492,6 +492,11 @@ struct SettingsView: View {
         Section {
             loggingRow(t("Settings.VNCDiagnosticLogging"), isOn: $prefs.vncDiagnosticLogging,
                        note: t("Settings.VNCDiagnosticLoggingNote"))
+            // As at RDP, it keeps its value while there is no log.
+            noted(t("Settings.VNCLogHideServersNote")) {
+                Toggle(t("Settings.VNCLogHideServers"), isOn: $prefs.vncLogHideServers)
+            }
+            .disabled(!prefs.vncDiagnosticLogging)
         }
     }
 

@@ -30,7 +30,11 @@ With **Share the clipboard with VNC sessions** on in Settings, text copied on th
 
 **Diagnostic logging (VNC)** in Settings, under **VNC › Advanced**, writes LibVNCClient's messages to `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log`; **Show in Finder** opens the folder. Attach it to a bug report about a VNC connection.
 
-The password, what you type and the text you copy are not in it. The name the server gives itself is, and it can hold more than the computer's name: UltraVNC adds the server's IP address, TigerVNC the account. Look through the log before you post it.
+The password, what you type, the text you copy and the server's chat are not in it.
+
+The names and addresses of servers are replaced with labels, such as `<server 1>` and `<private IPv4 1>`. That includes the name a server gives itself, which can hold more than the computer's name: UltraVNC adds the server's IP address, TigerVNC the account. The same name has the same label until the app quits, in the [RDP log](RDP.md#logging) too. The path of your home folder becomes `~`. To have the names in the log, turn off **Hide server names and addresses in the log**, below it in Settings. That switch can be changed only while the logging is on. What is already in the log stays as it was written.
+
+Look through the log before you post it all the same: a name can still be in a message the app does not know.
 
 ## Not supported yet
 

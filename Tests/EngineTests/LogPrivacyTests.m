@@ -3,35 +3,41 @@
  * See LICENSE for full text.
  */
 
-// What the RDP diagnostic log leaves out (App/RDP/RDPLogPrivacy.c), message by message; the
-// log of whole sessions is in RDPSessionTests. Every name and address here is invented.
+// What the diagnostic logs leave out (App/LogPrivacy.c), message by message; the logs of whole
+// sessions are in RDPSessionTests and VNCEngineTests. Every name and address here is invented.
 
 #import <XCTest/XCTest.h>
 #include <mach-o/dyld.h>
 
-#include "RDPLogPrivacy.h"
+#include "LogPrivacy.h"
 #include "RDPProbe.h"
+#include "VNCCore.h"
 
-@interface RDPLogPrivacyTests : XCTestCase
+@interface LogPrivacyTests : XCTestCase
 @end
 
-@implementation RDPLogPrivacyTests
+@implementation LogPrivacyTests
 
 - (void)setUp {
     rdpprobe_forget_log_names();
 }
 
 - (void)tearDown {
-    rdplog_set_hidden(true, true);
+    logprivacy_set_hidden(LOGPRIVACY_RDP, true, true);
+    logprivacy_set_hidden(LOGPRIVACY_VNC, true, true);
     rdpprobe_forget_log_names();
 }
 
-/// A message as the log has it, made from that printf format.
+/// A message as the RDP log has it, made from that printf format.
 - (NSString *)log:(NSString *)text from:(const char *)format {
+    return [self log:text from:format in:LOGPRIVACY_RDP];
+}
+
+- (NSString *)log:(NSString *)text from:(const char *)format in:(LogPrivacyLog)log {
     char *buffer = NULL;
     size_t size = 0;
     FILE *out = open_memstream(&buffer, &size);
-    const int written = rdplog_write(out, text.UTF8String, format);
+    const int written = logprivacy_write(log, out, text.UTF8String, format);
     fclose(out);
     XCTAssertEqual(written, (int)size);
     NSString *line = [[NSString alloc] initWithBytes:buffer length:size encoding:NSUTF8StringEncoding];
@@ -71,7 +77,7 @@
         @[ @"[2] WWW-Authenticate: NTLM", @"[2] WWW-Authenticate: NTLM" ],
     ];
     [self expect:lines];
-    rdplog_set_hidden(false, false);
+    logprivacy_set_hidden(LOGPRIVACY_RDP, false, false);
     [self expect:lines];
     // Written as numbers: there is no text in the message.
     XCTAssertEqualObjects([self log:@"LogonId: 7 ArcRandomBits: 1A2B3C4D" from:"LogonId: %u ArcRandomBits: %02X%02X%02X%02X"],
@@ -80,8 +86,8 @@
 
 /// The words the account is found by stay whole, even when a server has one of them for a name.
 - (void)testAServerCalledDomainDoesNotUncoverTheDomain {
-    rdplog_add_server("domain");
-    rdplog_add_server("username");
+    logprivacy_add_server("domain");
+    logprivacy_add_server("username");
     [self expect:@[
         @[ @"LogonInfoV2: SessionId: 0x00000002 UserName: [a] Domain: [b]",
            @"LogonInfoV2: SessionId: 0x00000002 UserName: [<hidden>] Domain: [<hidden>]" ],
@@ -102,10 +108,10 @@ static NSData *library(void) {
     return all;
 }
 
-static NSString *source(NSString *name) {
+static NSString *source(NSString *path) {
     NSURL *root = [[[[NSURL fileURLWithPath:@(__FILE__)] URLByDeletingLastPathComponent]
         URLByDeletingLastPathComponent] URLByDeletingLastPathComponent];
-    return [NSString stringWithContentsOfURL:[[root URLByAppendingPathComponent:@"App/RDP"] URLByAppendingPathComponent:name]
+    return [NSString stringWithContentsOfURL:[root URLByAppendingPathComponent:path]
                                     encoding:NSUTF8StringEncoding
                                        error:NULL];
 }
@@ -114,7 +120,8 @@ static NSString *source(NSString *name) {
 /// names in the log again, so it fails here: look up the new wording in the library's source.
 - (void)testEachOfThemIsStillWordedThatWay {
     NSData *libraries = library();
-    NSString *engine = [source(@"RDPCore.c") stringByAppendingString:source(@"RDPSound.c")];
+    NSString *engine = [source(@"App/RDP/RDPCore.c") stringByAppendingString:source(@"App/RDP/RDPSound.c")];
+    NSString *vnc = source(@"Vendor/libvncclient/src/libvncclient/rfbclient.c");
     const char *format, *values;
     int count = 0;
     for (; rdpprobe_log_message(count, &format, &values); count++) {
@@ -122,7 +129,9 @@ static NSString *source(NSString *name) {
         [text appendBytes:format length:strlen(format) + 1];
         const BOOL inLibrary = [libraries rangeOfData:text options:0 range:NSMakeRange(0, libraries.length)].length > 0;
         const BOOL inEngine = [engine containsString:[NSString stringWithFormat:@"\"%s\"", format]];
-        XCTAssertTrue(inLibrary || inEngine, @"nobody writes \"%s\"", format);
+        NSString *inC = [@(format) stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+        const BOOL inVNC = [vnc containsString:[NSString stringWithFormat:@"rfbClientLog(\"%@\\n\",", inC]];
+        XCTAssertTrue(inLibrary || inEngine || inVNC, @"nobody writes \"%s\"", format);
     }
     XCTAssertGreaterThan(count, 40);
 }
@@ -148,7 +157,8 @@ static NSString *source(NSString *name) {
             const char mark = values[v++];
             NSString *value = mark == '-' ? (p[-1] == 's' ? @"word" : @"7")
                                           : [NSString stringWithFormat:@"x%lu%.*sy", v, (int)strcspn(p, "%"), p];
-            NSString *kind = @{ @'s': @"server", @'f': @"file", @'d': @"folder", @'o': @"sound output" }[@(mark)];
+            NSString *kind = @{ @'s': @"server", @'n': @"server", @'f': @"file", @'d': @"folder",
+                                @'o': @"sound output" }[@(mark)];
             NSString *label = mark == 'a' ? @"<hidden>" : value;
             [text appendString:value];
             [shown appendString:label];
@@ -161,21 +171,21 @@ static NSString *source(NSString *name) {
         XCTAssertEqual(v, strlen(values), @"%s", format);
         XCTAssertNotEqualObjects(text, hidden);
         XCTAssertEqualObjects([self log:text from:format], hidden);
-        rdplog_set_hidden(false, false);
+        logprivacy_set_hidden(LOGPRIVACY_RDP, false, false);
         XCTAssertEqualObjects([self log:text from:format], shown);
-        rdplog_set_hidden(true, true);
+        logprivacy_set_hidden(LOGPRIVACY_RDP, true, true);
     }
 }
 
 // MARK: - Servers
 
 - (void)testAServerIsFoundInEveryMessageUnderTheSameNumber {
-    rdplog_add_server("srv1.example.test");
-    rdplog_add_server("gw");
-    rdplog_add_server("localhost");
-    rdplog_add_server("10.0.0.5");
-    rdplog_add_server("");
-    rdplog_add_server(NULL);
+    logprivacy_add_server("srv1.example.test");
+    logprivacy_add_server("gw");
+    logprivacy_add_server("localhost");
+    logprivacy_add_server("10.0.0.5");
+    logprivacy_add_server("");
+    logprivacy_add_server(NULL);
     [self expect:@[
         // The first one that comes up is number 1.
         @[ @"through gw, then srv1.example.test:3389", @"through <server 1>, then <server 2>:3389" ],
@@ -196,9 +206,56 @@ static NSString *source(NSString *name) {
     RDPCoreCallbacks none = {0};
     RDPCore *core = rdpcore_create("srv1.example.test", 3389, "someone", "SOMEWHERE", "", 800, 600, 100, NULL, 0, none, NULL);
     rdpcore_set_gateway(core, "gw.example.test", 443, 1, true, "", "", "");
+    const VNCCoreConfig config = { .host = "vnc.example.test" };
+    const VNCCoreCallbacks nothing = {0};
+    VNCCore *vnc = vnccore_create(&config, nothing, NULL);
     // The gateway first: the engine's own line about it may have been written already.
-    [self expect:@[ @[ @"gw.example.test to srv1.example.test", @"<server 1> to <server 2>" ] ]];
+    [self expect:@[ @[ @"gw.example.test to srv1.example.test and vnc.example.test",
+                       @"<server 1> to <server 2> and <server 3>" ] ]];
+    vnccore_free(vnc);
     rdpcore_free(core);
+}
+
+/// With the newline at its end, as LibVNCClient has the format.
+static const char *const kDesktopName = "Desktop name \"%s\"\n", *const kRefused = "VNC connection failed: %s\n";
+
+- (void)testWhatAVNCServerCallsItselfIsHiddenWhole {
+    for (NSArray<NSString *> *name in @[
+             // The way UltraVNC makes its own, with two addresses, and TigerVNC.
+             @[ @"invented ( 10.0.0.5\n10.0.0.6 ) - service mode", @"<server 1>" ],
+             @[ @"invented:1 (someone)", @"<server 2>" ],
+             @[ @"a \"b\" c", @"<server 3>" ],
+             @[ @"Invented:1 (Someone)", @"<server 2>" ],
+             @[ @"10.0.0.5", @"<private IPv4 1>" ],
+             @[ @"localhost", @"localhost" ],
+             @[ @"", @"" ],
+         ]) {
+        NSString *message = [NSString stringWithFormat:@"Desktop name \"%@\"", name[0]];
+        NSString *hidden = [NSString stringWithFormat:@"Desktop name \"%@\"", name[1]];
+        XCTAssertEqualObjects([self log:message from:kDesktopName in:LOGPRIVACY_VNC], hidden);
+    }
+}
+
+/// It may be any word at all, so it is not looked for in the other messages, unless it is where
+/// a session goes.
+- (void)testAWordAVNCServerCallsItselfStaysInTheOtherMessages {
+    NSString *refused = @"VNC connection failed: the desktop is locked";
+    XCTAssertEqualObjects([self log:@"Desktop name \"desktop\"" from:kDesktopName in:LOGPRIVACY_VNC],
+                          @"Desktop name \"<server 1>\"");
+    XCTAssertEqualObjects([self log:refused from:kRefused in:LOGPRIVACY_VNC], refused);
+    logprivacy_add_server("desktop");
+    XCTAssertEqualObjects([self log:refused from:kRefused in:LOGPRIVACY_VNC],
+                          @"VNC connection failed: the <server 1> is locked");
+}
+
+- (void)testAServerHasTheSameNumberInBothLogs {
+    XCTAssertEqualObjects([self log:@"Desktop name \"elsewhere\"" from:kDesktopName in:LOGPRIVACY_VNC],
+                          @"Desktop name \"<server 1>\"");
+    XCTAssertEqualObjects([self log:@"TargetFQDN: srv1.example.test" from:"TargetFQDN: %s"], @"TargetFQDN: <server 2>");
+    XCTAssertEqualObjects([self log:@"Desktop name \"srv1.example.test\"" from:kDesktopName in:LOGPRIVACY_VNC],
+                          @"Desktop name \"<server 2>\"");
+    XCTAssertEqualObjects([self log:@"VNC connection failed: srv1.example.test is at 10.0.0.5" from:kRefused in:LOGPRIVACY_VNC],
+                          @"VNC connection failed: <server 2> is at <private IPv4 1>");
 }
 
 - (void)testAddresses {
@@ -249,13 +306,23 @@ static NSString *source(NSString *name) {
 - (void)testEachSettingHidesItsOwn {
     NSString *connect = @"connecting to srv1.example.test 3389", *open = @"failed to open file a.txt";
     const char *connectFormat = "connecting to %s %d", *openFormat = "failed to open file %s";
-    rdplog_set_hidden(true, false);
+    logprivacy_set_hidden(LOGPRIVACY_RDP, true, false);
     XCTAssertEqualObjects([self log:connect from:connectFormat], @"connecting to <server 1> 3389");
     XCTAssertEqualObjects([self log:open from:openFormat], open);
-    rdplog_set_hidden(false, true);
+    logprivacy_set_hidden(LOGPRIVACY_RDP, false, true);
     XCTAssertEqualObjects([self log:connect from:connectFormat], connect);
     XCTAssertEqualObjects([self log:open from:openFormat], @"failed to open file <file 1>");
     [self expect:@[ @[ @"srv1.example.test is 10.0.0.5", @"srv1.example.test is 10.0.0.5" ] ]];
+    // The VNC log has its own.
+    NSString *name = @"Desktop name \"srv2 (someone)\"", *hidden = @"Desktop name \"<server 2>\"";
+    XCTAssertEqualObjects([self log:name from:kDesktopName in:LOGPRIVACY_VNC], hidden);
+    logprivacy_set_hidden(LOGPRIVACY_RDP, true, true);
+    logprivacy_set_hidden(LOGPRIVACY_VNC, false, true);
+    XCTAssertEqualObjects([self log:name from:kDesktopName in:LOGPRIVACY_VNC], name);
+    XCTAssertEqualObjects([self log:connect from:connectFormat], @"connecting to <server 1> 3389");
+    // What someone types into the chat is in neither.
+    XCTAssertEqualObjects([self log:@"Received TextChat \"hello\"" from:"Received TextChat \"%s\"\n" in:LOGPRIVACY_VNC],
+                          @"Received TextChat \"<hidden>\"");
 }
 
 @end

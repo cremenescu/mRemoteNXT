@@ -3,7 +3,7 @@
  * See LICENSE for full text.
  */
 
-#include "RDPLogPrivacy.h"
+#include "LogPrivacy.h"
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -19,6 +19,7 @@ typedef enum {
     LOG_NOTHING,                        // not private: it stays
     LOG_ACCOUNT,
     LOG_SERVER,
+    LOG_DESKTOP_NAME,                   // what a VNC server calls itself
     LOG_PRIVATE_IPV4,
     LOG_PUBLIC_IPV4,
     LOG_PRIVATE_IPV6,
@@ -40,8 +41,10 @@ typedef struct {
 // The messages come from the threads of every session, the settings and the names from the
 // main one.
 static pthread_mutex_t logPrivacyLock = PTHREAD_MUTEX_INITIALIZER;
-static bool logHidesServers = true;
-static bool logHidesFiles = true;
+static struct { bool servers, files; } logHides[LOGPRIVACY_LOGS] = {
+    [LOGPRIVACY_RDP] = { true, true },
+    [LOGPRIVACY_VNC] = { true, true },
+};
 
 // MARK: - Which values are private
 
@@ -49,7 +52,7 @@ static bool logHidesFiles = true;
 // in front of such a value, upper or lower case alike, and the text behind it (NULL: the value
 // runs to the end). RDPSessionTests looks for them in the log of real sessions, so an update of
 // the library that words one differently is noticed; the old form (V1) and the gateway's are
-// only in RDPLogPrivacyTests.
+// only in LogPrivacyTests.
 static const struct { const char *before, *after; } logAlways[] = {
     // The cookie a dropped session is picked up again with, no password needed. First the
     // server's, then the client's answer to it: FreeRDP 3.34 has the two names the wrong way round.
@@ -75,9 +78,10 @@ static const struct { const char *before, *after; } logAlways[] = {
 enum { LOG_ALWAYS_AS_NUMBERS = 2 };
 
 // The messages with a name in them, word for word, and what each value in them is: s a server,
-// f a file, d a folder, o a sound output, a the account, - nothing to hide. They are FreeRDP's
-// as of 3.34.1, but for the app's own at the end. RDPLogPrivacyTests looks for each one in the
-// library, so an update that words one differently is noticed.
+// n what a server calls itself, f a file, d a folder, o a sound output, a the account, - nothing
+// to hide. They are FreeRDP's as of 3.34.1, but for LibVNCClient's and the app's own at the end.
+// LogPrivacyTests looks for each one in the libraries, so an update that words one differently is
+// noticed.
 static const struct { const char *format, *values; } logMessages[] = {
     // Where a session goes.
     { "resolved %s: try to connect to %s", "ss" },
@@ -128,6 +132,10 @@ static const struct { const char *format, *values; } logMessages[] = {
     { "Loading device service %s [%s] (static)", "-d" },
     { "registered [%9s] device #%u: %5s (type=%2u id=%2u)", "--d--" },
     { "Invalid drive to redirect: '%s' does not exist, skipping.", "d" },
+    // LibVNCClient's. A server's name for itself can have its address in it (UltraVNC) or an
+    // account (TigerVNC). The chat is what someone typed, so it is never written.
+    { "Desktop name \"%s\"", "n" },
+    { "Received TextChat \"%s\"", "a" },
     // The app's own (RDPCore.c, RDPSound.c).
     { "RD Gateway %s:%d (%s)", "s--" },
     { "sound started: %u Hz, %u channel(s), on %s", "--o" },
@@ -143,6 +151,7 @@ typedef struct {
     char *text;
     size_t length;
     unsigned number;
+    bool sought;                        // a server to look for in every message
 } LogName;
 
 enum { LOG_NAMES_MAX = 1000 };          // of a kind; any more go without a number
@@ -181,10 +190,13 @@ static int log_write_label(FILE *out, const LogValue *value) {
     };
     if (value->kind == LOG_ACCOUNT) return fprintf(out, "<hidden>");
     if (value->kind == LOG_HOME) return fprintf(out, "~");
-    LogName *name = log_name(value->kind, value->start, value->end);
-    if (!name) return fprintf(out, "<%s>", labels[value->kind]);
-    if (!name->number) name->number = ++logNames[value->kind].numbered;
-    return fprintf(out, "<%s %u>", labels[value->kind], name->number);
+    const LogKind kind = value->kind == LOG_DESKTOP_NAME ? LOG_SERVER : value->kind;
+    LogName *name = log_name(kind, value->start, value->end);
+    if (!name) return fprintf(out, "<%s>", labels[kind]);
+    if (!name->number) name->number = ++logNames[kind].numbered;
+    // What a server calls itself may be any word, "VNC" or "desktop": other messages keep it.
+    if (value->kind == LOG_SERVER) name->sought = true;
+    return fprintf(out, "<%s %u>", labels[kind], name->number);
 }
 
 // MARK: - Finding them
@@ -243,12 +255,22 @@ static bool log_match(const char *format, const char *text, const char *kinds, L
     return false;
 }
 
+// Whether a format is the listed one, but for the newline LibVNCClient has at the end of its own.
+static bool log_is_format(const char *format, const char *listed) {
+    while (*listed && *format == *listed) {
+        format++;
+        listed++;
+    }
+    return !*listed && (!*format || strcmp(format, "\n") == 0);
+}
+
 // The private values of one of the messages listed above. Returns how many.
-static int log_listed(const char *text, const char *format, LogValue *out) {
+static int log_listed(const char *text, const char *format, bool servers, bool files, LogValue *out) {
     size_t i = 0;
-    while (i < COUNT_OF(logMessages) && strcmp(format, logMessages[i].format) != 0) i++;
+    while (i < COUNT_OF(logMessages) && !log_is_format(format, logMessages[i].format)) i++;
     LogValue values[LOG_VALUES_MAX];
-    if (i == COUNT_OF(logMessages) || !log_match(format, text, logMessages[i].values, values)) return 0;
+    if (i == COUNT_OF(logMessages) ||
+        !log_match(logMessages[i].format, text, logMessages[i].values, values)) return 0;
     int count = 0;
     for (int v = 0; logMessages[i].values[v]; v++) {
         LogValue value = values[v];
@@ -256,10 +278,14 @@ static int log_listed(const char *text, const char *format, LogValue *out) {
         if (value.start == value.end) continue;
         switch (logMessages[i].values[v]) {
             case 'a': value.kind = LOG_ACCOUNT; break;
-            case 's': value.kind = logHidesServers ? log_server_kind(value.start, value.end) : LOG_NOTHING; break;
-            case 'f': value.kind = logHidesFiles ? LOG_FILE : LOG_NOTHING; break;
-            case 'd': value.kind = logHidesFiles ? LOG_FOLDER : LOG_NOTHING; break;
-            case 'o': value.kind = logHidesFiles ? LOG_SOUND_OUTPUT : LOG_NOTHING; break;
+            case 's':
+            case 'n':
+                value.kind = servers ? log_server_kind(value.start, value.end) : LOG_NOTHING;
+                if (value.kind == LOG_SERVER && logMessages[i].values[v] == 'n') value.kind = LOG_DESKTOP_NAME;
+                break;
+            case 'f': value.kind = files ? LOG_FILE : LOG_NOTHING; break;
+            case 'd': value.kind = files ? LOG_FOLDER : LOG_NOTHING; break;
+            case 'o': value.kind = files ? LOG_SOUND_OUTPUT : LOG_NOTHING; break;
             default:  value.kind = LOG_NOTHING;
         }
         if (value.kind != LOG_NOTHING) out[count++] = value;
@@ -336,8 +362,8 @@ static void log_next_address(const char *p, LogValue *first) {
     }
 }
 
-// A name of a server that has come up before, as a word of its own. With dots it is hidden
-// whole: after "srv", "srv.example.com" as well.
+// The name of a server a session goes to, or of one that a message has named, as a word of its
+// own. With dots it is hidden whole: after "srv", "srv.example.com" as well.
 static void log_next_server(const char *text, const char *p, LogValue *first) {
     if (!logNames[LOG_SERVER].count) return;
     for (const char *c = p; *c; c++) {
@@ -345,7 +371,7 @@ static void log_next_server(const char *text, const char *p, LogValue *first) {
         size_t length = 1;              // a single letter is no name to look for
         for (size_t i = 0; i < logNames[LOG_SERVER].count; i++) {
             const LogName *name = &logNames[LOG_SERVER].names[i];
-            if (name->length > length && strncasecmp(c, name->text, name->length) == 0 &&
+            if (name->sought && name->length > length && strncasecmp(c, name->text, name->length) == 0 &&
                 !log_is_name(c[name->length])) length = name->length;
         }
         if (length == 1) continue;
@@ -375,27 +401,29 @@ static bool log_has_text(const char *format) {
 
 // MARK: - Interface
 
-void rdplog_set_hidden(bool servers, bool files) {
+void logprivacy_set_hidden(LogPrivacyLog log, bool servers, bool files) {
     pthread_mutex_lock(&logPrivacyLock);
-    logHidesServers = servers;
-    logHidesFiles = files;
+    logHides[log].servers = servers;
+    logHides[log].files = files;
     pthread_mutex_unlock(&logPrivacyLock);
 }
 
-void rdplog_add_server(const char *name) {
+void logprivacy_add_server(const char *name) {
     if (!name || !name[0]) return;
     const char *end = name + strlen(name);
     if (log_server_kind(name, end) != LOG_SERVER) return;
     pthread_mutex_lock(&logPrivacyLock);
-    log_name(LOG_SERVER, name, end);
+    LogName *server = log_name(LOG_SERVER, name, end);
+    if (server) server->sought = true;
     pthread_mutex_unlock(&logPrivacyLock);
 }
 
-int rdplog_write(FILE *out, const char *text, const char *format) {
+int logprivacy_write(LogPrivacyLog log, FILE *out, const char *text, const char *format) {
     pthread_mutex_lock(&logPrivacyLock);
+    const bool servers = logHides[log].servers, files = logHides[log].files;
     const bool words = log_has_text(format);
     LogValue listed[LOG_VALUES_MAX];
-    const int count = words && format ? log_listed(text, format, listed) : 0;
+    const int count = words && format ? log_listed(text, format, servers, files, listed) : 0;
     int written = 0;
     const char *p = text;
     for (;;) {
@@ -404,8 +432,8 @@ int rdplog_write(FILE *out, const char *text, const char *format) {
         for (int i = 0; i < count; i++) {
             if (listed[i].from >= p) log_first(&first, listed[i]);
         }
-        if (logHidesFiles && words) log_next_home(p, &first);
-        if (logHidesServers) {
+        if (files && words) log_next_home(p, &first);
+        if (servers) {
             log_next_address(p, &first);
             if (words) log_next_server(text, p, &first);
         }

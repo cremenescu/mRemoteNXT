@@ -17,6 +17,8 @@
 #include <unistd.h>
 
 #include "FakeVNCServer.h"
+#include "LogPrivacy.h"
+#include "RDPProbe.h"
 #include "VNCCore.h"
 
 // What the app sends when Hextile is chosen (MRNGCore's VNCEncoding.libVNCList).
@@ -950,21 +952,41 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertEqualObjects(received, [NSData dataWithBytes:expected length:sizeof expected - 1]);
 }
 
-/// Everything the library writes into the diagnostic log during a session with a password,
-/// keys and the clipboard both ways. The log is asked for in public issues, and docs/VNC.md
-/// says what is in it: of these, only the name the server gives itself. An update of the
-/// library that writes anything else fails here.
-- (void)testTheLogHasTheServersNameAndNothingElseOfTheSession {
+// MARK: The diagnostic log
+//
+// It is asked for in public issues; docs/VNC.md says what is in it.
+
+/// What the log gets while `act` runs, a message each, without the time and the thread.
+- (NSArray<NSString *> *)logged:(void (^)(void))act {
     NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:dir
                                           withIntermediateDirectories:YES
                                                            attributes:nil
                                                                 error:NULL]);
-    [self addTeardownBlock:^{
-        vnccore_set_diagnostic_logging(false, NULL);
-        [NSFileManager.defaultManager removeItemAtPath:dir error:NULL];
-    }];
+    rdpprobe_forget_log_names();
     vnccore_set_diagnostic_logging(true, dir.fileSystemRepresentation);
+    act();
+    vnccore_set_diagnostic_logging(false, NULL);
+    // The RDP log is another switch, and another file.
+    XCTAssertEqualObjects([NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:NULL],
+                          @[ @"mRemoteNXT-VNC.log" ]);
+    NSString *log = [NSString stringWithContentsOfFile:[dir stringByAppendingPathComponent:@"mRemoteNXT-VNC.log"]
+                                              encoding:NSUTF8StringEncoding
+                                                 error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:dir error:NULL];
+    NSMutableArray<NSString *> *messages = [NSMutableArray array];
+    for (NSString *line in [log componentsSeparatedByString:@"\n"]) {
+        NSRange prefix = [line rangeOfString:@"] "];
+        [messages addObject:prefix.length ? [line substringFromIndex:NSMaxRange(prefix)] : line];
+    }
+    XCTAssertEqualObjects(messages.lastObject, @"");   // what is behind the last newline
+    [messages removeLastObject];
+    return messages;
+}
+
+/// Everything the library writes during a session with a password, keys and the clipboard both
+/// ways. An update of the library that writes anything else fails here.
+- (void)testTheLogHasNothingPrivateOfASession {
     [self serve:^(FakeVNC *s) {
         char version[13];
         uint8_t chosen = 0, response[16];
@@ -978,31 +1000,20 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
         if (!fakevnc_send_cut_text(s, copied, sizeof copied - 1)) return;
         fakevnc_wait_for_close(s, 30);
     }];
-    [self connect:^(VNCCoreConfig *cfg) {
-        cfg->username = "invented-user";
-        cfg->password = "invented-password";
+    NSArray<NSString *> *messages = [self logged:^{
+        [self connect:^(VNCCoreConfig *cfg) {
+            cfg->username = "invented-user";
+            cfg->password = "invented-password";
+        }];
+        XCTAssertTrue([self waitForConnected]);
+        for (const char *c = "typed"; *c; c++) {
+            vnccore_key(self->_core, (uint32_t)*c, true);
+            vnccore_key(self->_core, (uint32_t)*c, false);
+        }
+        vnccore_clipboard(self->_core, "copied here");
+        XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->clipboard.count > 0; } seconds:10]);
     }];
-    XCTAssertTrue([self waitForConnected]);
-    for (const char *c = "typed"; *c; c++) {
-        vnccore_key(_core, (uint32_t)*c, true);
-        vnccore_key(_core, (uint32_t)*c, false);
-    }
-    vnccore_clipboard(_core, "copied here");
-    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->clipboard.count > 0; } seconds:10]);
-    vnccore_set_diagnostic_logging(false, NULL);
     [self closeCleanly];   // the library has a line for it, which comes after the log is closed
-
-    // The RDP log is another switch, and another file.
-    XCTAssertEqualObjects([NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:NULL],
-                          @[ @"mRemoteNXT-VNC.log" ]);
-    NSString *log = [NSString stringWithContentsOfFile:[dir stringByAppendingPathComponent:@"mRemoteNXT-VNC.log"]
-                                              encoding:NSUTF8StringEncoding
-                                                 error:NULL];
-    NSMutableArray<NSString *> *messages = [NSMutableArray array];
-    for (NSString *line in [log componentsSeparatedByString:@"\n"]) {
-        NSRange prefix = [line rangeOfString:@"] "];   // the time and the thread
-        if (prefix.length) [messages addObject:[line substringFromIndex:NSMaxRange(prefix)]];
-    }
     XCTAssertEqualObjects(messages, (@[
         @"VNC server supports protocol version 3.8 (viewer 3.8)",
         @"We have 1 security types to read",
@@ -1010,13 +1021,72 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
         @"Selecting security type 2 (0/1 in the list)",
         @"Selected Security Scheme 2",
         @"VNC authentication succeeded",
-        @"Desktop name \"invented-server\"",
+        @"Desktop name \"<server 1>\"",
         @"Connected to VNC server, using protocol version 3.8",
         @"VNC server default format:",
         @"  32 bits per pixel.",
         @"  Least significant byte first in each pixel.",
         @"  TRUE colour: max red 255 green 255 blue 255, shift red 16 green 8 blue 0",
     ]));
+}
+
+/// What the log has of a session with a server of that name, which then tells its version and
+/// sends what someone typed into its chat.
+- (NSArray<NSString *> *)logOfASessionWith:(NSString *)name {
+    [self serve:^(FakeVNC *s) {
+        if (!open_session(s, "RFB 003.008\n", 32, 32, name.UTF8String, NULL, NULL, NULL)) return;
+        static const char version[] = "invented: 1.2.3 (LibVNCServer 0.9.15)", typed[] = "typed there";
+        // An update with one rectangle, as wide as the text is long, in the encoding for it.
+        const uint8_t update[] = { 0, 0, 0, 1, 0, 0, 0, 0, 0, sizeof version - 1, 0, 0, 0xFF, 0xFE, 0x00, 0x03 };
+        const uint8_t chat[] = { 11, 0, 0, 0, 0, 0, 0, sizeof typed - 1 };
+        if (!fakevnc_send(s, update, sizeof update) || !fakevnc_send(s, version, sizeof version - 1) ||
+            !fakevnc_send(s, chat, sizeof chat) || !fakevnc_send(s, typed, sizeof typed - 1) ||
+            !fakevnc_send_cut_text(s, "read", 4)) return;
+        fakevnc_wait_for_close(s, 30);
+    }];
+    NSArray<NSString *> *messages = [self logged:^{
+        [self connect:nil];
+        XCTAssertTrue([self waitForConnected]);
+        XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->clipboard.count > 0; } seconds:10]);
+    }];
+    XCTAssertEqualObjects(_events->desktopName, name);   // the app gets it whole either way
+    [self closeCleanly];
+    XCTAssertTrue([messages containsObject:@"Connected to Server \"invented: 1.2.3 (LibVNCServer 0.9.15)\""], @"%@", messages);
+    XCTAssertTrue([messages containsObject:@"Received TextChat \"<hidden>\""], @"%@", messages);
+    return messages;
+}
+
+/// UltraVNC's name for itself has the addresses of the computer, one on a line.
+- (void)testTheLogHidesALongNameOverSeveralLines {
+    NSMutableString *name = [NSMutableString stringWithString:@"invented ( "];
+    for (int i = 1; i <= 200; i++) [name appendFormat:@"10.0.0.%d\n", i];
+    [name appendString:@") - service mode"];
+    NSArray<NSString *> *messages = [self logOfASessionWith:name];
+    XCTAssertTrue([messages containsObject:@"Desktop name \"<server 1>\""], @"%@", messages);
+    XCTAssertFalse([[messages componentsJoinedByString:@"\n"] containsString:@"10.0.0."], @"%@", messages);
+}
+
+- (void)testTheLogHasTheWholeNameWhenItIsNotHidden {
+    logprivacy_set_hidden(LOGPRIVACY_VNC, false, true);
+    [self addTeardownBlock:^{ logprivacy_set_hidden(LOGPRIVACY_VNC, true, true); }];
+    NSString *name = [@"" stringByPaddingToLength:2000 withString:@"invented " startingAtIndex:0];
+    NSArray<NSString *> *messages = [self logOfASessionWith:name];
+    NSString *whole = [NSString stringWithFormat:@"Desktop name \"%@\"", name];
+    XCTAssertTrue([messages containsObject:whole], @"%@", messages);
+}
+
+/// The tab shows the server's reason as it came; the log, without the address in it.
+- (void)testTheLogHidesTheAddressInTheReasonOfARefusal {
+    [self serve:^(FakeVNC *s) {
+        char version[13];
+        if (!fakevnc_version(s, "RFB 003.008\n", version)) return;
+        if (fakevnc_refuse(s, "Too many attempts from 10.0.0.5")) fakevnc_wait_for_close(s, 10);
+    }];
+    NSArray<NSString *> *messages = [self logged:^{
+        [self connect:nil];
+        [self expectEnd:@"VNC.Reason.ServerRefused" errorContaining:@"Too many attempts from 10.0.0.5"];
+    }];
+    XCTAssertTrue([messages containsObject:@"VNC connection failed: Too many attempts from <private IPv4 1>"], @"%@", messages);
 }
 
 - (void)testEightBitColourIsShownThroughTheBGR233Table {

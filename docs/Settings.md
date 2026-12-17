@@ -116,6 +116,7 @@
 | Setting | Default | What it does |
 |---|---|---|
 | Diagnostic logging (VNC) | off | Writes `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log`. See [VNC](VNC.md#logging). |
+| Hide server names and addresses in the log (VNC) | on | As at RDP, the name a server gives itself included. Can be changed only while this logging is on, and keeps its value when it is off. |
 
 ## External tools
 

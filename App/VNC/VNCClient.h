@@ -37,6 +37,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Writes LibVNCClient's messages to <directory>/mRemoteNXT-VNC.log while enabled.
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory;
 
+/// Whether that log leaves out the names and addresses of servers from now on. It does until
+/// this is called.
++ (void)setLogHidesServers:(BOOL)servers;
+
 /// encodings: LibVNCClient's list of encoding names, preferred first. windowsLogon: the
 /// server is logged on to with a Windows account (UltraVNC MS-Logon II) instead of the
 /// VNC password.

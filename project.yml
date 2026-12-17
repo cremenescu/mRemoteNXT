@@ -210,7 +210,7 @@ targets:
     platform: macOS
     sources:
       - Tests/EngineTests
-      # Compiled as they are. RDPCore.c and RDPLogPrivacy.c are not listed:
+      # Compiled as they are. RDPCore.c and LogPrivacy.c are not listed:
       # Tests/EngineTests/RDPProbe.c includes them, so the tests can reach their internals.
       - path: App/VNC/VNCCore.c
       - path: App/RDP/RDPSound.c
@@ -229,6 +229,7 @@ targets:
         CLANG_ENABLE_MODULES: YES
         CLANG_ENABLE_OBJC_ARC: YES
         HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/App
           - $(SRCROOT)/App/RDP
           - $(SRCROOT)/App/VNC
           - /opt/homebrew/opt/freerdp/include/freerdp3

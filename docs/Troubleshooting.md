@@ -22,7 +22,7 @@
 
 **The connection does not open and the tab mentions a proxy.** VNC through a proxy is not supported yet.
 
-**The connection fails and I need details.** Turn on **Diagnostic logging (VNC)** in Settings, under **VNC › Advanced**, connect again, and attach `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log` to the issue. Servers are named in it, so look through it first. [VNC](VNC.md#logging) says what is left out.
+**The connection fails and I need details.** Turn on **Diagnostic logging (VNC)** in Settings, under **VNC › Advanced**, connect again, and attach `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log` to the issue. The names of servers are hidden in it, unless you chose otherwise in Settings, but look through it first all the same. [VNC](VNC.md#logging) says what is left out.
 
 ## SSH and Telnet
 

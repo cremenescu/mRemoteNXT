@@ -4,7 +4,7 @@
  */
 
 #include "RDPCore.h"
-#include "RDPLogPrivacy.h"
+#include "../LogPrivacy.h"
 #include "RDPSound.h"
 // CoreFoundation first: it defines TRUE/FALSE as 1/0 and winpr's wtypes.h only defines
 // its own (true/false) when nothing did — the other order leaves both in play and clang
@@ -210,11 +210,11 @@ static void mrng_log_compress_async(void) {
     dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), stem, mrng_log_compress);
 }
 
-// Writes a message as one line, without its private values (RDPLogPrivacy.c). Returns how long
+// Writes a message as one line, without its private values (LogPrivacy.c). Returns how long
 // the line came out.
 static int mrng_log_write(FILE *out, const wLogMessage *msg) {
     int written = fprintf(out, "%s", msg->PrefixString ? msg->PrefixString : "");
-    written += rdplog_write(out, msg->TextString ? msg->TextString : "", msg->FormatString);
+    written += logprivacy_write(LOGPRIVACY_RDP, out, msg->TextString ? msg->TextString : "", msg->FormatString);
     return written + fprintf(out, "\n");
 }
 
@@ -1141,7 +1141,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
 
     rdpSettings *s = context->settings;
     freerdp_settings_set_string(s, FreeRDP_ServerHostname, core->host);
-    rdplog_add_server(core->host);
+    logprivacy_add_server(core->host);
     freerdp_settings_set_uint32(s, FreeRDP_ServerPort, (UINT32)core->port);
     if (core->keyboardLayout) {
         freerdp_settings_set_uint32(s, FreeRDP_KeyboardLayout, core->keyboardLayout);
@@ -1542,7 +1542,7 @@ void rdpcore_set_gateway(RDPCore *core, const char *host, int port, int usage, b
     // Enables the gateway; DETECT also sets GatewayBypassLocal.
     freerdp_set_gateway_usage_method(s, usage == 2 ? TSC_PROXY_MODE_DETECT : TSC_PROXY_MODE_DIRECT);
     freerdp_settings_set_string(s, FreeRDP_GatewayHostname, host);
-    rdplog_add_server(host);
+    logprivacy_add_server(host);
     freerdp_settings_set_uint32(s, FreeRDP_GatewayPort, port > 0 ? (UINT32)port : 443);
     // HTTPS first — what every current Windows gateway speaks — with RPC over HTTP as the
     // fallback for old ones.

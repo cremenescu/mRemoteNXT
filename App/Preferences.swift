@@ -197,6 +197,13 @@ final class Preferences: ObservableObject {
             Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
         }
     }
+    /// Whether that log has a numbered label in place of the names and addresses of servers.
+    @Published var vncLogHideServers: Bool = true {
+        didSet {
+            UserDefaults.standard.set(vncLogHideServers, forKey: "vncLogHideServers")
+            VNCClient.setLogHidesServers(vncLogHideServers)
+        }
+    }
     @Published var externalTools: [ExternalTool] = [] {
         didSet { saveTools() }
     }
@@ -253,11 +260,13 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "backupKeepCount") as? Int { backupKeepCount = v }
         if let v = d.object(forKey: "diagnosticLogging") as? Bool { diagnosticLogging = v }
         if let v = d.object(forKey: "vncDiagnosticLogging") as? Bool { vncDiagnosticLogging = v }
+        if let v = d.object(forKey: "vncLogHideServers") as? Bool { vncLogHideServers = v }
         if let v = d.object(forKey: "settingsFolderEnabled") as? Bool { settingsFolderEnabled = v }
         if let v = d.string(forKey: "settingsFolderPath") { settingsFolderPath = v }
         if let v = d.string(forKey: "connectionsFolderPath") { connectionsFolderPath = v }
         RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
         Preferences.applyDiagnosticLogging(diagnosticLogging)
+        VNCClient.setLogHidesServers(vncLogHideServers)
         Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
         loadTools()
     }

@@ -25,7 +25,7 @@ static BOOL probe_send_unicode(rdpInput *input, UINT16 flags, UINT16 code);
 #undef freerdp_input_send_mouse_event
 #undef freerdp_input_send_keyboard_event
 #undef freerdp_input_send_unicode_keyboard_event
-#include "RDPLogPrivacy.c"
+#include "LogPrivacy.c"
 
 #include "RDPProbe.h"
 

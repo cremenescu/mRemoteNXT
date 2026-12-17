@@ -4,7 +4,7 @@
 
 #import "RDPClient.h"
 #import "RDPCore.h"
-#import "RDPLogPrivacy.h"
+#import "../LogPrivacy.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <AppKit/AppKit.h>            // NSPasteboard
 #import <libkern/OSByteOrder.h>      // BITMAPFILEHEADER (DIB <-> BMP) little-endian helpers
@@ -348,7 +348,7 @@ static void core_onClipboardChannelClosed(void *ctx) {
 }
 
 + (void)setLogHidesServers:(BOOL)servers files:(BOOL)files {
-    rdplog_set_hidden(servers, files);
+    logprivacy_set_hidden(LOGPRIVACY_RDP, servers, files);
 }
 
 + (BOOL)diagnosticLogBusy {

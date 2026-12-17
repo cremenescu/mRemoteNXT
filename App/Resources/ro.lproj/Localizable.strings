@@ -409,7 +409,9 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.VNCClipboard" = "Clipboard comun cu sesiunile VNC (text)";
 "Settings.VNCClipboardNote" = "Textul copiat pe Mac ajunge la serverul tabului VNC de pe ecran, iar textul copiat acolo vine inapoi pe Mac. Pentru toate conexiunile VNC; fisierele si imaginile nu trec.";
 "Settings.VNCDiagnosticLogging" = "Log de diagnostic (VNC)";
-"Settings.VNCDiagnosticLoggingNote" = "Scrie in ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log. In el apare numele pe care si-l da fiecare server, uneori cu adresa lui sau cu contul tau.";
+"Settings.VNCDiagnosticLoggingNote" = "Scrie in ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
+"Settings.VNCLogHideServers" = "Ascunde numele si adresele serverelor in log (VNC)";
+"Settings.VNCLogHideServersNote" = "In locul lor apare in log <server 1> sau <private IPv4 1>, cu acelasi numar pentru acelasi server pana inchizi aplicatia. Cand e oprit, numele pe care si-l da un server poate aduce in log si contul sub care ruleaza. Parolele raman oricum pe dinafara.";
 "Editor.Gateway" = "Remote Desktop Gateway";
 "Editor.Field.GatewayUsage" = "Folosire";
 "Editor.Gateway.Never" = "Niciodata";

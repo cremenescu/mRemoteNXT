@@ -266,6 +266,7 @@ enum SettingsFileTable {
         .toggle("RDPAdvanced", "LogHideFiles", .rdpAdvanced, "Settings.RDPLogHideFiles", \.rdpLogHideFiles),
         .toggle("VNCClipboard", "Clipboard", .vncClipboard, "Settings.VNCClipboard", \.vncClipboard),
         .toggle("VNCAdvanced", "DiagnosticLogging", .vncAdvanced, "Settings.VNCDiagnosticLogging", \.vncDiagnosticLogging),
+        .toggle("VNCAdvanced", "LogHideServers", .vncAdvanced, "Settings.VNCLogHideServers", \.vncLogHideServers),
     ] }
 
     /// The external tools, a Tool element each under ExternalTools.

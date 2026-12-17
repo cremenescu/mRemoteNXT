@@ -4,7 +4,7 @@
  */
 
 // A window into the RDP engine for the tests. RDPProbe.c compiles App/RDP/RDPCore.c and
-// RDPLogPrivacy.c itself (the test target does not list them), so it can reach what the engine
+// App/LogPrivacy.c itself (the test target does not list them), so it can reach what the engine
 // keeps to itself: the settings it hands FreeRDP, the reason table, and the clipboard handlers.
 // Plain C, without FreeRDP's headers, like RDPCore.h: Objective-C and WinPR disagree about IID.
 #ifndef RDPPROBE_H
@@ -90,9 +90,10 @@ void rdpprobe_log(const char *text);
 uint32_t rdpprobe_log_level(void);
 void rdpprobe_set_log_level(uint32_t level);
 /// One of the messages the log knows to have a name in them: the printf format, and a letter for
-/// each value in it (RDPLogPrivacy.c says which). false past the last one.
+/// each value in it (LogPrivacy.c says which). false past the last one.
 bool rdpprobe_log_message(int index, const char **format, const char **values);
-/// The log forgets the servers and the numbers it gave: the next name it leaves out is number 1.
+/// Both logs, RDP's and VNC's, forget the servers and the numbers they gave: the next name left
+/// out is number 1.
 void rdpprobe_forget_log_names(void);
 
 // MARK: - Why a session ended

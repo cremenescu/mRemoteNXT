@@ -407,7 +407,9 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.VNCClipboard" = "Share the clipboard with VNC sessions (text)";
 "Settings.VNCClipboardNote" = "Text copied on the Mac goes to the server of the VNC tab on screen, and text copied there comes back to the Mac. For every VNC connection; files and images are not shared.";
 "Settings.VNCDiagnosticLogging" = "Diagnostic logging (VNC)";
-"Settings.VNCDiagnosticLoggingNote" = "Writes to ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log. Each server's own name is in it, sometimes with its address or your account.";
+"Settings.VNCDiagnosticLoggingNote" = "Writes to ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
+"Settings.VNCLogHideServers" = "Hide server names and addresses in the log (VNC)";
+"Settings.VNCLogHideServersNote" = "The log has <server 1> or <private IPv4 1> in their place, with the same number for the same server until the app quits. When this is off, the name a server gives itself can bring the account it runs under into the log. Passwords are left out either way.";
 "Editor.Gateway" = "Remote Desktop Gateway";
 "Editor.Field.GatewayUsage" = "Use";
 "Editor.Gateway.Never" = "Never";
