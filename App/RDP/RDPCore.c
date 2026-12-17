@@ -4,6 +4,7 @@
  */
 
 #include "RDPCore.h"
+#include "RDPLogPrivacy.h"
 #include "RDPSound.h"
 // CoreFoundation first: it defines TRUE/FALSE as 1/0 and winpr's wtypes.h only defines
 // its own (true/false) when nothing did — the other order leaves both in play and clang
@@ -209,48 +210,12 @@ static void mrng_log_compress_async(void) {
     dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), stem, mrng_log_compress);
 }
 
-// The log is asked for in public issues, so the account and the cookies of a session, which
-// the library writes into it, are cut out; the rest of the line stays. A row is the text in
-// front of such a value, upper or lower case alike, and the text behind it (NULL: the value
-// runs to the end), in the order the values have in a message. RDPSessionTests looks for them
-// in the log of real sessions, so an update of the library that words one differently is
-// noticed; the old form (V1) and the gateway's are only in DiagnosticLogTests.
-static const struct { const char *before, *after; } diagLogPrivate[] = {
-    // The cookie a dropped session is picked up again with, no password needed. First the
-    // server's, then the client's answer to it: FreeRDP 3.34 has the two names the wrong way round.
-    { "SecurityVerifier: ", NULL },
-    { "ArcRandomBits: ", NULL },
-    // Who was logged on, and the same again as DOMAIN\user [session].
-    { "UserName: [", "] Domain: [" },
-    { "] Domain: [", "]" },
-    { "Logon Info V1 [", " [" },
-    { "Logon Info V2 [", " [" },
-    // The account to use on the server a session is redirected to.
-    { "Username: ", " invalid" },
-    { "Domain: ", " invalid" },
-    // From the headers of an RD Gateway's answer: its cookies, and its side of the sign-in,
-    // which has the domain in it, in base64.
-    { "Set-Cookie: ", NULL },
-    { "WWW-Authenticate: NTLM ", NULL },
-    { "WWW-Authenticate: Negotiate ", NULL },
-};
-
-// Writes a message as one line, without its private values. Returns how long the line came out.
+// Writes a message as one line, without its private values (RDPLogPrivacy.c). Returns how long
+// the line came out.
 static int mrng_log_write(FILE *out, const wLogMessage *msg) {
-    const char *text = msg->TextString ? msg->TextString : "";
     int written = fprintf(out, "%s", msg->PrefixString ? msg->PrefixString : "");
-    for (size_t i = 0; i < sizeof diagLogPrivate / sizeof *diagLogPrivate; i++) {
-        const char *before = diagLogPrivate[i].before, *after = diagLogPrivate[i].after;
-        const char *value = strcasestr(text, before);
-        if (!value) continue;
-        value += strlen(before);
-        const char *rest = value + strlen(value);
-        // Up to the last one there is: the value itself may hold the same characters.
-        for (const char *p = value; after && (p = strstr(p, after)); p++) rest = p;
-        written += fprintf(out, "%.*s<hidden>", (int)(value - text), text);
-        text = rest;
-    }
-    return written + fprintf(out, "%s\n", text);
+    written += rdplog_write(out, msg->TextString ? msg->TextString : "", msg->FormatString);
+    return written + fprintf(out, "\n");
 }
 
 // WLog calls this for every message, one at a time (it holds the appender's lock meanwhile).
@@ -1176,6 +1141,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
 
     rdpSettings *s = context->settings;
     freerdp_settings_set_string(s, FreeRDP_ServerHostname, core->host);
+    rdplog_add_server(core->host);
     freerdp_settings_set_uint32(s, FreeRDP_ServerPort, (UINT32)core->port);
     if (core->keyboardLayout) {
         freerdp_settings_set_uint32(s, FreeRDP_KeyboardLayout, core->keyboardLayout);
@@ -1576,6 +1542,7 @@ void rdpcore_set_gateway(RDPCore *core, const char *host, int port, int usage, b
     // Enables the gateway; DETECT also sets GatewayBypassLocal.
     freerdp_set_gateway_usage_method(s, usage == 2 ? TSC_PROXY_MODE_DETECT : TSC_PROXY_MODE_DIRECT);
     freerdp_settings_set_string(s, FreeRDP_GatewayHostname, host);
+    rdplog_add_server(host);
     freerdp_settings_set_uint32(s, FreeRDP_GatewayPort, port > 0 ? (UINT32)port : 443);
     // HTTPS first — what every current Windows gateway speaks — with RPC over HTTP as the
     // fallback for old ones.

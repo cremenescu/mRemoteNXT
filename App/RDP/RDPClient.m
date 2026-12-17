@@ -4,6 +4,7 @@
 
 #import "RDPClient.h"
 #import "RDPCore.h"
+#import "RDPLogPrivacy.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <AppKit/AppKit.h>            // NSPasteboard
 #import <libkern/OSByteOrder.h>      // BITMAPFILEHEADER (DIB <-> BMP) little-endian helpers
@@ -344,6 +345,10 @@ static void core_onClipboardChannelClosed(void *ctx) {
 
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory {
     rdpcore_set_diagnostic_logging(enabled ? 1 : 0, directory.UTF8String);
+}
+
++ (void)setLogHidesServers:(BOOL)servers files:(BOOL)files {
+    rdplog_set_hidden(servers, files);
 }
 
 + (BOOL)diagnosticLogBusy {

@@ -69,6 +69,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// Enable/disable FreeRDP diagnostic logging to <directory>/mRemoteNXT.log (DEBUG level).
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory;
 
+/// What that log leaves out from now on, besides the account and the cookies of a session, which
+/// are never in it: the names and addresses of servers, and the names of files, folders and
+/// sound outputs. Both are left out until this is called.
++ (void)setLogHidesServers:(BOOL)servers files:(BOOL)files;
+
 /// YES while a rotated diagnostic log is being gzipped in the background.
 + (BOOL)diagnosticLogBusy;
 

@@ -227,40 +227,6 @@
     XCTAssertEqualObjects([self read:@"mRemoteNXT.3.log.gz"], @"entry 5 compressed\n");
 }
 
-/// What RDPSessionTests cannot have the library say: its test server never does these.
-- (void)testPrivateValuesAreCutOutAndTheRestOfTheLineStays {
-    NSArray<NSArray<NSString *> *> *lines = @[
-        // The form for old clients, and names with the characters a value ends at.
-        @[ @"LogonInfoV1: SessionId: 0x00000002 UserName: [a]b] Domain: [c]d]",
-           @"LogonInfoV1: SessionId: 0x00000002 UserName: [<hidden>] Domain: [<hidden>]" ],
-        @[ @"Logon Info V1 [c]d\\a [b] [2]]", @"Logon Info V1 [<hidden> [2]]" ],
-        // The library cuts this one short when the names are long.
-        @[ @"Logon Info V2 [LONG-DOMAIN\\long.na", @"Logon Info V2 [<hidden>" ],
-        @[ @"Username: someone invalid", @"Username: <hidden> invalid" ],
-        @[ @"Domain: SOMEWHERE invalid", @"Domain: <hidden> invalid" ],
-        @[ @"[3] Set-Cookie: session=1a2b3c; path=/", @"[3] Set-Cookie: <hidden>" ],
-        @[ @"[3] set-cookie: session=1a2b3c; path=/", @"[3] set-cookie: <hidden>" ],
-        @[ @"[4] WWW-Authenticate: NTLM TlRMTVNTUAAC", @"[4] WWW-Authenticate: NTLM <hidden>" ],
-        @[ @"[4] WWW-Authenticate: Negotiate oYIBCzCC", @"[4] WWW-Authenticate: Negotiate <hidden>" ],
-        // Nothing private in these.
-        @[ @"Logon Extended Info [cookie: TRUE, LogonId: 2, errorInfo: FALSE, notifyType: 0, notifyData: 0]",
-           @"Logon Extended Info [cookie: TRUE, LogonId: 2, errorInfo: FALSE, notifyType: 0, notifyData: 0]" ],
-        @[ @"[1] WWW-Authenticate: Negotiate", @"[1] WWW-Authenticate: Negotiate" ],
-        @[ @"[2] WWW-Authenticate: NTLM", @"[2] WWW-Authenticate: NTLM" ],
-    ];
-    rdpcore_set_diagnostic_logging(1, _dir.fileSystemRepresentation);
-    for (NSArray<NSString *> *line in lines) rdpprobe_log(line[0].UTF8String);
-    rdpcore_set_diagnostic_logging(0, NULL);
-
-    NSArray<NSString *> *written = [[self read:@"mRemoteNXT.log"] componentsSeparatedByString:@"\n"];
-    XCTAssertEqual(written.count, lines.count + 1);   // the last one ends the file
-    for (NSUInteger i = 0; i < lines.count && i < written.count; i++) {
-        NSRange prefix = [written[i] rangeOfString:@"[rdpprobe_log]: "];
-        XCTAssertNotEqual(prefix.location, (NSUInteger)NSNotFound, @"%@", written[i]);
-        if (prefix.length) XCTAssertEqualObjects([written[i] substringFromIndex:NSMaxRange(prefix)], lines[i][1]);
-    }
-}
-
 - (void)testALogUnderTheLimitIsContinuedAndNothingIsWrittenWhileOff {
     [self write:@"entry 0 earlier\n" to:@"mRemoteNXT.log"];
     rdpcore_set_diagnostic_logging(1, _dir.fileSystemRepresentation);

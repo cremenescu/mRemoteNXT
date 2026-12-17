@@ -214,6 +214,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     RDPTestServer *_server;
     RDPCore *_core;
     RDPSession *_events;
+    NSString *_sharedFolder;   // what the session shares, if anything
 }
 @end
 
@@ -255,7 +256,8 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     cb.onCursorDefault = s_pointer_default;
     cb.onVerifyCertificate = s_verify_certificate;
     _core = rdpcore_create(a.host, a.port, a.user, a.domain, a.password, a.width, a.height, a.scale,
-                           NULL, a.legacyGraphics, cb, (__bridge void *)_events);
+                           _sharedFolder.fileSystemRepresentation, a.legacyGraphics, cb,
+                           (__bridge void *)_events);
     XCTAssert(_core != NULL);
     rdpcore_start(_core);
 }
@@ -810,6 +812,19 @@ static const char *const kLogUser = "invented.user", *const kLogDomain = "INVENT
         [self waitForTheNextSession];
     }];
     [self expect:@[ @"Username: <hidden>", @"Domain: <hidden>" ] andNothingPrivateIn:log];
+}
+
+- (void)testTheLogHasALabelInPlaceOfTheSharedFolder {
+    rdpprobe_forget_log_names();
+    _sharedFolder = [NSTemporaryDirectory() stringByAppendingPathComponent:@"Invented"];
+    XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:_sharedFolder
+                                          withIntermediateDirectories:YES
+                                                           attributes:nil
+                                                                error:NULL]);
+    NSString *log = [self logOfASession:^{}];
+    [NSFileManager.defaultManager removeItemAtPath:_sharedFolder error:NULL];
+    [self expect:@[ @"Loading device service drive [<folder 1>] (static)" ] andNothingPrivateIn:log];
+    XCTAssertFalse([log containsString:@"Invented"]);
 }
 
 // MARK: - Getting nowhere

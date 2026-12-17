@@ -25,6 +25,7 @@ static BOOL probe_send_unicode(rdpInput *input, UINT16 flags, UINT16 code);
 #undef freerdp_input_send_mouse_event
 #undef freerdp_input_send_keyboard_event
 #undef freerdp_input_send_unicode_keyboard_event
+#include "RDPLogPrivacy.c"
 
 #include "RDPProbe.h"
 
@@ -334,6 +335,22 @@ uint32_t rdpprobe_log_level(void) {
 
 void rdpprobe_set_log_level(uint32_t level) {
     WLog_SetLogLevel(WLog_GetRoot(), level);
+}
+
+bool rdpprobe_log_message(int index, const char **format, const char **values) {
+    if (index < 0 || (size_t)index >= ARRAYSIZE(logMessages)) return false;
+    *format = logMessages[index].format;
+    *values = logMessages[index].values;
+    return true;
+}
+
+void rdpprobe_forget_log_names(void) {
+    pthread_mutex_lock(&logPrivacyLock);
+    for (int kind = 0; kind < LOG_KINDS; kind++) {
+        while (logNames[kind].count > 0) free(logNames[kind].names[--logNames[kind].count].text);
+        logNames[kind].numbered = 0;
+    }
+    pthread_mutex_unlock(&logPrivacyLock);
 }
 
 // MARK: - Reasons

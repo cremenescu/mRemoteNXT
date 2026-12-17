@@ -210,8 +210,8 @@ targets:
     platform: macOS
     sources:
       - Tests/EngineTests
-      # Compiled as they are. RDPCore.c is not listed: Tests/EngineTests/RDPProbe.c includes it,
-      # so the tests can reach its internals.
+      # Compiled as they are. RDPCore.c and RDPLogPrivacy.c are not listed:
+      # Tests/EngineTests/RDPProbe.c includes them, so the tests can reach their internals.
       - path: App/VNC/VNCCore.c
       - path: App/RDP/RDPSound.c
     dependencies:
