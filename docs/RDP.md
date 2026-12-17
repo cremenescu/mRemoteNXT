@@ -57,11 +57,11 @@ When the connection drops, the tab reconnects on its own and shows each attempt.
 
 ## Logging
 
-**Diagnostic logging (RDP)** in Settings writes FreeRDP's log to `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`; **Show in Finder** opens the folder. Attach it to a bug report about an RDP connection.
+**Diagnostic logging (RDP)** in Settings, under **RDP › Advanced**, writes FreeRDP's log to `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`; **Show in Finder** opens the folder. Attach it to a bug report about an RDP connection.
 
 Passwords, what you type and the text you copy are not in it. The account you are signed in with, and the codes that resume a session without the password, are cut out; logs from 0.10.0 and earlier still have them.
 
-The names and addresses of servers are replaced with labels, such as `<server 1>` and `<private IPv4 1>`, and so are the names of copied files, shared folders and sound outputs: `<file 1>`, `<folder 1>`, `<sound output 1>`. The same name has the same label until the app quits, so the log can still be followed. The path of your home folder becomes `~`. Two switches in Settings, under **RDP › Advanced**, put the names back: **Hide server names and addresses in the log** and **Hide file and folder names in the log**. What is already in the log stays as it was written.
+The names and addresses of servers are replaced with labels, such as `<server 1>` and `<private IPv4 1>`, and so are the names of copied files, shared folders and sound outputs: `<file 1>`, `<folder 1>`, `<sound output 1>`. The same name has the same label until the app quits, so the log can still be followed. The path of your home folder becomes `~`. Two switches below it in Settings put the names back: **Hide server names and addresses in the log** and **Hide file and folder names in the log**. They can be changed only while the logging is on. What is already in the log stays as it was written.
 
 Look through the log before you post it all the same: a name can still be in a message the app does not know.
 

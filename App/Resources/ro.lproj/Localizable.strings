@@ -651,6 +651,6 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.RDPNewerGraphics" = "Permite modurile grafice mai noi, 10 - 10.7 (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Oprit: serverul foloseste modul grafic 8 sau 8.1. Pornit: poate alege si unul dintre cele mai noi, care aduc H.264 cu toate culorile (AVC444). Daca imaginea unei sesiuni se strica, incearca invers. Se aplica sesiunilor deschise de acum incolo.";
 "Settings.RDPLogHideServers" = "Ascunde numele si adresele serverelor in log (RDP)";
-"Settings.RDPLogHideServersNote" = "Pentru logul de diagnostic, pe care il pornesti din Avansat, ultima pagina. In el apare atunci <server 1> sau <private IPv4 1>, cu acelasi numar pentru acelasi server pana inchizi aplicatia. Contul si parolele tale raman oricum pe dinafara.";
+"Settings.RDPLogHideServersNote" = "In locul lor apare in log <server 1> sau <private IPv4 1>, cu acelasi numar pentru acelasi server pana inchizi aplicatia. Contul si parolele tale raman oricum pe dinafara.";
 "Settings.RDPLogHideFiles" = "Ascunde numele fisierelor si folderelor in log (RDP)";
 "Settings.RDPLogHideFilesNote" = "Fisierele copiate, folderul partajat si iesirea de sunet devin <file 1>, <folder 1> si <sound output 1>, iar calea folderului tau home devine ~.";

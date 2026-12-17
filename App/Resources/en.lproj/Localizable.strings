@@ -649,6 +649,6 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.RDPNewerGraphics" = "Allow the newer graphics modes, 10 to 10.7 (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Off: the server uses graphics mode 8 or 8.1. On: it may also pick one of the newer ones, which bring H.264 in full color (AVC444). If the picture of a session breaks up, try it the other way. Applies to sessions opened afterwards.";
 "Settings.RDPLogHideServers" = "Hide server names and addresses in the log (RDP)";
-"Settings.RDPLogHideServersNote" = "For the diagnostic log, which you turn on in Advanced, the last page. It then says <server 1> or <private IPv4 1>, with the same number for the same server until the app quits. Your account and passwords are left out either way.";
+"Settings.RDPLogHideServersNote" = "The log has <server 1> or <private IPv4 1> in their place, with the same number for the same server until the app quits. Your account and passwords are left out either way.";
 "Settings.RDPLogHideFiles" = "Hide file and folder names in the log (RDP)";
 "Settings.RDPLogHideFilesNote" = "Copied files, the shared folder and the sound output become <file 1>, <folder 1> and <sound output 1>, and the path of your home folder becomes ~.";
