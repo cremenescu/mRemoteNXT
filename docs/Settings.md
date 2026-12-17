@@ -103,11 +103,19 @@
 | Hide server names and addresses in the log (RDP) | on | The log has `<server 1>` or `<private IPv4 1>` in their place. Can be changed only while the logging is on, and keeps its value when it is off. |
 | Hide file and folder names in the log (RDP) | on | The same for copied files, shared folders, sound outputs and the path of your home folder. |
 
-## VNC: Clipboard
+## VNC
+
+### Clipboard
 
 | Setting | Default | What it does |
 |---|---|---|
 | Share the clipboard with VNC sessions | on | Text only. |
+
+### Advanced
+
+| Setting | Default | What it does |
+|---|---|---|
+| Diagnostic logging (VNC) | off | Writes `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log`. See [VNC](VNC.md#logging). |
 
 ## External tools
 

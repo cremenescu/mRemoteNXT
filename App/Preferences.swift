@@ -190,6 +190,13 @@ final class Preferences: ObservableObject {
             Preferences.applyDiagnosticLogging(diagnosticLogging)
         }
     }
+    /// The same for VNC, on its own: LibVNCClient's messages, in mRemoteNXT-VNC.log next to it.
+    @Published var vncDiagnosticLogging: Bool = false {
+        didSet {
+            UserDefaults.standard.set(vncDiagnosticLogging, forKey: "vncDiagnosticLogging")
+            Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
+        }
+    }
     @Published var externalTools: [ExternalTool] = [] {
         didSet { saveTools() }
     }
@@ -245,11 +252,13 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "autosaveMinutes") as? Int { autosaveMinutes = v }
         if let v = d.object(forKey: "backupKeepCount") as? Int { backupKeepCount = v }
         if let v = d.object(forKey: "diagnosticLogging") as? Bool { diagnosticLogging = v }
+        if let v = d.object(forKey: "vncDiagnosticLogging") as? Bool { vncDiagnosticLogging = v }
         if let v = d.object(forKey: "settingsFolderEnabled") as? Bool { settingsFolderEnabled = v }
         if let v = d.string(forKey: "settingsFolderPath") { settingsFolderPath = v }
         if let v = d.string(forKey: "connectionsFolderPath") { connectionsFolderPath = v }
         RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
         Preferences.applyDiagnosticLogging(diagnosticLogging)
+        Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
         loadTools()
     }
 
@@ -262,11 +271,17 @@ final class Preferences: ObservableObject {
     }
 
     static func applyDiagnosticLogging(_ on: Bool) {
-        if on {
-            try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
-        }
+        if on { createLogDirectory() }
         RDPClient.setDiagnosticLogging(on, directory: logDirectory.path)
+    }
+
+    static func applyVNCDiagnosticLogging(_ on: Bool) {
+        if on { createLogDirectory() }
         VNCClient.setDiagnosticLogging(on, directory: logDirectory.path)
+    }
+
+    private static func createLogDirectory() {
+        try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
     }
 
     // MARK: - External tools

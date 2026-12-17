@@ -950,6 +950,75 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertEqualObjects(received, [NSData dataWithBytes:expected length:sizeof expected - 1]);
 }
 
+/// Everything the library writes into the diagnostic log during a session with a password,
+/// keys and the clipboard both ways. The log is asked for in public issues, and docs/VNC.md
+/// says what is in it: of these, only the name the server gives itself. An update of the
+/// library that writes anything else fails here.
+- (void)testTheLogHasTheServersNameAndNothingElseOfTheSession {
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:dir
+                                          withIntermediateDirectories:YES
+                                                           attributes:nil
+                                                                error:NULL]);
+    [self addTeardownBlock:^{
+        vnccore_set_diagnostic_logging(false, NULL);
+        [NSFileManager.defaultManager removeItemAtPath:dir error:NULL];
+    }];
+    vnccore_set_diagnostic_logging(true, dir.fileSystemRepresentation);
+    [self serve:^(FakeVNC *s) {
+        char version[13];
+        uint8_t chosen = 0, response[16];
+        const uint8_t types[] = { 2 }, challenge[16] = { 0 };
+        FakeVNCMessage m;
+        if (!fakevnc_version(s, "RFB 003.008\n", version) || !fakevnc_offer(s, types, 1, &chosen)) return;
+        if (!fakevnc_send(s, challenge, 16) || !fakevnc_recv(s, response, 16)) return;
+        if (!fakevnc_security_result(s, true, NULL) || !fakevnc_init(s, 32, 32, "invented-server", NULL)) return;
+        if (!fakevnc_next_of_type(s, FAKEVNC_CUT_TEXT, &m)) return;
+        static const char copied[] = "copied there";
+        if (!fakevnc_send_cut_text(s, copied, sizeof copied - 1)) return;
+        fakevnc_wait_for_close(s, 30);
+    }];
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "invented-user";
+        cfg->password = "invented-password";
+    }];
+    XCTAssertTrue([self waitForConnected]);
+    for (const char *c = "typed"; *c; c++) {
+        vnccore_key(_core, (uint32_t)*c, true);
+        vnccore_key(_core, (uint32_t)*c, false);
+    }
+    vnccore_clipboard(_core, "copied here");
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->clipboard.count > 0; } seconds:10]);
+    vnccore_set_diagnostic_logging(false, NULL);
+    [self closeCleanly];   // the library has a line for it, which comes after the log is closed
+
+    // The RDP log is another switch, and another file.
+    XCTAssertEqualObjects([NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:NULL],
+                          @[ @"mRemoteNXT-VNC.log" ]);
+    NSString *log = [NSString stringWithContentsOfFile:[dir stringByAppendingPathComponent:@"mRemoteNXT-VNC.log"]
+                                              encoding:NSUTF8StringEncoding
+                                                 error:NULL];
+    NSMutableArray<NSString *> *messages = [NSMutableArray array];
+    for (NSString *line in [log componentsSeparatedByString:@"\n"]) {
+        NSRange prefix = [line rangeOfString:@"] "];   // the time and the thread
+        if (prefix.length) [messages addObject:[line substringFromIndex:NSMaxRange(prefix)]];
+    }
+    XCTAssertEqualObjects(messages, (@[
+        @"VNC server supports protocol version 3.8 (viewer 3.8)",
+        @"We have 1 security types to read",
+        @"0) Received security type 2",
+        @"Selecting security type 2 (0/1 in the list)",
+        @"Selected Security Scheme 2",
+        @"VNC authentication succeeded",
+        @"Desktop name \"invented-server\"",
+        @"Connected to VNC server, using protocol version 3.8",
+        @"VNC server default format:",
+        @"  32 bits per pixel.",
+        @"  Least significant byte first in each pixel.",
+        @"  TRUE colour: max red 255 green 255 blue 255, shift red 16 green 8 blue 0",
+    ]));
+}
+
 - (void)testEightBitColourIsShownThroughTheBGR233Table {
     enum { W = 4, H = 2 };
     static const uint32_t colours[W * H] = { 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF,

@@ -58,6 +58,7 @@
 "Settings.Page.RDPCertificates" = "Certificate RDP";
 "Settings.Page.RDPAdvanced" = "RDP avansat";
 "Settings.Page.VNCClipboard" = "Clipboard VNC";
+"Settings.Page.VNCAdvanced" = "VNC avansat";
 "Settings.UIFontSize" = "Marime text interfata: %d";
 "Settings.TerminalFontSize" = "Marime text terminal: %d";
 "Settings.TerminalTheme" = "Tema terminal";
@@ -407,6 +408,8 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V si celelalte ajung la calculatorul de la distanta ca Ctrl+C si Ctrl+V. Cu o singura tasta aleasa, cealalta tasta Command ramane a Mac-ului si nu scrie nimic in sesiune. Ctrl+Option+Delete trimite Ctrl+Alt+Del. Spre un Mac prin VNC, Command ramane Command.";
 "Settings.VNCClipboard" = "Clipboard comun cu sesiunile VNC (text)";
 "Settings.VNCClipboardNote" = "Textul copiat pe Mac ajunge la serverul tabului VNC de pe ecran, iar textul copiat acolo vine inapoi pe Mac. Pentru toate conexiunile VNC; fisierele si imaginile nu trec.";
+"Settings.VNCDiagnosticLogging" = "Log de diagnostic (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "Scrie in ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log. In el apare numele pe care si-l da fiecare server, uneori cu adresa lui sau cu contul tau.";
 "Editor.Gateway" = "Remote Desktop Gateway";
 "Editor.Field.GatewayUsage" = "Folosire";
 "Editor.Gateway.Never" = "Niciodata";

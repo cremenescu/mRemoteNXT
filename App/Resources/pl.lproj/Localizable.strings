@@ -64,6 +64,7 @@
 "Settings.Page.RDPCertificates" = "Certyfikaty RDP";
 "Settings.Page.RDPAdvanced" = "Zaawansowane RDP";
 "Settings.Page.VNCClipboard" = "Schowek VNC";
+"Settings.Page.VNCAdvanced" = "Zaawansowane VNC";
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
 "Settings.TerminalTheme" = "Motyw terminala";
@@ -356,6 +357,7 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V i podobne docierają do zdalnego komputera jako Ctrl+C i Ctrl+V. Przy jednym wybranym klawiszu drugi Command zostaje przy Macu i nic nie wpisuje w sesji. Ctrl+Option+Delete wysyła Ctrl+Alt+Del. Do Maca przez VNC Command pozostaje Command.";
 "Settings.VNCClipboard" = "Wspólny schowek z sesjami VNC (tekst)";
 "Settings.VNCClipboardNote" = "Tekst skopiowany na Macu trafia do serwera widocznej karty VNC, a tekst skopiowany tam wraca na Maca. Dla wszystkich połączeń VNC; pliki i obrazy nie są przenoszone.";
+"Settings.VNCDiagnosticLogging" = "Dziennik diagnostyczny (VNC)";
 "Editor.Gateway" = "Brama usług pulpitu zdalnego";
 "Editor.Field.GatewayUsage" = "Użycie";
 "Editor.Gateway.Never" = "Nigdy";

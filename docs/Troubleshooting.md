@@ -22,6 +22,8 @@
 
 **The connection does not open and the tab mentions a proxy.** VNC through a proxy is not supported yet.
 
+**The connection fails and I need details.** Turn on **Diagnostic logging (VNC)** in Settings, under **VNC › Advanced**, connect again, and attach `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log` to the issue. Servers are named in it, so look through it first. [VNC](VNC.md#logging) says what is left out.
+
 ## SSH and Telnet
 
 **A Telnet tab says telnet was not found.** macOS no longer includes it. Install it with `brew install telnet`, then reconnect the tab.

@@ -65,6 +65,7 @@
 "Settings.Page.RDPCertificates" = "RDP certificates";
 "Settings.Page.RDPAdvanced" = "RDP advanced";
 "Settings.Page.VNCClipboard" = "VNC clipboard";
+"Settings.Page.VNCAdvanced" = "VNC advanced";
 "Settings.UIFontSize" = "UI font size: %d";
 "Settings.TerminalFontSize" = "Terminal font size: %d";
 "Settings.TerminalTheme" = "Terminal theme";
@@ -405,6 +406,8 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V and the like reach the remote computer as Ctrl+C and Ctrl+V. With only one key chosen, the other Command key stays with the Mac and types nothing in the session. Ctrl+Option+Delete sends Ctrl+Alt+Del. Toward a Mac over VNC, Command stays Command.";
 "Settings.VNCClipboard" = "Share the clipboard with VNC sessions (text)";
 "Settings.VNCClipboardNote" = "Text copied on the Mac goes to the server of the VNC tab on screen, and text copied there comes back to the Mac. For every VNC connection; files and images are not shared.";
+"Settings.VNCDiagnosticLogging" = "Diagnostic logging (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "Writes to ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log. Each server's own name is in it, sometimes with its address or your account.";
 "Editor.Gateway" = "Remote Desktop Gateway";
 "Editor.Field.GatewayUsage" = "Use";
 "Editor.Gateway.Never" = "Never";

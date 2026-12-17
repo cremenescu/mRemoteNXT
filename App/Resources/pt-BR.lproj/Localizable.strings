@@ -64,6 +64,7 @@
 "Settings.Page.RDPCertificates" = "Certificados RDP";
 "Settings.Page.RDPAdvanced" = "RDP avançado";
 "Settings.Page.VNCClipboard" = "Área de transferência VNC";
+"Settings.Page.VNCAdvanced" = "VNC avançado";
 "Settings.UIFontSize" = "Tamanho da fonte da interface: %d";
 "Settings.TerminalFontSize" = "Tamanho da fonte do terminal: %d";
 "Settings.TerminalTheme" = "Tema do terminal";
@@ -356,6 +357,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V e afins chegam ao computador remoto como Ctrl+C e Ctrl+V. Com só uma tecla escolhida, a outra tecla Command fica com o Mac e não digita nada na sessão. Ctrl+Option+Delete envia Ctrl+Alt+Del. Para um Mac via VNC, Command continua Command.";
 "Settings.VNCClipboard" = "Compartilhar a área de transferência com sessões VNC (texto)";
 "Settings.VNCClipboardNote" = "O texto copiado no Mac vai para o servidor da aba VNC na tela, e o texto copiado lá volta para o Mac. Para todas as conexões VNC; arquivos e imagens não passam.";
+"Settings.VNCDiagnosticLogging" = "Registro de diagnóstico (VNC)";
 "Editor.Gateway" = "Gateway de Área de Trabalho Remota";
 "Editor.Field.GatewayUsage" = "Uso";
 "Editor.Gateway.Never" = "Nunca";

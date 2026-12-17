@@ -64,6 +64,7 @@
 "Settings.Page.RDPCertificates" = "Certifikáty RDP";
 "Settings.Page.RDPAdvanced" = "Pokročilé RDP";
 "Settings.Page.VNCClipboard" = "Schránka VNC";
+"Settings.Page.VNCAdvanced" = "Pokročilé VNC";
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
 "Settings.TerminalTheme" = "Motiv terminálu";
@@ -359,6 +360,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V a podobné dorazí na vzdálený počítač jako Ctrl+C a Ctrl+V. Když je vybraná jen jedna klávesa, druhý Command zůstane Macu a v relaci nic nepíše. Ctrl+Option+Delete pošle Ctrl+Alt+Del. Vůči Macu přes VNC zůstává Command Commandem.";
 "Settings.VNCClipboard" = "Sdílet schránku s relacemi VNC (text)";
 "Settings.VNCClipboardNote" = "Text zkopírovaný na Macu jde na server karty VNC na obrazovce a text zkopírovaný tam se vrací na Mac. Pro všechna připojení VNC; soubory a obrázky se nesdílejí.";
+"Settings.VNCDiagnosticLogging" = "Diagnostické logování (VNC)";
 "Editor.Gateway" = "Brána vzdálené plochy";
 "Editor.Field.GatewayUsage" = "Použití";
 "Editor.Gateway.Never" = "Nikdy";
