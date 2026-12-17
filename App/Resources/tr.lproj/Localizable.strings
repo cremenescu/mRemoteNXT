@@ -62,6 +62,7 @@
 "Settings.Page.RDPKeyboard" = "RDP klavyesi";
 "Settings.Page.RDPDisconnect" = "RDP bağlantısının kesilmesi";
 "Settings.Page.RDPCertificates" = "RDP sertifikaları";
+"Settings.Page.RDPAdvanced" = "Gelişmiş RDP";
 "Settings.Page.VNCClipboard" = "VNC panosu";
 "Settings.UIFontSize" = "Arayüz font boyutu: %d";
 "Settings.TerminalFontSize" = "Terminal font boyutu: %d";

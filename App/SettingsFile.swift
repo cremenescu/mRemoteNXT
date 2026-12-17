@@ -260,6 +260,9 @@ enum SettingsFileTable {
              ("strict", t("Settings.CertPolicy.Strict")),
              ("acceptAll", t("Settings.CertPolicy.AcceptAll"))]
         },
+        .toggle("RDPAdvanced", "NewerGraphics", .rdpAdvanced, "Settings.RDPNewerGraphics", \.rdpNewerGraphics),
+        .toggle("RDPAdvanced", "LogHideServers", .rdpAdvanced, "Settings.RDPLogHideServers", \.rdpLogHideServers),
+        .toggle("RDPAdvanced", "LogHideFiles", .rdpAdvanced, "Settings.RDPLogHideFiles", \.rdpLogHideFiles),
         .toggle("VNCClipboard", "Clipboard", .vncClipboard, "Settings.VNCClipboard", \.vncClipboard),
         .toggle("Advanced", "DiagnosticLogging", .advanced, "Settings.DiagnosticLogging", \.diagnosticLogging),
     ] }

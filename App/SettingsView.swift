@@ -24,7 +24,7 @@ struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
         case general, appearance, keyboard, saving, passwords
         case terminal
-        case rdpDisplay, rdpKeyboard, rdpLocal, rdpDisconnect, rdpCerts
+        case rdpDisplay, rdpKeyboard, rdpLocal, rdpDisconnect, rdpCerts, rdpAdvanced
         case vncClipboard
         case tools, advanced
         var id: String { rawValue }
@@ -43,7 +43,7 @@ struct SettingsView: View {
             case .rdpCerts: return "checkmark.shield.fill"
             case .vncClipboard: return "clipboard.fill"
             case .tools: return "wrench.and.screwdriver.fill"
-            case .advanced: return "slider.horizontal.3"
+            case .advanced, .rdpAdvanced: return "slider.horizontal.3"
             }
         }
 
@@ -52,7 +52,7 @@ struct SettingsView: View {
             switch self {
             case .general, .tools: return Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
             case .appearance, .rdpCerts: return Color(red: 0x00 / 255, green: 0x7A / 255, blue: 0xFF / 255)
-            case .keyboard, .rdpKeyboard, .advanced: return Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
+            case .keyboard, .rdpKeyboard, .advanced, .rdpAdvanced: return Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
             case .saving: return Color(red: 0x30 / 255, green: 0xB0 / 255, blue: 0xC7 / 255)
             case .passwords: return Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
             case .terminal: return Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255)
@@ -78,7 +78,7 @@ struct SettingsView: View {
             case .rdpCerts: return t("Settings.Page.Certificates")
             case .vncClipboard: return t("Settings.Page.Clipboard")
             case .tools: return t("Settings.Tools")
-            case .advanced: return t("Editor.Category.Advanced")
+            case .advanced, .rdpAdvanced: return t("Editor.Category.Advanced")
             }
         }
 
@@ -90,6 +90,7 @@ struct SettingsView: View {
             case .rdpLocal: return t("Editor.Page.RDPLocalResources")
             case .rdpDisconnect: return t("Settings.Page.RDPDisconnect")
             case .rdpCerts: return t("Settings.Page.RDPCertificates")
+            case .rdpAdvanced: return t("Settings.Page.RDPAdvanced")
             case .vncClipboard: return t("Settings.Page.VNCClipboard")
             default: return label
             }
@@ -107,6 +108,7 @@ struct SettingsView: View {
         .page(.general), .page(.appearance), .page(.keyboard), .page(.saving), .page(.passwords),
         .heading("SSH · Telnet"), .page(.terminal),
         .heading("RDP"), .page(.rdpDisplay), .page(.rdpKeyboard), .page(.rdpLocal), .page(.rdpDisconnect), .page(.rdpCerts),
+        .page(.rdpAdvanced),
         .heading("VNC"), .page(.vncClipboard),
         .gap, .page(.tools), .page(.advanced),
     ]
@@ -199,6 +201,7 @@ struct SettingsView: View {
                 case .rdpLocal: rdpLocalPage
                 case .rdpDisconnect: rdpDisconnectPage
                 case .rdpCerts: rdpCertsPage
+                case .rdpAdvanced: rdpAdvancedPage
                 case .vncClipboard: vncClipboardPage
                 case .tools: toolsPage
                 case .advanced: advancedPage
@@ -451,6 +454,22 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             RememberedCertificatesRow()
+        }
+    }
+
+    @ViewBuilder private var rdpAdvancedPage: some View {
+        Section {
+            noted(t("Settings.RDPNewerGraphicsNote")) {
+                Toggle(t("Settings.RDPNewerGraphics"), isOn: $prefs.rdpNewerGraphics)
+            }
+        }
+        Section {
+            noted(t("Settings.RDPLogHideServersNote")) {
+                Toggle(t("Settings.RDPLogHideServers"), isOn: $prefs.rdpLogHideServers)
+            }
+            noted(t("Settings.RDPLogHideFilesNote")) {
+                Toggle(t("Settings.RDPLogHideFiles"), isOn: $prefs.rdpLogHideFiles)
+            }
         }
     }
 

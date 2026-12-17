@@ -81,6 +81,25 @@ final class Preferences: ObservableObject {
     @Published var rdpOptimizeForRetina: Bool = true {
         didSet { UserDefaults.standard.set(rdpOptimizeForRetina, forKey: "rdpOptimizeForRetina") }
     }
+    /// The newer versions of the RDP graphics pipeline, 10 to 10.7, for the server to pick from
+    /// as well. Off (the default) it picks 8 or 8.1, as up to 0.10.0. Read at connect time.
+    @Published var rdpNewerGraphics: Bool = false {
+        didSet { UserDefaults.standard.set(rdpNewerGraphics, forKey: "rdpNewerGraphics") }
+    }
+    /// What the diagnostic log leaves out, a numbered label in its place: the names and
+    /// addresses of servers, and the names of files, folders and sound outputs.
+    @Published var rdpLogHideServers: Bool = true {
+        didSet {
+            UserDefaults.standard.set(rdpLogHideServers, forKey: "rdpLogHideServers")
+            RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
+        }
+    }
+    @Published var rdpLogHideFiles: Bool = true {
+        didSet {
+            UserDefaults.standard.set(rdpLogHideFiles, forKey: "rdpLogHideFiles")
+            RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
+        }
+    }
     /// What to do with an RDP certificate macOS does not trust: "ask" (default), "strict"
     /// or "acceptAll" (no checking, the behaviour up to 0.10.0). See RDPCertificateTrust.
     /// (Named without "cert": CodeQL takes any such name for a certificate and flags storing
@@ -209,6 +228,9 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "reopenSwitchesToTab") as? Bool { reopenSwitchesToTab = v }
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
         if let v = d.string(forKey: "rdpServerVerification") { rdpServerVerification = v }
+        if let v = d.object(forKey: "rdpNewerGraphics") as? Bool { rdpNewerGraphics = v }
+        if let v = d.object(forKey: "rdpLogHideServers") as? Bool { rdpLogHideServers = v }
+        if let v = d.object(forKey: "rdpLogHideFiles") as? Bool { rdpLogHideFiles = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
         if let v = d.string(forKey: "rdpCommandAsCtrl"), let c = CommandAsCtrl(rawValue: v) { rdpCommandAsCtrl = c }
         if let v = d.object(forKey: "vncClipboard") as? Bool { vncClipboard = v }
@@ -226,6 +248,7 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "settingsFolderEnabled") as? Bool { settingsFolderEnabled = v }
         if let v = d.string(forKey: "settingsFolderPath") { settingsFolderPath = v }
         if let v = d.string(forKey: "connectionsFolderPath") { connectionsFolderPath = v }
+        RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
         Preferences.applyDiagnosticLogging(diagnosticLogging)
         loadTools()
     }

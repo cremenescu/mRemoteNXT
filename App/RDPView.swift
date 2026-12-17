@@ -372,6 +372,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         c.delegate = self
         applyGateway(to: c, user: user, domain: domain)
         c.setSound(node.redirectSound)
+        c.setNewerGraphics(UserDefaults.standard.bool(forKey: "rdpNewerGraphics"))
         // Announce the layout before connecting: it travels in the client info PDU, and
         // without it the server resolves key positions through whatever layout the session
         // happens to be configured with.

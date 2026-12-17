@@ -62,6 +62,7 @@
 "Settings.Page.RDPKeyboard" = "Klawiatura RDP";
 "Settings.Page.RDPDisconnect" = "Rozłączenie RDP";
 "Settings.Page.RDPCertificates" = "Certyfikaty RDP";
+"Settings.Page.RDPAdvanced" = "Zaawansowane RDP";
 "Settings.Page.VNCClipboard" = "Schowek VNC";
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
