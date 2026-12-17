@@ -374,6 +374,8 @@ static int rotation_of(uint16_t flags) {
 }
 
 - (void)testTheNewerGraphicsVersionsAreOfferedWhenAskedFor {
+    // Older libraries have nothing newer than 8.1 to offer with the settings the app uses.
+    XCTSkipUnless(rdpprobe_library_is_at_least(3, 34), @"this FreeRDP offers versions 8 and 8.1 only");
     rdpcore_set_newer_graphics(self.core, true);
     uint32_t versions[32] = {0};
     XCTAssertGreaterThan(rdpprobe_graphics_versions(self.core, versions, 32), 2);

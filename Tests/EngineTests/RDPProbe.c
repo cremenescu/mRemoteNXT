@@ -271,6 +271,12 @@ int rdpprobe_graphics_versions(RDPCore *core, uint32_t *out, int max) {
     return count;
 }
 
+bool rdpprobe_library_is_at_least(int major, int minor) {
+    int libraryMajor = 0, libraryMinor = 0;
+    freerdp_get_version(&libraryMajor, &libraryMinor, NULL);
+    return libraryMajor > major || (libraryMajor == major && libraryMinor >= minor);
+}
+
 bool rdpprobe_asks_on_terminal(RDPCore *core) {
     return core->context->instance->AuthenticateEx == client_cli_authenticate_ex;
 }

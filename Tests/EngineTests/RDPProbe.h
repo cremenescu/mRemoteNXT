@@ -60,6 +60,8 @@ bool rdpprobe_dynamic_channel(RDPCore *core, const char *name, char *args, size_
 /// Returns how many the message has, of which at most `max` go to `out`; -1 when the channel
 /// did not open or its first message was something else.
 int rdpprobe_graphics_versions(RDPCore *core, uint32_t *out, int max);
+/// Whether the FreeRDP the tests run with is this version or a later one.
+bool rdpprobe_library_is_at_least(int major, int minor);
 
 /// true when missing credentials would be asked for by FreeRDP's own command-line prompt,
 /// which reads the terminal: a GUI app has none.
