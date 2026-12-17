@@ -27,7 +27,7 @@ file and those disagree, they win.
 | `Sources/MRNGCore` | Everything without a window: the `confCons.xml` parser and serializer, the encryption, `.rdp` files, the Royal TS importer, 1Password references, the VNC settings. |
 | `Sources/mrngprobe` | `swift run mrngprobe file.xml out.xml` reads a file and writes it back, to show what a save would change. |
 | `App` | SwiftUI and AppKit. `MRemoteApp.swift` has the app, the menus and the settings window, `AppModel.swift` the model behind a window, `Localization.swift` `t()` and the language, `TerminalView.swift` SSH, Telnet and SFTP, which run the system's programs in a pseudo-terminal shown by SwiftTerm. |
-| `App/RDP` | The RDP engine on FreeRDP, in C and Objective-C: `RDPCore.c` the session, `RDPSound.c` the sound, `RDPClient.m` the bridge to Swift. |
+| `App/RDP` | The RDP engine on FreeRDP, in C and Objective-C: `RDPCore.c` the session, `RDPSound.c` the sound, `RDPLogPrivacy.c` what the diagnostic log leaves out, `RDPClient.m` the bridge to Swift. |
 | `App/VNC` | The VNC engine on LibVNCClient, laid out the same way. |
 | `App/Resources/<language>.lproj` | The interface text, one folder per language. |
 | `FileProvider` | The extension that shows files copied in an RDP session in the Finder. |
@@ -102,6 +102,11 @@ part: say what is left to try instead of calling the change tested.
   `THREADING_FLAGS_DISABLE_THREADS`: with FreeRDP's thread pool, several sessions decoding at
   once, as when saved sessions are restored together, crashed in the progressive codec. The
   comment there has the details; leave the setting as it is.
+- **Names stay out of the RDP log**, which users attach to public issues. A new log line of the
+  app's own with a server, an account, a file or a folder in it goes into `logMessages` in
+  `RDPLogPrivacy.c`, word for word as it is printed. After an update of FreeRDP,
+  `RDPLogPrivacyTests` fails for every message in that list the library now words differently;
+  messages it did not have before are for you to look for.
 - **A new language** is a folder under `App/Resources` and no code: the app finds the languages
   in its bundle at runtime.
 - **`MutationTests`** feeds damaged `confCons.xml` files, `.rdp` files and `rdp://` links to the

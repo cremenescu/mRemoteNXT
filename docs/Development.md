@@ -10,7 +10,7 @@ How the code is laid out and how a change is checked. To build, see [BUILD.md](.
 | `Sources/MRNGCore` | The Swift package with everything that does not need a window: the `confCons.xml` parser and serializer, the encryption, `.rdp` files, the Royal TS importer, 1Password references, the VNC settings. |
 | `Sources/mrngprobe` | A command line tool that reads a `confCons.xml` through the parser and, given a second path, writes it back through the serializer, so the two files can be compared. |
 | `App` | The app: SwiftUI and AppKit views, the model behind a window (`AppModel.swift`), settings, sessions, the updater. |
-| `App/RDP` | The RDP engine in C and Objective-C on FreeRDP: `RDPCore.c` holds the session, `RDPSound.c` the sound, `RDPClient.m` the bridge to Swift. |
+| `App/RDP` | The RDP engine in C and Objective-C on FreeRDP: `RDPCore.c` holds the session, `RDPSound.c` the sound, `RDPLogPrivacy.c` what the diagnostic log leaves out, `RDPClient.m` the bridge to Swift. |
 | `App/VNC` | The VNC engine on LibVNCClient, laid out the same way. |
 | `FileProvider` | The `RemoteClipboard` extension, which shows files copied in an RDP session to the Finder. |
 | `Vendor/libvncclient` | LibVNCClient, kept as upstream released it and compiled as a static library. |
