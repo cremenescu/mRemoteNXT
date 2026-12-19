@@ -357,7 +357,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 
 /* Terminal: Option as Meta (issue #9 — AltGr layouts) */
 "Settings.OptionAsMeta" = "Foloseste Option ca tasta Meta";
-"Settings.OptionAsMetaNote" = "Dezactivat, Option compune caractere asa cum intentioneaza aranjamentul tau de tastatura — necesar pe aranjamentele unde Option scrie @, [, { si companie. Activat, Option+tasta trimite un prefix ESC, adica ce numesc Emacs si readline Meta. Option+sageata sare peste cuvant in ambele cazuri.";
+"Settings.OptionAsMetaNote" = "Dezactivat, Option compune caractere asa cum intentioneaza aranjamentul tau de tastatura — necesar pe aranjamentele unde Option scrie @, [, { si companie. Activat, Option+tasta trimite un prefix ESC, adica ce numesc Emacs si readline Meta. Dezactivat, Option+sageata sare peste cuvant; activat, se trimite ca Alt+sageata, la fel ca orice alta tasta Meta.";
 
 /* Context menu: move / copy to a folder */
 "Context.MoveTo" = "Muta in";
