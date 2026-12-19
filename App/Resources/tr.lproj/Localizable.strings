@@ -62,7 +62,9 @@
 "Settings.Page.RDPKeyboard" = "RDP klavyesi";
 "Settings.Page.RDPDisconnect" = "RDP bağlantısının kesilmesi";
 "Settings.Page.RDPCertificates" = "RDP sertifikaları";
+"Settings.Page.RDPAdvanced" = "Gelişmiş RDP";
 "Settings.Page.VNCClipboard" = "VNC panosu";
+"Settings.Page.VNCAdvanced" = "Gelişmiş VNC";
 "Settings.UIFontSize" = "Arayüz font boyutu: %d";
 "Settings.TerminalFontSize" = "Terminal font boyutu: %d";
 "Settings.TerminalTheme" = "Terminal teması";
@@ -355,6 +357,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V ve benzerleri uzak bilgisayara Ctrl+C ve Ctrl+V olarak ulaşır. Yalnızca biri seçildiğinde diğer Command tuşu Mac'te kalır ve oturumda hiçbir şey yazmaz. Ctrl+Option+Delete, Ctrl+Alt+Del gönderir. VNC ile bir Mac'e Command, Command olarak kalır.";
 "Settings.VNCClipboard" = "Panoyu VNC oturumlarıyla paylaş (metin)";
 "Settings.VNCClipboardNote" = "Mac'te kopyalanan metin ekrandaki VNC sekmesinin sunucusuna gider, orada kopyalanan metin Mac'e geri gelir. Tüm VNC bağlantıları için; dosyalar ve görüntüler aktarılmaz.";
+"Settings.VNCDiagnosticLogging" = "Tanılama günlük kaydı (VNC)";
 "Editor.Gateway" = "Uzak Masaüstü Ağ Geçidi";
 "Editor.Field.GatewayUsage" = "Kullanım";
 "Editor.Gateway.Never" = "Asla";

@@ -3,10 +3,10 @@
  * See LICENSE for full text.
  */
 
-// A window into the RDP engine for the tests. RDPProbe.c compiles App/RDP/RDPCore.c itself
-// (the test target does not list it), so it can reach what the engine keeps to itself: the
-// settings it hands FreeRDP, the reason table, and the clipboard handlers. Plain C, without
-// FreeRDP's headers, like RDPCore.h: Objective-C and WinPR disagree about IID.
+// A window into the RDP engine for the tests. RDPProbe.c compiles App/RDP/RDPCore.c and
+// App/LogPrivacy.c itself (the test target does not list them), so it can reach what the engine
+// keeps to itself: the settings it hands FreeRDP, the reason table, and the clipboard handlers.
+// Plain C, without FreeRDP's headers, like RDPCore.h: Objective-C and WinPR disagree about IID.
 #ifndef RDPPROBE_H
 #define RDPPROBE_H
 
@@ -55,6 +55,14 @@ bool rdpprobe_drive(RDPCore *core, int index, char *name, size_t nameSize, char 
 bool rdpprobe_static_channel(RDPCore *core, const char *name, char *args, size_t size);
 bool rdpprobe_dynamic_channel(RDPCore *core, const char *name, char *args, size_t size);
 
+/// The versions of the graphics pipeline a server is offered (RDPGFX_CAPVERSION_*), in order,
+/// read from the message FreeRDP's own graphics channel sends when a session opens it.
+/// Returns how many the message has, of which at most `max` go to `out`; -1 when the channel
+/// did not open or its first message was something else.
+int rdpprobe_graphics_versions(RDPCore *core, uint32_t *out, int max);
+/// Whether the FreeRDP the tests run with is this version or a later one.
+bool rdpprobe_library_is_at_least(int major, int minor);
+
 /// true when missing credentials would be asked for by FreeRDP's own command-line prompt,
 /// which reads the terminal: a GUI app has none.
 bool rdpprobe_asks_on_terminal(RDPCore *core);
@@ -83,6 +91,12 @@ void rdpprobe_log(const char *text);
 /// The root logger's level (WLOG_TRACE 0 ... WLOG_OFF 6), so a test can put it back.
 uint32_t rdpprobe_log_level(void);
 void rdpprobe_set_log_level(uint32_t level);
+/// One of the messages the log knows to have a name in them: the printf format, and a letter for
+/// each value in it (LogPrivacy.c says which). false past the last one.
+bool rdpprobe_log_message(int index, const char **format, const char **values);
+/// Both logs, RDP's and VNC's, forget the servers and the numbers they gave: the next name left
+/// out is number 1.
+void rdpprobe_forget_log_names(void);
 
 // MARK: - Why a session ended
 

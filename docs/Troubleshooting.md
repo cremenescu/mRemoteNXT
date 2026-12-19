@@ -12,7 +12,7 @@
 
 **A file copy from Windows fails.** Usually another program in Windows has the file open, such as a database in use, or something else was copied in the meantime. The copy also fails if the session closes or stops answering.
 
-**The connection fails and I need details.** Turn on **Diagnostic logging (RDP)** in Settings, connect again, and attach `~/Library/Logs/mRemoteNXT/mRemoteNXT.log` to the issue.
+**The connection fails and I need details.** Turn on **Diagnostic logging (RDP)** in Settings, under **RDP › Advanced**, connect again, and attach `~/Library/Logs/mRemoteNXT/mRemoteNXT.log` to the issue. The names of servers and files are hidden in it, unless you chose otherwise in Settings, but look through it first all the same. [RDP](RDP.md#logging) says what is left out.
 
 ## VNC
 
@@ -21,6 +21,8 @@
 **A server with TLS is refused.** The Mac does not trust its certificate. Trust the certificate in Keychain Access, or use the server without TLS.
 
 **The connection does not open and the tab mentions a proxy.** VNC through a proxy is not supported yet.
+
+**The connection fails and I need details.** Turn on **Diagnostic logging (VNC)** in Settings, under **VNC › Advanced**, connect again, and attach `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log` to the issue. The names of servers are hidden in it, unless you chose otherwise in Settings, but look through it first all the same. [VNC](VNC.md#logging) says what is left out.
 
 ## SSH and Telnet
 

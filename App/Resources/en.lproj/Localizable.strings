@@ -63,7 +63,9 @@
 "Settings.Page.RDPKeyboard" = "RDP keyboard";
 "Settings.Page.RDPDisconnect" = "RDP disconnect";
 "Settings.Page.RDPCertificates" = "RDP certificates";
+"Settings.Page.RDPAdvanced" = "RDP advanced";
 "Settings.Page.VNCClipboard" = "VNC clipboard";
+"Settings.Page.VNCAdvanced" = "VNC advanced";
 "Settings.UIFontSize" = "UI font size: %d";
 "Settings.TerminalFontSize" = "Terminal font size: %d";
 "Settings.TerminalTheme" = "Terminal theme";
@@ -404,6 +406,10 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V and the like reach the remote computer as Ctrl+C and Ctrl+V. With only one key chosen, the other Command key stays with the Mac and types nothing in the session. Ctrl+Option+Delete sends Ctrl+Alt+Del. Toward a Mac over VNC, Command stays Command.";
 "Settings.VNCClipboard" = "Share the clipboard with VNC sessions (text)";
 "Settings.VNCClipboardNote" = "Text copied on the Mac goes to the server of the VNC tab on screen, and text copied there comes back to the Mac. For every VNC connection; files and images are not shared.";
+"Settings.VNCDiagnosticLogging" = "Diagnostic logging (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "Writes to ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
+"Settings.VNCLogHideServers" = "Hide server names and addresses in the log (VNC)";
+"Settings.VNCLogHideServersNote" = "The log has <server 1> or <private IPv4 1> in their place, with the same number for the same server until the app quits. When this is off, the name a server gives itself can bring the account it runs under into the log. Passwords are left out either way.";
 "Editor.Gateway" = "Remote Desktop Gateway";
 "Editor.Field.GatewayUsage" = "Use";
 "Editor.Gateway.Never" = "Never";
@@ -645,3 +651,9 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Issued to %@ · valid until %@ · trusted %@";
 "Settings.CertOlder" = "Trusted before the details were kept";
+"Settings.RDPNewerGraphics" = "Allow the newer graphics modes, 10 to 10.7 (RDP)";
+"Settings.RDPNewerGraphicsNote" = "Off: the server uses graphics mode 8 or 8.1. On: it may also pick one of the newer ones, which bring H.264 in full color (AVC444). If the picture of a session breaks up, try it the other way. Applies to sessions opened afterwards.";
+"Settings.RDPLogHideServers" = "Hide server names and addresses in the log (RDP)";
+"Settings.RDPLogHideServersNote" = "The log has <server 1> or <private IPv4 1> in their place, with the same number for the same server until the app quits. Your account and passwords are left out either way.";
+"Settings.RDPLogHideFiles" = "Hide file and folder names in the log (RDP)";
+"Settings.RDPLogHideFilesNote" = "Copied files, the shared folder and the sound output become <file 1>, <folder 1> and <sound output 1>, and the path of your home folder becomes ~.";

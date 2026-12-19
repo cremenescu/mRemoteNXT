@@ -8,6 +8,7 @@ rdp:
           - App/RDP/**
           - App/RDPView.swift
           - App/RDPLaunch.swift
+          - App/LogPrivacy.*
           - Tests/EngineTests/RDP*
 
 vnc:
@@ -15,6 +16,7 @@ vnc:
       - any-glob-to-any-file:
           - App/VNC/**
           - App/VNCView.swift
+          - App/LogPrivacy.*
           - Vendor/libvncclient/**
           - Tests/EngineTests/VNC*
 

@@ -4,6 +4,7 @@
  */
 
 #include "RDPCore.h"
+#include "../LogPrivacy.h"
 #include "RDPSound.h"
 // CoreFoundation first: it defines TRUE/FALSE as 1/0 and winpr's wtypes.h only defines
 // its own (true/false) when nothing did — the other order leaves both in play and clang
@@ -210,13 +211,20 @@ static void mrng_log_compress_async(void) {
     dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), stem, mrng_log_compress);
 }
 
+// Writes a message as one line, without its private values (LogPrivacy.c). Returns how long
+// the line came out.
+static int mrng_log_write(FILE *out, const wLogMessage *msg) {
+    int written = fprintf(out, "%s", msg->PrefixString ? msg->PrefixString : "");
+    written += logprivacy_write(LOGPRIVACY_RDP, out, msg->TextString ? msg->TextString : "", msg->FormatString);
+    return written + fprintf(out, "\n");
+}
+
 // WLog calls this for every message, one at a time (it holds the appender's lock meanwhile).
 // It must not log through WLog itself.
 static BOOL mrng_log_message(const wLogMessage *msg) {
     pthread_mutex_lock(&diagLogLock);
     FILE *out = diagLogFile ? diagLogFile : stderr;
-    int written = fprintf(out, "%s%s\n", msg->PrefixString ? msg->PrefixString : "",
-                          msg->TextString ? msg->TextString : "");
+    int written = mrng_log_write(out, msg);
     fflush(out);
     if (diagLogFile && written > 0) {
         diagLogBytes += written;
@@ -1134,6 +1142,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
 
     rdpSettings *s = context->settings;
     freerdp_settings_set_string(s, FreeRDP_ServerHostname, core->host);
+    logprivacy_add_server(core->host);
     freerdp_settings_set_uint32(s, FreeRDP_ServerPort, (UINT32)core->port);
     if (core->keyboardLayout) {
         freerdp_settings_set_uint32(s, FreeRDP_KeyboardLayout, core->keyboardLayout);
@@ -1191,6 +1200,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_bool(s, FreeRDP_GfxProgressive, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxH264, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxAVC444v2, TRUE);
+    rdpcore_set_newer_graphics(core, false);
     freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
     // Ask the server to say why it ends a session (RNS_UD_CS_SUPPORT_ERRINFO_PDU). Windows
     // sends the Set Error Info PDU only to a client that asks (MS-RDPBCGR 2.2.5.1.1); without
@@ -1495,6 +1505,18 @@ void rdpcore_set_keyboard_layout(RDPCore *core, uint32_t klid) {
         freerdp_settings_set_uint32(core->context->settings, FreeRDP_KeyboardLayout, klid);
 }
 
+void rdpcore_set_newer_graphics(RDPCore *core, bool on) {
+    if (!core || !core->context) return;
+    // FreeRDP 3.27.1, in release 0.10.0, offered versions 8 and 8.1 of the pipeline; since
+    // 3.34.0 (its commit 86364ef60) it offers 10 to 10.7 as well, and Windows picks one of those.
+    //
+    // The filter has one bit for each version to leave out, in the order of the library's own
+    // list. That order depends on how the library was built, so the test
+    // testTheServerIsOfferedTheTwoOldestGraphicsVersions reads what really goes out.
+    const UINT32 twoOldest = 0x3;
+    freerdp_settings_set_uint32(core->context->settings, FreeRDP_GfxCapsFilter, on ? 0 : ~twoOldest);
+}
+
 void rdpcore_set_sound(RDPCore *core, int mode) {
     if (!core || !core->context) return;
     rdpSettings *s = core->context->settings;
@@ -1521,6 +1543,7 @@ void rdpcore_set_gateway(RDPCore *core, const char *host, int port, int usage, b
     // Enables the gateway; DETECT also sets GatewayBypassLocal.
     freerdp_set_gateway_usage_method(s, usage == 2 ? TSC_PROXY_MODE_DETECT : TSC_PROXY_MODE_DIRECT);
     freerdp_settings_set_string(s, FreeRDP_GatewayHostname, host);
+    logprivacy_add_server(host);
     freerdp_settings_set_uint32(s, FreeRDP_GatewayPort, port > 0 ? (UINT32)port : 443);
     // HTTPS first — what every current Windows gateway speaks — with RPC over HTTP as the
     // fallback for old ones.

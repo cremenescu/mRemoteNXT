@@ -26,6 +26,16 @@ Scaling and View only can also be changed for the open session from the tab's me
 
 With **Share the clipboard with VNC sessions** on in Settings, text copied on the Mac goes to the VNC tab on screen and text copied there comes back. Only text: files and images are not shared.
 
+## Logging
+
+**Diagnostic logging (VNC)** in Settings, under **VNC › Advanced**, writes LibVNCClient's messages to `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log`; **Show in Finder** opens the folder. Attach it to a bug report about a VNC connection.
+
+The password, what you type, the text you copy and the server's chat are not in it.
+
+The names and addresses of servers are replaced with labels, such as `<server 1>` and `<private IPv4 1>`. That includes the name a server gives itself, which can hold more than the computer's name: UltraVNC adds the server's IP address, TigerVNC the account. The same name has the same label until the app quits, in the [RDP log](RDP.md#logging) too. The path of your home folder becomes `~`. To have the names in the log, turn off **Hide server names and addresses in the log**, below it in Settings. That switch can be changed only while the logging is on. What is already in the log stays as it was written.
+
+Look through the log before you post it all the same: a name can still be in a message the app does not know.
+
 ## Not supported yet
 
 A connection set in mRemoteNG to go through a proxy is not opened; the tab says why.

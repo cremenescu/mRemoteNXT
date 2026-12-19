@@ -4,6 +4,7 @@
  */
 
 #include "VNCCore.h"
+#include "../LogPrivacy.h"
 
 #include <rfb/rfbclient.h>
 #include <openssl/ssl.h>
@@ -34,12 +35,18 @@ static __thread char t_lastErr[512];
 static pthread_mutex_t g_logLock = PTHREAD_MUTEX_INITIALIZER;
 static FILE *g_logFile = NULL;
 
+// Keeps a message for the tab, as much of it as `dest` takes, and writes it into the log without
+// the names in it (LogPrivacy.c). For that the message has to be whole: cut short, it would no
+// longer be the one that format makes.
 static void write_line(char *dest, size_t size, const char *format, va_list ap) {
-    char line[1024];
-    vsnprintf(line, sizeof line, format, ap);
+    char *line = NULL;
+    if (vasprintf(&line, format, ap) < 0) return;
     size_t n = strlen(line);
     while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
-    if (!n) return;
+    if (!n) {
+        free(line);
+        return;
+    }
     snprintf(dest, size, "%s", line);
     pthread_mutex_lock(&g_logLock);
     if (g_logFile) {
@@ -48,10 +55,13 @@ static void write_line(char *dest, size_t size, const char *format, va_list ap) 
         localtime_r(&now, &tm);
         char stamp[32];
         strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M:%S", &tm);
-        fprintf(g_logFile, "%s [%p] %s\n", stamp, (void *)pthread_self(), line);
+        fprintf(g_logFile, "%s [%p] ", stamp, (void *)pthread_self());
+        logprivacy_write(LOGPRIVACY_VNC, g_logFile, line, format);
+        fputc('\n', g_logFile);
         fflush(g_logFile);
     }
     pthread_mutex_unlock(&g_logLock);
+    free(line);
 }
 
 static void vnc_log(const char *format, ...) {
@@ -646,6 +656,7 @@ VNCCore *vnccore_create(const VNCCoreConfig *cfg, VNCCoreCallbacks cb, void *ctx
     VNCCore *c = calloc(1, sizeof *c);
     if (!c) return NULL;
     c->host = dup_or_empty(cfg->host);
+    logprivacy_add_server(c->host);
     c->port = cfg->port > 0 ? cfg->port : 5900;
     c->username = dup_or_empty(cfg->username);
     c->password = dup_or_empty(cfg->password);

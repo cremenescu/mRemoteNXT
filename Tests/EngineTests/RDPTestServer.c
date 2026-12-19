@@ -10,6 +10,8 @@
 #include <freerdp/peer.h>
 #include <freerdp/update.h>
 #include <freerdp/pointer.h>
+#include <freerdp/redirection.h>
+#include <freerdp/session.h>
 #include <freerdp/input.h>
 #include <freerdp/settings.h>
 #include <freerdp/crypto/certificate.h>
@@ -41,7 +43,8 @@
 #define MAX_INPUT 1024
 
 typedef enum {
-    ACT_PAINT = 1, ACT_POINTER, ACT_CACHED_POINTER, ACT_SYSTEM_POINTER, ACT_RESIZE, ACT_END, ACT_HANG_UP,
+    ACT_PAINT = 1, ACT_POINTER, ACT_CACHED_POINTER, ACT_SYSTEM_POINTER, ACT_RESIZE, ACT_SAVE_SESSION,
+    ACT_REDIRECT, ACT_END, ACT_HANG_UP,
 } ActionKind;
 
 typedef struct Session Session;
@@ -53,7 +56,10 @@ typedef struct {
     int cacheIndex, hotX, hotY;
     bool hidden;
     uint32_t errorInfo;
-    const uint8_t *pixels;      // the caller's, valid while it waits
+    const uint8_t *pixels;      // the caller's, valid while it waits, like the three below
+    const char *user, *domain;
+    const uint8_t *cookie;
+    uint32_t sessionId;
     Session *target;
     atomic_int state;           // 0 = not run yet, 1 = sent, -1 = failed
 } Action;
@@ -281,6 +287,29 @@ static bool send_pointer(rdpContext *context, const Action *a) {
     return ok;
 }
 
+static bool send_session_info(rdpContext *context, const Action *a) {
+    char user[128], domain[128];   // the library's struct wants them writable
+    strlcpy(user, a->user, sizeof user);
+    strlcpy(domain, a->domain, sizeof domain);
+    const logon_info who = { .sessionId = a->sessionId, .username = user, .domain = domain };
+    logon_info_ex more = { .haveCookie = TRUE, .LogonId = a->sessionId };
+    memcpy(more.ArcRandomBits, a->cookie, sizeof more.ArcRandomBits);
+    rdpUpdate *update = context->update;
+    return update->SaveSessionInfo(context, INFO_TYPE_LOGON_LONG, &who) &&
+           update->SaveSessionInfo(context, INFO_TYPE_LOGON_EXTENDED_INF, &more);
+}
+
+static bool send_redirection(freerdp_peer *peer, const Action *a) {
+    rdpRedirection *to = redirection_new();
+    // Without an address in it the client comes back to the one it has.
+    const bool ok = to && redirection_set_flags(to, LB_USERNAME | LB_DOMAIN) &&
+                    redirection_set_string_option(to, LB_USERNAME, a->user) &&
+                    redirection_set_string_option(to, LB_DOMAIN, a->domain) &&
+                    peer->SendServerRedirection(peer, to);
+    redirection_free(to);
+    return ok;
+}
+
 // Takes the action waiting for this session, if any, and runs it. Returns true when the
 // session is to end at once (hung up).
 static bool run_pending(Session *session) {
@@ -315,6 +344,12 @@ static bool run_pending(Session *session) {
         ok = freerdp_settings_set_uint32(context->settings, FreeRDP_DesktopWidth, (UINT32)a->width) &&
              freerdp_settings_set_uint32(context->settings, FreeRDP_DesktopHeight, (UINT32)a->height) &&
              context->update->DesktopResize(context);
+        break;
+    case ACT_SAVE_SESSION:
+        ok = send_session_info(context, a);
+        break;
+    case ACT_REDIRECT:
+        ok = send_redirection(session->peer, a);
         break;
     case ACT_END:
         if (a->errorInfo) freerdp_set_error_info(context->rdp, a->errorInfo);
@@ -632,6 +667,18 @@ bool rdptest_system_pointer(RDPTestServer *server, bool hidden) {
 
 bool rdptest_resize(RDPTestServer *server, int width, int height) {
     Action a = { .kind = ACT_RESIZE, .width = width, .height = height };
+    return post(server, &a);
+}
+
+bool rdptest_save_session(RDPTestServer *server, const char *user, const char *domain,
+                          uint32_t sessionId, const uint8_t cookie[16]) {
+    Action a = { .kind = ACT_SAVE_SESSION, .user = user, .domain = domain, .sessionId = sessionId,
+                 .cookie = cookie };
+    return post(server, &a);
+}
+
+bool rdptest_redirect(RDPTestServer *server, const char *user, const char *domain) {
+    Action a = { .kind = ACT_REDIRECT, .user = user, .domain = domain };
     return post(server, &a);
 }
 

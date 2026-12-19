@@ -260,8 +260,13 @@ enum SettingsFileTable {
              ("strict", t("Settings.CertPolicy.Strict")),
              ("acceptAll", t("Settings.CertPolicy.AcceptAll"))]
         },
+        .toggle("RDPAdvanced", "NewerGraphics", .rdpAdvanced, "Settings.RDPNewerGraphics", \.rdpNewerGraphics),
+        .toggle("RDPAdvanced", "DiagnosticLogging", .rdpAdvanced, "Settings.DiagnosticLogging", \.diagnosticLogging),
+        .toggle("RDPAdvanced", "LogHideServers", .rdpAdvanced, "Settings.RDPLogHideServers", \.rdpLogHideServers),
+        .toggle("RDPAdvanced", "LogHideFiles", .rdpAdvanced, "Settings.RDPLogHideFiles", \.rdpLogHideFiles),
         .toggle("VNCClipboard", "Clipboard", .vncClipboard, "Settings.VNCClipboard", \.vncClipboard),
-        .toggle("Advanced", "DiagnosticLogging", .advanced, "Settings.DiagnosticLogging", \.diagnosticLogging),
+        .toggle("VNCAdvanced", "DiagnosticLogging", .vncAdvanced, "Settings.VNCDiagnosticLogging", \.vncDiagnosticLogging),
+        .toggle("VNCAdvanced", "LogHideServers", .vncAdvanced, "Settings.VNCLogHideServers", \.vncLogHideServers),
     ] }
 
     /// The external tools, a Tool element each under ExternalTools.

@@ -56,7 +56,9 @@
 "Settings.Page.RDPKeyboard" = "Tastatura RDP";
 "Settings.Page.RDPDisconnect" = "Deconectare RDP";
 "Settings.Page.RDPCertificates" = "Certificate RDP";
+"Settings.Page.RDPAdvanced" = "RDP avansat";
 "Settings.Page.VNCClipboard" = "Clipboard VNC";
+"Settings.Page.VNCAdvanced" = "VNC avansat";
 "Settings.UIFontSize" = "Marime text interfata: %d";
 "Settings.TerminalFontSize" = "Marime text terminal: %d";
 "Settings.TerminalTheme" = "Tema terminal";
@@ -406,6 +408,10 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.CommandAsCtrlNote" = "⌘C, ⌘V si celelalte ajung la calculatorul de la distanta ca Ctrl+C si Ctrl+V. Cu o singura tasta aleasa, cealalta tasta Command ramane a Mac-ului si nu scrie nimic in sesiune. Ctrl+Option+Delete trimite Ctrl+Alt+Del. Spre un Mac prin VNC, Command ramane Command.";
 "Settings.VNCClipboard" = "Clipboard comun cu sesiunile VNC (text)";
 "Settings.VNCClipboardNote" = "Textul copiat pe Mac ajunge la serverul tabului VNC de pe ecran, iar textul copiat acolo vine inapoi pe Mac. Pentru toate conexiunile VNC; fisierele si imaginile nu trec.";
+"Settings.VNCDiagnosticLogging" = "Log de diagnostic (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "Scrie in ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
+"Settings.VNCLogHideServers" = "Ascunde numele si adresele serverelor in log (VNC)";
+"Settings.VNCLogHideServersNote" = "In locul lor apare in log <server 1> sau <private IPv4 1>, cu acelasi numar pentru acelasi server pana inchizi aplicatia. Cand e oprit, numele pe care si-l da un server poate aduce in log si contul sub care ruleaza. Parolele raman oricum pe dinafara.";
 "Editor.Gateway" = "Remote Desktop Gateway";
 "Editor.Field.GatewayUsage" = "Folosire";
 "Editor.Gateway.Never" = "Niciodata";
@@ -647,3 +653,9 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Emis pentru %@ · valabil pana la %@ · acceptat %@";
 "Settings.CertOlder" = "Acceptat inainte sa se pastreze detaliile";
+"Settings.RDPNewerGraphics" = "Permite modurile grafice mai noi, 10 - 10.7 (RDP)";
+"Settings.RDPNewerGraphicsNote" = "Oprit: serverul foloseste modul grafic 8 sau 8.1. Pornit: poate alege si unul dintre cele mai noi, care aduc H.264 cu toate culorile (AVC444). Daca imaginea unei sesiuni se strica, incearca invers. Se aplica sesiunilor deschise de acum incolo.";
+"Settings.RDPLogHideServers" = "Ascunde numele si adresele serverelor in log (RDP)";
+"Settings.RDPLogHideServersNote" = "In locul lor apare in log <server 1> sau <private IPv4 1>, cu acelasi numar pentru acelasi server pana inchizi aplicatia. Contul si parolele tale raman oricum pe dinafara.";
+"Settings.RDPLogHideFiles" = "Ascunde numele fisierelor si folderelor in log (RDP)";
+"Settings.RDPLogHideFilesNote" = "Fisierele copiate, folderul partajat si iesirea de sunet devin <file 1>, <folder 1> si <sound output 1>, iar calea folderului tau home devine ~.";

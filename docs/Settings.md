@@ -94,21 +94,33 @@
 | RDP certificates | Ask when not trusted | What happens when this Mac does not trust a server's certificate: ask, refuse, or accept it without checking. A certificate the Mac trusts, or one you trusted before, connects without asking. A connection whose Server Authentication is "Don't connect if authentication fails" is never accepted unseen: under Accept all it asks. |
 | Remembered certificates | | The certificates trusted with **Trust and Connect** or **Trust the New Certificate**, one per server and port. **Show…** lists them, each with who it was issued to, until when it is valid, when you trusted it and the start of its SHA-256 fingerprint (all of it on hover). Select some (⌘ and ⇧ as in Finder, ⌘A for all) and press **−** or Delete to forget them; **Forget All** forgets every one. A forgotten certificate asks again at its next connection. |
 
-## VNC: Clipboard
+### Advanced
+
+| Setting | Default | What it does |
+|---|---|---|
+| Allow the newer graphics modes, 10 to 10.7 (RDP) | off | Off, the server draws in graphics mode 8 or 8.1. Applies to sessions opened afterwards. See [RDP](RDP.md#display). |
+| Diagnostic logging (RDP) | off | Writes `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`. See [RDP](RDP.md#logging). |
+| Hide server names and addresses in the log (RDP) | on | The log has `<server 1>` or `<private IPv4 1>` in their place. Can be changed only while the logging is on, and keeps its value when it is off. |
+| Hide file and folder names in the log (RDP) | on | The same for copied files, shared folders, sound outputs and the path of your home folder. |
+
+## VNC
+
+### Clipboard
 
 | Setting | Default | What it does |
 |---|---|---|
 | Share the clipboard with VNC sessions | on | Text only. |
 
-## External tools
-
-The commands that can be run on a connection. See [External tools](External-Tools.md).
-
-## Advanced
+### Advanced
 
 | Setting | Default | What it does |
 |---|---|---|
-| Diagnostic logging (RDP) | off | Writes `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`. |
+| Diagnostic logging (VNC) | off | Writes `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log`. See [VNC](VNC.md#logging). |
+| Hide server names and addresses in the log (VNC) | on | As at RDP, the name a server gives itself included. Can be changed only while this logging is on, and keeps its value when it is off. |
+
+## External tools
+
+The commands that can be run on a connection. See [External tools](External-Tools.md).
 
 ## The settings file
 

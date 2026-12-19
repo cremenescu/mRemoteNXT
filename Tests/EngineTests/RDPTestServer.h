@@ -92,6 +92,13 @@ bool rdptest_cached_pointer(RDPTestServer *server, int cacheIndex);
 bool rdptest_system_pointer(RDPTestServer *server, bool hidden);
 /// Changes the desktop size, as a server does when its resolution changes.
 bool rdptest_resize(RDPTestServer *server, int width, int height);
+/// Says who is logged on and hands out the cookie a dropped session is picked up again with,
+/// as Windows does after the logon (Save Session Info).
+bool rdptest_save_session(RDPTestServer *server, const char *user, const char *domain,
+                          uint32_t sessionId, const uint8_t cookie[16]);
+/// Sends the client on to a server of the farm, which is this one again, with the account to
+/// use there.
+bool rdptest_redirect(RDPTestServer *server, const char *user, const char *domain);
 /// Ends the session as Windows does: Deactivate All, the error info when not 0
 /// (ERRINFO_*), then the disconnect PDU.
 bool rdptest_end(RDPTestServer *server, uint32_t errorInfo);
