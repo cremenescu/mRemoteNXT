@@ -4,7 +4,7 @@
  */
 
 // The RDP engine, compiled here for the tests (see RDPProbe.h). The only change to it is in
-// where its input goes: the three FreeRDP calls that send keys and the mouse are renamed
+// where its input goes: the four FreeRDP calls that send keys and the mouse are renamed
 // below before RDPCore.c is read, so they land in this file first. Everything else is the
 // engine's own code, exactly as the app runs it.
 
@@ -17,14 +17,17 @@
 static BOOL probe_send_mouse(rdpInput *input, UINT16 flags, UINT16 x, UINT16 y);
 static BOOL probe_send_keyboard(rdpInput *input, UINT16 flags, UINT8 code);
 static BOOL probe_send_unicode(rdpInput *input, UINT16 flags, UINT16 code);
+static BOOL probe_send_pause(rdpInput *input);
 
 #define freerdp_input_send_mouse_event probe_send_mouse
 #define freerdp_input_send_keyboard_event probe_send_keyboard
 #define freerdp_input_send_unicode_keyboard_event probe_send_unicode
+#define freerdp_input_send_keyboard_pause_event probe_send_pause
 #include "RDPCore.c"
 #undef freerdp_input_send_mouse_event
 #undef freerdp_input_send_keyboard_event
 #undef freerdp_input_send_unicode_keyboard_event
+#undef freerdp_input_send_keyboard_pause_event
 #include "LogPrivacy.c"
 
 #include "RDPProbe.h"
@@ -71,6 +74,11 @@ static BOOL probe_send_keyboard(rdpInput *input, UINT16 flags, UINT8 code) {
 static BOOL probe_send_unicode(rdpInput *input, UINT16 flags, UINT16 code) {
     if (keep_input((RDPProbeInput){ .kind = RDPPROBE_UNICODE, .flags = flags, .code = code })) return TRUE;
     return freerdp_input_send_unicode_keyboard_event(input, flags, code);
+}
+
+static BOOL probe_send_pause(rdpInput *input) {
+    if (keep_input((RDPProbeInput){ .kind = RDPPROBE_PAUSE })) return TRUE;
+    return freerdp_input_send_keyboard_pause_event(input);
 }
 
 void rdpprobe_record_input(bool on) {

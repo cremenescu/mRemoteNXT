@@ -148,6 +148,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)keyChar:(uint16_t)unicode down:(BOOL)down;
 - (void)keyScancode:(uint8_t)code extended:(BOOL)extended down:(BOOL)down;
 - (void)keySpecial:(NSInteger)key down:(BOOL)down;                 // see RDPKey* below
+/// Pause, press and release together (E1 1D 45). Nothing goes on the key's release.
+- (void)keyPause;
+/// The set-1 scancode of a Mac key from WinPR's table: the low byte is the code, 0x100
+/// marks the E0 prefix, 0 means none.
++ (uint16_t)scancodeForMacKeyCode:(uint16_t)keyCode;
 
 @end
 
