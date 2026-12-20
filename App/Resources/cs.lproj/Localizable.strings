@@ -124,9 +124,9 @@
 "Settings.ImportButton" = "Importovat";
 "Settings.ImportOn" = "Zapnuto";
 "Settings.ImportOff" = "Vypnuto";
-"Settings.ImportTools" = "%d nástrojů";
+"Settings.ImportTools" = "Nástrojů: %d";
 "Settings.ImportToolsOne" = "1 nástroj";
-"Settings.ImportEntries" = "%d záznamů";
+"Settings.ImportEntries" = "Záznamů: %d";
 "Settings.ImportEntriesOne" = "1 záznam";
 "Settings.ImportHistory" = "Historie rychlého připojení";
 "Settings.ImportFailedTitle" = "Nastavení se nepodařilo načíst";
@@ -652,7 +652,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.CertIssued" = "Vydán pro %@ · platný do %@ · přijat %@";
 "Settings.CertOlder" = "Přijat dříve, než se začaly ukládat podrobnosti";
 "Settings.RDPNewerGraphics" = "Povolit novější grafické režimy, 10 až 10.7 (RDP)";
-"Settings.RDPNewerGraphicsNote" = "Vypnuto: server použije grafický režim 8 nebo 8.1. Zapnuto: může zvolit i některý z novějších, které přinášejí H.264 v plných barvách (AVC444). Pokud se obraz relace rozpadá, zkuste opačné nastavení. Platí pro relace otevřené potom.";
+"Settings.RDPNewerGraphicsNote" = "Vypnuto: server použije grafický režim 8 nebo 8.1. Zapnuto: může zvolit i některý z novějších, které přinášejí H.264 v plných barvách (AVC444). Pokud se obraz relace rozpadá, zkuste opačné nastavení. Platí pro relace otevřené po změně.";
 "Settings.RDPLogHideServers" = "Skrýt v logu názvy a adresy serverů (RDP)";
 "Settings.RDPLogHideServersNote" = "Místo nich je v logu <server 1> nebo <private IPv4 1>, se stejným číslem pro stejný server až do ukončení aplikace. Váš účet a hesla se do logu nedostanou v žádném případě.";
 "Settings.RDPLogHideFiles" = "Skrýt v logu názvy souborů a složek (RDP)";
