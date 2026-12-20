@@ -117,9 +117,9 @@
 "Settings.ImportButton" = "Importa";
 "Settings.ImportOn" = "Pornit";
 "Settings.ImportOff" = "Oprit";
-"Settings.ImportTools" = "%d unelte";
+"Settings.ImportTools" = "Unelte: %d";
 "Settings.ImportToolsOne" = "1 unealta";
-"Settings.ImportEntries" = "%d intrari";
+"Settings.ImportEntries" = "Intrari: %d";
 "Settings.ImportEntriesOne" = "1 intrare";
 "Settings.ImportHistory" = "Istoricul Quick Connect";
 "Settings.ImportFailedTitle" = "Setarile nu au putut fi citite";

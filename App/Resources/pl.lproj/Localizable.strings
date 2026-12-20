@@ -124,9 +124,9 @@
 "Settings.ImportButton" = "Importuj";
 "Settings.ImportOn" = "Włączone";
 "Settings.ImportOff" = "Wyłączone";
-"Settings.ImportTools" = "%d narzędzi";
+"Settings.ImportTools" = "Narzędzi: %d";
 "Settings.ImportToolsOne" = "1 narzędzie";
-"Settings.ImportEntries" = "%d wpisów";
+"Settings.ImportEntries" = "Wpisów: %d";
 "Settings.ImportEntriesOne" = "1 wpis";
 "Settings.ImportHistory" = "Historia szybkiego połączenia";
 "Settings.ImportFailedTitle" = "Nie udało się odczytać ustawień";
