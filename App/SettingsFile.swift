@@ -208,12 +208,12 @@ enum SettingsFileTable {
              (.delayed, t("Settings.FullScreenMenuBar.Delayed")),
              (.immersive, t("Settings.FullScreenMenuBar.Immersive"))]
         },
-        .choice("Keyboard", "CommandAsCtrl", .keyboard, "Settings.CommandAsCtrl", \.rdpCommandAsCtrl) {
-            [(.both, t("Settings.CommandAsCtrl.Both")),
-             (.left, t("Settings.CommandAsCtrl.Left")),
-             (.right, t("Settings.CommandAsCtrl.Right"))]
-        },
+        .choice("Keyboard", "LeftCommand", .keyboard, "Settings.LeftCommand", \.rdpLeftCommand) { commandRoles },
+        .choice("Keyboard", "RightCommand", .keyboard, "Settings.RightCommand", \.rdpRightCommand) { commandRoles },
+        .toggle("Keyboard", "LoneCommandStart", .keyboard, "Settings.LoneCommandStart", \.rdpLoneCommandStart),
+        .toggle("Keyboard", "WinOnlyInFullScreen", .keyboard, "Settings.WinOnlyInFullScreen", \.rdpWinOnlyInFullScreen),
         .toggle("Keyboard", "CommandWClosesTab", .keyboard, "Settings.CommandWClosesTab", \.commandWClosesTab),
+        .toggle("Keyboard", "CommandQQuits", .keyboard, "Settings.CommandQQuits", \.commandQQuits),
         // The values are the pickers' in SettingsView.
         .count("Saving", "AutosaveMinutes", .saving, "Settings.Autosave", \.autosaveMinutes, [0, 1, 2, 5, 10, 15, 30]) {
             $0 == 0 ? t("Settings.AutosaveOff") : String(format: t("Settings.AutosaveMinutes"), $0)
@@ -276,6 +276,13 @@ enum SettingsFileTable {
     /// Remembered: the server, the fingerprint, and who the certificate was issued to, when it
     /// was trusted and until when it is valid.
     static var certificates: RDPCertificateTrust.DefaultsStore { .shared }
+
+    /// What the Command key pickers offer, as SettingsView names them.
+    private static var commandRoles: [(CommandKeyRole, String)] {
+        [(.mac, t("Settings.CommandKey.Mac")),
+         (.ctrl, t("Settings.CommandKey.Ctrl")),
+         (.win, t("Settings.CommandKey.Win"))]
+    }
 
     /// Kept out of the file on purpose: they say what this Mac has done, not how it is set up.
     static let leftOut: Set<String> = [
