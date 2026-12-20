@@ -9,6 +9,7 @@ Under **RDP display** in the connection editor:
 - **Resolution**: **Fit to window** follows the tab as it is resized; **Smart size** keeps the tab's size at connect time and scales the picture afterwards; **Full screen**; or a fixed size.
 - **Optimize RDP for Retina** (in [Settings](Settings.md)): on, Windows gets every pixel of a Retina display and scales its interface to match; off, it runs at the size in points, with a quarter of the pixels to send and everything drawn larger.
 - **Scaled RDP image** (Settings): Automatic, Smooth or Sharp pixels, for when the picture is drawn at another size than it arrives in.
+- **Allow the newer graphics modes, 10 to 10.7** (Settings): the server picks the version of the graphics pipeline from those it is offered. Off, that is 8 or 8.1, as in 0.10.0 and earlier; on, it may also pick one of the newer versions, which bring H.264 in full color (AVC444). If the picture of a session breaks up, try it the other way.
 
 mRemoteNG 1.78 opens a fixed size as Smart size, and drops the fixed size when it saves the file.
 
@@ -56,7 +57,13 @@ When the connection drops, the tab reconnects on its own and shows each attempt.
 
 ## Logging
 
-**Diagnostic logging (RDP)** in Settings writes FreeRDP's log to `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`; **Show in Finder** opens the folder. Attach it to a bug report about an RDP connection.
+**Diagnostic logging (RDP)** in Settings, under **RDP › Advanced**, writes FreeRDP's log to `~/Library/Logs/mRemoteNXT/mRemoteNXT.log`; **Show in Finder** opens the folder. Attach it to a bug report about an RDP connection.
+
+Passwords, what you type and the text you copy are not in it. The account you are signed in with, and the codes that resume a session without the password, are cut out; logs from 0.10.0 and earlier still have them.
+
+The names and addresses of servers are replaced with labels, such as `<server 1>` and `<private IPv4 1>`, and so are the names of copied files, shared folders and sound outputs: `<file 1>`, `<folder 1>`, `<sound output 1>`. The same name has the same label until the app quits, so the log can still be followed. The path of your home folder becomes `~`. Two switches below it in Settings put the names back: **Hide server names and addresses in the log** and **Hide file and folder names in the log**. They can be changed only while the logging is on. What is already in the log stays as it was written.
+
+Look through the log before you post it all the same: a name can still be in a message the app does not know.
 
 ## Not supported yet
 

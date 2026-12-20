@@ -62,7 +62,9 @@
 "Settings.Page.RDPKeyboard" = "RDP klavyesi";
 "Settings.Page.RDPDisconnect" = "RDP bağlantısının kesilmesi";
 "Settings.Page.RDPCertificates" = "RDP sertifikaları";
+"Settings.Page.RDPAdvanced" = "Gelişmiş RDP";
 "Settings.Page.VNCClipboard" = "VNC panosu";
+"Settings.Page.VNCAdvanced" = "Gelişmiş VNC";
 "Settings.UIFontSize" = "Arayüz font boyutu: %d";
 "Settings.TerminalFontSize" = "Terminal font boyutu: %d";
 "Settings.TerminalTheme" = "Terminal teması";
@@ -76,7 +78,7 @@
 "Settings.Autosave" = "Değişiklikleri otomatik kaydet";
 "Settings.AutosaveOff" = "Kapalı";
 "Settings.AutosaveMinutes" = "Her %d dk";
-"Settings.AutosaveNote" = "Kaydedilmemiş değişiklikler varken yapılandırmayı kendiliğinden yazar, böylece pencereyi kapatmak veya uygulamadan çıkmak veri kaybına yol açmaz. backups klasöründeki yedek, açılan dosya başına ilk kaydetmeden önce bir kez oluşturulur.";
+"Settings.AutosaveNote" = "Kaydedilmemiş değişiklikler varken yapılandırmayı kendiliğinden yazar, böylece pencereyi kapatmak veya uygulamadan çıkmak veri kaybına yol açmaz.";
 "Settings.BackupKeep" = "Saklanacak yedek kopyalar";
 "Settings.BackupKeepOff" = "Yedekleme";
 "Settings.BackupKeepCount" = "%d kopya";
@@ -350,6 +352,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.OptionSendsAltNote" = "Mac düzeninin Option ile yazdığı @ veya [ gibi karakterler her zaman o karakter olarak ulaşır. Option'ın Windows'a hiç Alt olarak ulaşmasını istemiyorsanız bunu kapatın.";
 "Settings.VNCClipboard" = "Panoyu VNC oturumlarıyla paylaş (metin)";
 "Settings.VNCClipboardNote" = "Mac'te kopyalanan metin ekrandaki VNC sekmesinin sunucusuna gider, orada kopyalanan metin Mac'e geri gelir. Tüm VNC bağlantıları için; dosyalar ve görüntüler aktarılmaz.";
+"Settings.VNCDiagnosticLogging" = "Tanılama günlük kaydı (VNC)";
 "Editor.Gateway" = "Uzak Masaüstü Ağ Geçidi";
 "Editor.Field.GatewayUsage" = "Kullanım";
 "Editor.Gateway.Never" = "Asla";

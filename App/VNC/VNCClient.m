@@ -5,6 +5,7 @@
 
 #import "VNCClient.h"
 #import "VNCCore.h"
+#import "../LogPrivacy.h"
 #import <Security/Security.h>
 
 @interface VNCClient () {
@@ -165,6 +166,12 @@ static void core_onDisconnected(void *ctx, const char *err, const char *reasonKe
 
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory {
     vnccore_set_diagnostic_logging(enabled, directory.fileSystemRepresentation);
+}
+
++ (void)setLogHidesServers:(BOOL)servers {
+    // The only file this log can name is the trust anchors', which is in the home folder: that
+    // one stays out without a switch.
+    logprivacy_set_hidden(LOGPRIVACY_VNC, servers, true);
 }
 
 - (instancetype)initWithHost:(NSString *)host port:(int)port username:(NSString *)username

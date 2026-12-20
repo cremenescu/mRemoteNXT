@@ -24,9 +24,9 @@ struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
         case general, appearance, keyboard, saving, passwords
         case terminal
-        case rdpDisplay, rdpKeyboard, rdpLocal, rdpDisconnect, rdpCerts
-        case vncClipboard
-        case tools, advanced
+        case rdpDisplay, rdpKeyboard, rdpLocal, rdpDisconnect, rdpCerts, rdpAdvanced
+        case vncClipboard, vncAdvanced
+        case tools
         var id: String { rawValue }
 
         var symbol: String {
@@ -43,7 +43,7 @@ struct SettingsView: View {
             case .rdpCerts: return "checkmark.shield.fill"
             case .vncClipboard: return "clipboard.fill"
             case .tools: return "wrench.and.screwdriver.fill"
-            case .advanced: return "slider.horizontal.3"
+            case .rdpAdvanced, .vncAdvanced: return "slider.horizontal.3"
             }
         }
 
@@ -52,7 +52,7 @@ struct SettingsView: View {
             switch self {
             case .general, .tools: return Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
             case .appearance, .rdpCerts: return Color(red: 0x00 / 255, green: 0x7A / 255, blue: 0xFF / 255)
-            case .keyboard, .rdpKeyboard, .advanced: return Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
+            case .keyboard, .rdpKeyboard, .rdpAdvanced, .vncAdvanced: return Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
             case .saving: return Color(red: 0x30 / 255, green: 0xB0 / 255, blue: 0xC7 / 255)
             case .passwords: return Color(red: 0xFF / 255, green: 0x9F / 255, blue: 0x0A / 255)
             case .terminal: return Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255)
@@ -78,7 +78,7 @@ struct SettingsView: View {
             case .rdpCerts: return t("Settings.Page.Certificates")
             case .vncClipboard: return t("Settings.Page.Clipboard")
             case .tools: return t("Settings.Tools")
-            case .advanced: return t("Editor.Category.Advanced")
+            case .rdpAdvanced, .vncAdvanced: return t("Editor.Category.Advanced")
             }
         }
 
@@ -90,7 +90,9 @@ struct SettingsView: View {
             case .rdpLocal: return t("Editor.Page.RDPLocalResources")
             case .rdpDisconnect: return t("Settings.Page.RDPDisconnect")
             case .rdpCerts: return t("Settings.Page.RDPCertificates")
+            case .rdpAdvanced: return t("Settings.Page.RDPAdvanced")
             case .vncClipboard: return t("Settings.Page.VNCClipboard")
+            case .vncAdvanced: return t("Settings.Page.VNCAdvanced")
             default: return label
             }
         }
@@ -107,8 +109,9 @@ struct SettingsView: View {
         .page(.general), .page(.appearance), .page(.keyboard), .page(.saving), .page(.passwords),
         .heading("SSH · Telnet"), .page(.terminal),
         .heading("RDP"), .page(.rdpDisplay), .page(.rdpKeyboard), .page(.rdpLocal), .page(.rdpDisconnect), .page(.rdpCerts),
-        .heading("VNC"), .page(.vncClipboard),
-        .gap, .page(.tools), .page(.advanced),
+        .page(.rdpAdvanced),
+        .heading("VNC"), .page(.vncClipboard), .page(.vncAdvanced),
+        .gap, .page(.tools),
     ]
 
     var body: some View {
@@ -199,9 +202,10 @@ struct SettingsView: View {
                 case .rdpLocal: rdpLocalPage
                 case .rdpDisconnect: rdpDisconnectPage
                 case .rdpCerts: rdpCertsPage
+                case .rdpAdvanced: rdpAdvancedPage
                 case .vncClipboard: vncClipboardPage
+                case .vncAdvanced: vncAdvancedPage
                 case .tools: toolsPage
-                case .advanced: advancedPage
                 }
             }
             .formStyle(.grouped)
@@ -308,6 +312,44 @@ struct SettingsView: View {
                 }
             }
         }
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(t("Settings.SettingsFolderSave"), isOn: settingsFolderSwitch)
+                note(t("Settings.SettingsFolderNote"))
+            }
+            if prefs.settingsFolderEnabled {
+                SettingsFolderRow()
+            }
+        } header: {
+            Text(t("Settings.SettingsFile"))
+        } footer: {
+            note(t("Settings.SettingsFileMenuNote"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        Section {
+            ConnectionsFolderRow()
+        } header: {
+            Text(t("Settings.ConFiles"))
+        }
+    }
+
+    /// On asks for the folder, and the settings are saved there at once (or, when it already
+    /// holds some, once the sheet that asks about them is answered); cancelling leaves the
+    /// switch off.
+    private var settingsFolderSwitch: Binding<Bool> {
+        Binding(
+            get: { prefs.settingsFolderEnabled },
+            set: { on in
+                if on {
+                    // After the click has been handled: the panel is modal. Cancelled, the
+                    // switch the click turned on is drawn off again.
+                    DispatchQueue.main.async {
+                        if !SettingsFileUI.chooseFolder() { prefs.objectWillChange.send() }
+                    }
+                } else {
+                    SettingsFileStore.shared.disable()
+                }
+            })
     }
 
     @ViewBuilder private var passwordsPage: some View {
@@ -430,11 +472,45 @@ struct SettingsView: View {
         }
     }
 
+    @ViewBuilder private var rdpAdvancedPage: some View {
+        Section {
+            noted(t("Settings.RDPNewerGraphicsNote")) {
+                Toggle(t("Settings.RDPNewerGraphics"), isOn: $prefs.rdpNewerGraphics)
+            }
+        }
+        Section {
+            loggingRow(t("Settings.DiagnosticLogging"), isOn: $prefs.diagnosticLogging,
+                       note: t("Settings.DiagnosticLoggingNote"))
+            // They keep their values while there is no log, so the next one hides the same.
+            Group {
+                noted(t("Settings.RDPLogHideServersNote")) {
+                    Toggle(t("Settings.RDPLogHideServers"), isOn: $prefs.rdpLogHideServers)
+                }
+                noted(t("Settings.RDPLogHideFilesNote")) {
+                    Toggle(t("Settings.RDPLogHideFiles"), isOn: $prefs.rdpLogHideFiles)
+                }
+            }
+            .disabled(!prefs.diagnosticLogging)
+        }
+    }
+
     @ViewBuilder private var vncClipboardPage: some View {
         Section {
             noted(t("Settings.VNCClipboardNote")) {
                 Toggle(t("Settings.VNCClipboard"), isOn: $prefs.vncClipboard)
             }
+        }
+    }
+
+    @ViewBuilder private var vncAdvancedPage: some View {
+        Section {
+            loggingRow(t("Settings.VNCDiagnosticLogging"), isOn: $prefs.vncDiagnosticLogging,
+                       note: t("Settings.VNCDiagnosticLoggingNote"))
+            // As at RDP, it keeps its value while there is no log.
+            noted(t("Settings.VNCLogHideServersNote")) {
+                Toggle(t("Settings.VNCLogHideServers"), isOn: $prefs.vncLogHideServers)
+            }
+            .disabled(!prefs.vncDiagnosticLogging)
         }
     }
 
@@ -474,25 +550,6 @@ struct SettingsView: View {
                 prefs.externalTools.append(ExternalTool(name: "New tool", commandLine: ""))
             } label: {
                 Label(t("Settings.ToolAdd"), systemImage: "plus")
-            }
-        }
-    }
-
-    @ViewBuilder private var advancedPage: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle(t("Settings.DiagnosticLogging"), isOn: $prefs.diagnosticLogging)
-                if prefs.diagnosticLogging {
-                    HStack {
-                        note(t("Settings.DiagnosticLoggingNote"))
-                        Spacer()
-                        Button(t("Settings.RevealLog")) {
-                            NSWorkspace.shared.selectFile(
-                                nil, inFileViewerRootedAtPath: Preferences.logDirectory.path)
-                        }
-                        .font(.caption)
-                    }
-                }
             }
         }
     }
@@ -546,6 +603,25 @@ struct SettingsView: View {
             Text(t("Settings.CommandKey.Mac")).tag(CommandKeyRole.mac)
             Text(t("Settings.CommandKey.Ctrl")).tag(CommandKeyRole.ctrl)
             Text(t("Settings.CommandKey.Win")).tag(CommandKeyRole.win)
+        }
+    }
+
+    /// The switch of a diagnostic log. While it is on, the row also says where the log is and
+    /// opens its folder.
+    private func loggingRow(_ label: String, isOn: Binding<Bool>, note text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(label, isOn: isOn)
+            if isOn.wrappedValue {
+                HStack {
+                    note(text)
+                    Spacer()
+                    Button(t("Settings.RevealLog")) {
+                        NSWorkspace.shared.selectFile(
+                            nil, inFileViewerRootedAtPath: Preferences.logDirectory.path)
+                    }
+                    .font(.caption)
+                }
+            }
         }
     }
 

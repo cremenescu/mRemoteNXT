@@ -82,6 +82,25 @@ final class Preferences: ObservableObject {
     @Published var rdpOptimizeForRetina: Bool = true {
         didSet { UserDefaults.standard.set(rdpOptimizeForRetina, forKey: "rdpOptimizeForRetina") }
     }
+    /// The newer versions of the RDP graphics pipeline, 10 to 10.7, for the server to pick from
+    /// as well. Off (the default) it picks 8 or 8.1, as up to 0.10.0. Read at connect time.
+    @Published var rdpNewerGraphics: Bool = false {
+        didSet { UserDefaults.standard.set(rdpNewerGraphics, forKey: "rdpNewerGraphics") }
+    }
+    /// What the diagnostic log leaves out, a numbered label in its place: the names and
+    /// addresses of servers, and the names of files, folders and sound outputs.
+    @Published var rdpLogHideServers: Bool = true {
+        didSet {
+            UserDefaults.standard.set(rdpLogHideServers, forKey: "rdpLogHideServers")
+            RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
+        }
+    }
+    @Published var rdpLogHideFiles: Bool = true {
+        didSet {
+            UserDefaults.standard.set(rdpLogHideFiles, forKey: "rdpLogHideFiles")
+            RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
+        }
+    }
     /// What to do with an RDP certificate macOS does not trust: "ask" (default), "strict"
     /// or "acceptAll" (no checking, the behaviour up to 0.10.0). See RDPCertificateTrust.
     /// (Named without "cert": CodeQL takes any such name for a certificate and flags storing
@@ -196,8 +215,36 @@ final class Preferences: ObservableObject {
             Preferences.applyDiagnosticLogging(diagnosticLogging)
         }
     }
+    /// The same for VNC, on its own: LibVNCClient's messages, in mRemoteNXT-VNC.log next to it.
+    @Published var vncDiagnosticLogging: Bool = false {
+        didSet {
+            UserDefaults.standard.set(vncDiagnosticLogging, forKey: "vncDiagnosticLogging")
+            Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
+        }
+    }
+    /// Whether that log has a numbered label in place of the names and addresses of servers.
+    @Published var vncLogHideServers: Bool = true {
+        didSet {
+            UserDefaults.standard.set(vncLogHideServers, forKey: "vncLogHideServers")
+            VNCClient.setLogHidesServers(vncLogHideServers)
+        }
+    }
     @Published var externalTools: [ExternalTool] = [] {
         didSet { saveTools() }
+    }
+    /// Whether these settings are also saved to a folder, and to which one (see
+    /// SettingsFileStore). Both are where the file is, so neither goes in the file itself.
+    @Published var settingsFolderEnabled: Bool = false {
+        didSet { UserDefaults.standard.set(settingsFolderEnabled, forKey: "settingsFolderEnabled") }
+    }
+    @Published var settingsFolderPath: String = "" {
+        didSet { UserDefaults.standard.set(settingsFolderPath, forKey: "settingsFolderPath") }
+    }
+    /// Settings › Saving › Connection files: the folder the configuration in the front window
+    /// was moved to, and where New configuration... and Open confCons.xml... start. Empty =
+    /// none chosen (see ConnectionsFolder).
+    @Published var connectionsFolderPath: String = "" {
+        didSet { UserDefaults.standard.set(connectionsFolderPath, forKey: "connectionsFolderPath") }
     }
 
     private init() {
@@ -220,6 +267,9 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "reopenSwitchesToTab") as? Bool { reopenSwitchesToTab = v }
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
         if let v = d.string(forKey: "rdpServerVerification") { rdpServerVerification = v }
+        if let v = d.object(forKey: "rdpNewerGraphics") as? Bool { rdpNewerGraphics = v }
+        if let v = d.object(forKey: "rdpLogHideServers") as? Bool { rdpLogHideServers = v }
+        if let v = d.object(forKey: "rdpLogHideFiles") as? Bool { rdpLogHideFiles = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
         let roles = CommandKeySettings.roles(left: d.string(forKey: "rdpLeftCommand"),
                                              right: d.string(forKey: "rdpRightCommand"),
@@ -242,7 +292,15 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "autosaveMinutes") as? Int { autosaveMinutes = v }
         if let v = d.object(forKey: "backupKeepCount") as? Int { backupKeepCount = v }
         if let v = d.object(forKey: "diagnosticLogging") as? Bool { diagnosticLogging = v }
+        if let v = d.object(forKey: "vncDiagnosticLogging") as? Bool { vncDiagnosticLogging = v }
+        if let v = d.object(forKey: "vncLogHideServers") as? Bool { vncLogHideServers = v }
+        if let v = d.object(forKey: "settingsFolderEnabled") as? Bool { settingsFolderEnabled = v }
+        if let v = d.string(forKey: "settingsFolderPath") { settingsFolderPath = v }
+        if let v = d.string(forKey: "connectionsFolderPath") { connectionsFolderPath = v }
+        RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
         Preferences.applyDiagnosticLogging(diagnosticLogging)
+        VNCClient.setLogHidesServers(vncLogHideServers)
+        Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
         loadTools()
     }
 
@@ -255,11 +313,17 @@ final class Preferences: ObservableObject {
     }
 
     static func applyDiagnosticLogging(_ on: Bool) {
-        if on {
-            try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
-        }
+        if on { createLogDirectory() }
         RDPClient.setDiagnosticLogging(on, directory: logDirectory.path)
+    }
+
+    static func applyVNCDiagnosticLogging(_ on: Bool) {
+        if on { createLogDirectory() }
         VNCClient.setDiagnosticLogging(on, directory: logDirectory.path)
+    }
+
+    private static func createLogDirectory() {
+        try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
     }
 
     // MARK: - External tools

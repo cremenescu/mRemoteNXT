@@ -48,6 +48,12 @@ final class QuitGuardDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             WhatsNewWindow.showAfterUpdateIfNeeded()
         }
+        MainActor.assumeIsolated { SettingsFileStore.shared.start() }
+    }
+
+    /// The settings file, if one is kept, gets what changed since its last write.
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { SettingsFileStore.shared.writeIfChanged() }
     }
 
     /// Keep the app alive with no windows open, like Finder or Mail: the menu bar stays,

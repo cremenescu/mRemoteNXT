@@ -214,6 +214,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     RDPTestServer *_server;
     RDPCore *_core;
     RDPSession *_events;
+    NSString *_sharedFolder;   // what the session shares, if anything
 }
 @end
 
@@ -255,7 +256,8 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     cb.onCursorDefault = s_pointer_default;
     cb.onVerifyCertificate = s_verify_certificate;
     _core = rdpcore_create(a.host, a.port, a.user, a.domain, a.password, a.width, a.height, a.scale,
-                           NULL, a.legacyGraphics, cb, (__bridge void *)_events);
+                           _sharedFolder.fileSystemRepresentation, a.legacyGraphics, cb,
+                           (__bridge void *)_events);
     XCTAssert(_core != NULL);
     rdpcore_start(_core);
 }
@@ -714,6 +716,115 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     NSArray *reconnecting = [_events->reconnecting copy];
     [_events->lock unlock];
     XCTAssertEqualObjects([reconnecting subarrayWithRange:NSMakeRange(0, 4)], (@[ @0, @1, @0, @1 ]));
+}
+
+// MARK: - What the diagnostic log gives away
+//
+// The log is asked for in public issues. The library writes into it whom the server logged on
+// and the cookie that picks the session up again without a password; the engine cuts them out.
+// An update of the library that words those lines differently fails here.
+
+static const char *const kLogUser = "invented.user", *const kLogDomain = "INVENTED-DOMAIN",
+                  *const kLogPassword = "invented-password";
+
+/// The diagnostic log of a session of that account, with what `act` does to it once it is up.
+- (NSString *)logOfASession:(void (^)(void))act {
+    const uint32_t level = rdpprobe_log_level();
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:dir
+                                          withIntermediateDirectories:YES
+                                                           attributes:nil
+                                                                error:NULL]);
+    rdpcore_set_diagnostic_logging(1, dir.fileSystemRepresentation);
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:^(SessionArgs *a) {
+        a->user = kLogUser;
+        a->domain = kLogDomain;
+        a->password = kLogPassword;
+    }];
+    XCTAssertTrue([self waitForSession]);
+    act();
+    [self close];
+    rdpcore_set_diagnostic_logging(0, NULL);
+    XCTAssertTrue(rdpcore_diagnostic_log_wait_idle(30));
+    rdpprobe_set_log_level(level);
+    NSString *log = [NSString stringWithContentsOfFile:[dir stringByAppendingPathComponent:@"mRemoteNXT.log"]
+                                              encoding:NSUTF8StringEncoding
+                                                 error:NULL];
+    [NSFileManager.defaultManager removeItemAtPath:dir error:NULL];
+    return log;
+}
+
+/// The session ended and another took its place: a reconnect, or a redirection.
+- (void)waitForTheNextSession {
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:20];
+    while (rdptest_activations(_server) < 2 && deadline.timeIntervalSinceNow > 0) usleep(5000);
+    XCTAssertEqual(rdptest_activations(_server), 2, @"the session did not come back");
+}
+
+/// Every one of `lines` is in the log (after its prefix, to the end of the line), and nowhere
+/// in it is there the account or anything as long as a cookie in hex.
+- (void)expect:(NSArray<NSString *> *)lines andNothingPrivateIn:(NSString *)log {
+    NSMutableSet<NSString *> *said = [NSMutableSet set];
+    NSRegularExpression *cookie = [NSRegularExpression regularExpressionWithPattern:@"[0-9A-Fa-f]{32}"
+                                                                            options:0
+                                                                              error:NULL];
+    for (NSString *line in [log componentsSeparatedByString:@"\n"]) {
+        // The test server's own, about what it read: the app has no server in it.
+        if ([line containsString:@"[nego_read_request_token_or_cookie]"]) continue;
+        for (NSString *value in @[ @(kLogUser), @(kLogDomain), @(kLogPassword) ])
+            XCTAssertFalse([line localizedCaseInsensitiveContainsString:value], @"%@", line);
+        XCTAssertEqual([cookie numberOfMatchesInString:line options:0 range:NSMakeRange(0, line.length)],
+                       (NSUInteger)0, @"%@", line);
+        NSRange prefix = [line rangeOfString:@"]: "];
+        if (prefix.length) [said addObject:[line substringFromIndex:NSMaxRange(prefix)]];
+    }
+    for (NSString *line in lines)
+        XCTAssertTrue([said containsObject:line], @"not in the log: %@", line);
+}
+
+- (void)testTheLogLeavesOutTheAccountAndTheReconnectCookie {
+    NSString *log = [self logOfASession:^{
+        static const uint8_t cookie[16] = { 0x1A, 0x2B, 0x3C, 0x4D, 0x5E, 0x6F, 0x70, 0x81,
+                                            0x92, 0xA3, 0xB4, 0xC5, 0xD6, 0xE7, 0xF8, 0x09 };
+        XCTAssertTrue(rdptest_save_session(self->_server, kLogUser, kLogDomain, 7, cookie));
+        // Once what was painted after it shows, the client has read it.
+        NSData *tile = pattern(16, 16, 0x66);
+        XCTAssertTrue(rdptest_paint(self->_server, 0, 0, 16, 16, tile.bytes));
+        XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return [self picture:tile x:0 y:0 width:16 height:16]; }
+                              seconds:10]);
+        // Coming back from a drop, the client answers with the cookie.
+        XCTAssertTrue(rdptest_hang_up(self->_server));
+        [self waitForTheNextSession];
+    }];
+    [self expect:@[
+        @"LogonInfoV2: SessionId: 0x00000007 UserName: [<hidden>] Domain: [<hidden>]",
+        @"Logon Info V2 [<hidden> [7]]",
+        @"ServerAutoReconnectCookie: Version: 1 LogonId: 7 SecurityVerifier: <hidden>",
+        @"ClientAutoReconnectCookie: Version: 1 LogonId: 7 ArcRandomBits: <hidden>",
+    ] andNothingPrivateIn:log];
+}
+
+/// A farm of servers sends a session on to another one, with the account in the message.
+- (void)testTheLogLeavesOutTheAccountOfARedirection {
+    NSString *log = [self logOfASession:^{
+        XCTAssertTrue(rdptest_redirect(self->_server, kLogUser, kLogDomain));
+        [self waitForTheNextSession];
+    }];
+    [self expect:@[ @"Username: <hidden>", @"Domain: <hidden>" ] andNothingPrivateIn:log];
+}
+
+- (void)testTheLogHasALabelInPlaceOfTheSharedFolder {
+    rdpprobe_forget_log_names();
+    _sharedFolder = [NSTemporaryDirectory() stringByAppendingPathComponent:@"Invented"];
+    XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:_sharedFolder
+                                          withIntermediateDirectories:YES
+                                                           attributes:nil
+                                                                error:NULL]);
+    NSString *log = [self logOfASession:^{}];
+    [NSFileManager.defaultManager removeItemAtPath:_sharedFolder error:NULL];
+    [self expect:@[ @"Loading device service drive [<folder 1>] (static)" ] andNothingPrivateIn:log];
+    XCTAssertFalse([log containsString:@"Invented"]);
 }
 
 // MARK: - Getting nowhere

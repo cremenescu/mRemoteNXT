@@ -276,6 +276,8 @@ final class WindowRouter {
         panel.allowsOtherFileTypes = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
+        // The folder chosen in Settings › Saving › Connection files, while it is there.
+        if let folder = ConnectionsFolder.url { panel.directoryURL = folder }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         present(url: url, preferring: model)
     }
@@ -286,6 +288,7 @@ final class WindowRouter {
         panel.allowsOtherFileTypes = true
         panel.nameFieldStringValue = "confCons.xml"
         panel.message = t("NewDoc.Prompt")
+        if let folder = ConnectionsFolder.url { panel.directoryURL = folder }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if let failure = AppModel.writeEmptyDocument(to: url) {
             let alert = NSAlert()

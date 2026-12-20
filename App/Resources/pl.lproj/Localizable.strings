@@ -62,7 +62,9 @@
 "Settings.Page.RDPKeyboard" = "Klawiatura RDP";
 "Settings.Page.RDPDisconnect" = "Rozłączenie RDP";
 "Settings.Page.RDPCertificates" = "Certyfikaty RDP";
+"Settings.Page.RDPAdvanced" = "Zaawansowane RDP";
 "Settings.Page.VNCClipboard" = "Schowek VNC";
+"Settings.Page.VNCAdvanced" = "Zaawansowane VNC";
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
 "Settings.TerminalTheme" = "Motyw terminala";
@@ -76,7 +78,7 @@
 "Settings.Autosave" = "Zapisuj zmiany automatycznie";
 "Settings.AutosaveOff" = "Wyłączone";
 "Settings.AutosaveMinutes" = "Co %d min";
-"Settings.AutosaveNote" = "Zapisuje konfigurację samodzielnie, dopóki ma niezapisane zmiany, więc zamknięcie okna ani wyjście z programu ich nie utraci. Kopia w folderze backups nadal powstaje raz na otwarty plik, przed pierwszym zapisem.";
+"Settings.AutosaveNote" = "Zapisuje konfigurację samodzielnie, dopóki ma niezapisane zmiany, więc zamknięcie okna ani wyjście z programu ich nie utraci.";
 "Settings.BackupKeep" = "Przechowywane kopie zapasowe";
 "Settings.BackupKeepOff" = "Bez kopii";
 "Settings.BackupKeepCount" = "%d kopii";
@@ -350,6 +352,7 @@ Zaufanie zapamietuje dokladnie ten certyfikat dla tego hosta. Zapytamy ponownie,
 "Settings.OptionSendsAltNote" = "Znaki, które układ Maca wpisuje z Option, takie jak @ czy [, i tak docierają jako te znaki. Wyłącz, jeśli Option nigdy nie ma docierać do Windows jako Alt.";
 "Settings.VNCClipboard" = "Wspólny schowek z sesjami VNC (tekst)";
 "Settings.VNCClipboardNote" = "Tekst skopiowany na Macu trafia do serwera widocznej karty VNC, a tekst skopiowany tam wraca na Maca. Dla wszystkich połączeń VNC; pliki i obrazy nie są przenoszone.";
+"Settings.VNCDiagnosticLogging" = "Dziennik diagnostyczny (VNC)";
 "Editor.Gateway" = "Brama usług pulpitu zdalnego";
 "Editor.Field.GatewayUsage" = "Użycie";
 "Editor.Gateway.Never" = "Nigdy";

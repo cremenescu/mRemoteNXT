@@ -31,6 +31,11 @@ enum QuickConnectHistory {
         NotificationCenter.default.post(name: didChange, object: nil)
     }
 
+    /// The whole list at once, as an imported settings file brings it.
+    static func replace(with list: [QuickConnectHistoryEntry]) {
+        save(list)
+    }
+
     private static func save(_ list: [QuickConnectHistoryEntry]) {
         if let data = try? JSONEncoder().encode(list) {
             UserDefaults.standard.set(data, forKey: historyKey)

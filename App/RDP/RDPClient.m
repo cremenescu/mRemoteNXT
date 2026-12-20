@@ -4,6 +4,7 @@
 
 #import "RDPClient.h"
 #import "RDPCore.h"
+#import "../LogPrivacy.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <AppKit/AppKit.h>            // NSPasteboard
 #import <libkern/OSByteOrder.h>      // BITMAPFILEHEADER (DIB <-> BMP) little-endian helpers
@@ -35,6 +36,7 @@ enum { MRNG_CF_UNICODETEXT = 13, MRNG_CF_DIB = 8, MRNG_CF_DIBV5 = 17 };
     // exist yet, so the keyboard layout was never announced at all.
     uint32_t _keyboardLayout;
     int _sound;                 // RDPCORE_SOUND_*, kept until -start like the layout
+    BOOL _newerGraphics;        // kept until -start as well
     NSDictionary *_gateway;
     // Set by -stop. A thread waiting for the user's answer to a gateway message gives up on
     // it, or freeing the core would wait for that thread forever.
@@ -345,6 +347,10 @@ static void core_onClipboardChannelClosed(void *ctx) {
     rdpcore_set_diagnostic_logging(enabled ? 1 : 0, directory.UTF8String);
 }
 
++ (void)setLogHidesServers:(BOOL)servers files:(BOOL)files {
+    logprivacy_set_hidden(LOGPRIVACY_RDP, servers, files);
+}
+
 + (BOOL)diagnosticLogBusy {
     return rdpcore_diagnostic_log_busy() != 0;
 }
@@ -421,6 +427,7 @@ static void core_onClipboardChannelClosed(void *ctx) {
                            cb, ctx);
     if (_keyboardLayout) rdpcore_set_keyboard_layout(_core, _keyboardLayout);
     rdpcore_set_sound(_core, _sound);
+    rdpcore_set_newer_graphics(_core, _newerGraphics);
     if (_gateway) {
         NSDictionary *g = _gateway;
         rdpcore_set_gateway(_core, [g[@"host"] UTF8String], [g[@"port"] intValue], [g[@"usage"] intValue],
@@ -609,6 +616,10 @@ static NSError *mrng_fileError(NSInteger code) {
 - (void)mouseButton:(int)button down:(BOOL)down x:(int)x y:(int)y { rdpcore_mouse_button(_core, button, down, x, y); }
 - (void)scrollSteps:(int)steps x:(int)x y:(int)y { rdpcore_scroll(_core, steps, x, y); }
 - (void)setKeyboardLayout:(uint32_t)klid { _keyboardLayout = klid; }
+- (void)setNewerGraphics:(BOOL)on {
+    _newerGraphics = on;
+}
+
 - (void)setSound:(NSString *)redirectSound {
     if ([redirectSound isEqualToString:@"BringToThisComputer"]) _sound = RDPCORE_SOUND_LOCAL;
     else if ([redirectSound isEqualToString:@"LeaveAtRemoteComputer"]) _sound = RDPCORE_SOUND_REMOTE;
@@ -638,6 +649,7 @@ static NSError *mrng_fileError(NSInteger code) {
     rdpcore_key_scancode(_core, code, extended, down);
 }
 - (void)keySpecial:(NSInteger)key down:(BOOL)down { rdpcore_key_special(_core, (int)key, down); }
+- (void)keyPause { rdpcore_key_pause(_core); }
 + (uint16_t)scancodeForMacKeyCode:(uint16_t)keyCode { return rdpcore_scancode_for_mac_keycode(keyCode); }
 
 - (void)applyRemoteClipboardData:(NSData *)data format:(uint32_t)formatId {

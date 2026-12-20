@@ -4,7 +4,7 @@
  */
 
 // The RDP engine, compiled here for the tests (see RDPProbe.h). The only change to it is in
-// where its input goes: the three FreeRDP calls that send keys and the mouse are renamed
+// where its input goes: the four FreeRDP calls that send keys and the mouse are renamed
 // below before RDPCore.c is read, so they land in this file first. Everything else is the
 // engine's own code, exactly as the app runs it.
 
@@ -17,22 +17,32 @@
 static BOOL probe_send_mouse(rdpInput *input, UINT16 flags, UINT16 x, UINT16 y);
 static BOOL probe_send_keyboard(rdpInput *input, UINT16 flags, UINT8 code);
 static BOOL probe_send_unicode(rdpInput *input, UINT16 flags, UINT16 code);
+static BOOL probe_send_pause(rdpInput *input);
 
 #define freerdp_input_send_mouse_event probe_send_mouse
 #define freerdp_input_send_keyboard_event probe_send_keyboard
 #define freerdp_input_send_unicode_keyboard_event probe_send_unicode
+#define freerdp_input_send_keyboard_pause_event probe_send_pause
 #include "RDPCore.c"
 #undef freerdp_input_send_mouse_event
 #undef freerdp_input_send_keyboard_event
 #undef freerdp_input_send_unicode_keyboard_event
+#undef freerdp_input_send_keyboard_pause_event
+#include "LogPrivacy.c"
 
 #include "RDPProbe.h"
 
+#include <freerdp/addin.h>
 #include <freerdp/client.h>
+#include <freerdp/client/channels.h>
+#include <freerdp/dvc.h>
 #include <freerdp/error.h>
+#include <winpr/cast.h>
+#include <winpr/stream.h>
 #include <winpr/string.h>
 
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 
 // MARK: - Input
@@ -64,6 +74,11 @@ static BOOL probe_send_keyboard(rdpInput *input, UINT16 flags, UINT8 code) {
 static BOOL probe_send_unicode(rdpInput *input, UINT16 flags, UINT16 code) {
     if (keep_input((RDPProbeInput){ .kind = RDPPROBE_UNICODE, .flags = flags, .code = code })) return TRUE;
     return freerdp_input_send_unicode_keyboard_event(input, flags, code);
+}
+
+static BOOL probe_send_pause(rdpInput *input) {
+    if (keep_input((RDPProbeInput){ .kind = RDPPROBE_PAUSE })) return TRUE;
+    return freerdp_input_send_keyboard_pause_event(input);
 }
 
 void rdpprobe_record_input(bool on) {
@@ -157,6 +172,119 @@ bool rdpprobe_dynamic_channel(RDPCore *core, const char *name, char *args, size_
     return join_args(freerdp_dynamic_channel_collection_find(core->context->settings, name), args, size);
 }
 
+// What FreeRDP's graphics plugin finds around it when a session opens its channel: a place
+// to register, a listener to answer, and a channel to write to. What it writes first is kept.
+typedef struct {
+    IDRDYNVC_ENTRY_POINTS entry;
+    IWTSVirtualChannelManager manager;
+    IWTSListener listener;
+    IWTSVirtualChannel channel;
+    rdpContext *context;
+    IWTSPlugin *plugin;
+    IWTSListenerCallback *onConnection;
+    BYTE message[1024];
+    size_t messageSize;
+} GraphicsChannel;
+
+#define GRAPHICS_CHANNEL(pointer, member) \
+    ((GraphicsChannel *)(void *)((char *)(pointer) - offsetof(GraphicsChannel, member)))
+
+static UINT gfx_register(IDRDYNVC_ENTRY_POINTS *e, const char *name, IWTSPlugin *plugin) {
+    (void)name;
+    GRAPHICS_CHANNEL(e, entry)->plugin = plugin;
+    return CHANNEL_RC_OK;
+}
+
+static IWTSPlugin *gfx_registered(IDRDYNVC_ENTRY_POINTS *e, const char *name) {
+    (void)name;
+    return GRAPHICS_CHANNEL(e, entry)->plugin;
+}
+
+static rdpContext *gfx_context(IDRDYNVC_ENTRY_POINTS *e) {
+    return GRAPHICS_CHANNEL(e, entry)->context;
+}
+
+static rdpSettings *gfx_settings(IDRDYNVC_ENTRY_POINTS *e) { return gfx_context(e)->settings; }
+
+static UINT gfx_listen(IWTSVirtualChannelManager *m, const char *name, ULONG flags,
+                       IWTSListenerCallback *callback, IWTSListener **listener) {
+    (void)name; (void)flags;
+    GraphicsChannel *g = GRAPHICS_CHANNEL(m, manager);
+    g->onConnection = callback;
+    *listener = &g->listener;
+    return CHANNEL_RC_OK;
+}
+
+static UINT gfx_write(IWTSVirtualChannel *c, ULONG size, const BYTE *data, void *reserved) {
+    (void)reserved;
+    GraphicsChannel *g = GRAPHICS_CHANNEL(c, channel);
+    if (g->messageSize == 0 && size <= sizeof(g->message)) {
+        memcpy(g->message, data, size);
+        g->messageSize = size;
+    }
+    return CHANNEL_RC_OK;
+}
+
+static UINT gfx_close(IWTSVirtualChannel *c) { (void)c; return CHANNEL_RC_OK; }
+
+// RDPGFX_CAPS_ADVERTISE_PDU (MS-RDPEGFX 2.2.2.18): the header, how many sets, then each one
+// as a version, the length of its data, and the data.
+static int graphics_versions_in(const BYTE *message, size_t size, uint32_t *out, int max) {
+    wStream buffer;
+    wStream *s = Stream_StaticConstInit(&buffer, message, size);
+    if (!s || Stream_GetRemainingLength(s) < RDPGFX_HEADER_SIZE + 2) return -1;
+    UINT16 command = 0, count = 0;
+    Stream_Read_UINT16(s, command);
+    Stream_Seek(s, RDPGFX_HEADER_SIZE - 2);
+    Stream_Read_UINT16(s, count);
+    if (command != RDPGFX_CMDID_CAPSADVERTISE) return -1;
+    for (int i = 0; i < count; i++) {
+        if (Stream_GetRemainingLength(s) < 8) return -1;
+        UINT32 version = 0, length = 0;
+        Stream_Read_UINT32(s, version);
+        Stream_Read_UINT32(s, length);
+        if (Stream_GetRemainingLength(s) < length) return -1;
+        Stream_Seek(s, length);
+        if (i < max) out[i] = version;
+    }
+    return count;
+}
+
+int rdpprobe_graphics_versions(RDPCore *core, uint32_t *out, int max) {
+    GraphicsChannel g = {
+        .entry = { .RegisterPlugin = gfx_register, .GetPlugin = gfx_registered,
+                   .GetRdpSettings = gfx_settings, .GetRdpContext = gfx_context },
+        .manager = { .CreateListener = gfx_listen },
+        .channel = { .Write = gfx_write, .Close = gfx_close },
+        .context = core->context,
+    };
+    PVIRTUALCHANNELENTRY found = freerdp_channels_load_static_addin_entry(
+        RDPGFX_CHANNEL_NAME, NULL, NULL, FREERDP_ADDIN_CHANNEL_DYNAMIC);
+    if (!found) return -1;
+    PDVC_PLUGIN_ENTRY load = WINPR_FUNC_PTR_CAST(found, PDVC_PLUGIN_ENTRY);
+    if (load(&g.entry) != CHANNEL_RC_OK || !g.plugin) return -1;
+
+    int count = -1;
+    BOOL accept = TRUE;
+    IWTSVirtualChannelCallback *session = NULL;
+    if (g.plugin->Initialize(g.plugin, &g.manager) == CHANNEL_RC_OK && g.onConnection &&
+        g.onConnection->OnNewChannelConnection(g.onConnection, &g.channel, NULL, &accept,
+                                               &session) == CHANNEL_RC_OK && session) {
+        if (session->OnOpen(session) == CHANNEL_RC_OK) {
+            count = graphics_versions_in(g.message, g.messageSize, out, max);
+        }
+        if (session->OnClose(session) != CHANNEL_RC_OK) count = -1;
+    }
+    if (g.plugin->Terminated(g.plugin) != CHANNEL_RC_OK) count = -1;
+    return count;
+}
+
+bool rdpprobe_library_is_at_least(int major, int minor) {
+    int libraryMajor = 0, libraryMinor = 0;
+    freerdp_get_version(&libraryMajor, &libraryMinor, NULL);
+    return libraryMajor > major || (libraryMajor == major && libraryMinor >= minor);
+}
+
 bool rdpprobe_asks_on_terminal(RDPCore *core) {
     return core->context->instance->AuthenticateEx == client_cli_authenticate_ex;
 }
@@ -221,6 +349,22 @@ uint32_t rdpprobe_log_level(void) {
 
 void rdpprobe_set_log_level(uint32_t level) {
     WLog_SetLogLevel(WLog_GetRoot(), level);
+}
+
+bool rdpprobe_log_message(int index, const char **format, const char **values) {
+    if (index < 0 || (size_t)index >= ARRAYSIZE(logMessages)) return false;
+    *format = logMessages[index].format;
+    *values = logMessages[index].values;
+    return true;
+}
+
+void rdpprobe_forget_log_names(void) {
+    pthread_mutex_lock(&logPrivacyLock);
+    for (int kind = 0; kind < LOG_KINDS; kind++) {
+        while (logNames[kind].count > 0) free(logNames[kind].names[--logNames[kind].count].text);
+        logNames[kind].numbered = 0;
+    }
+    pthread_mutex_unlock(&logPrivacyLock);
 }
 
 // MARK: - Reasons

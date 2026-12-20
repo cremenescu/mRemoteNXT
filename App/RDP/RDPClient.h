@@ -69,6 +69,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// Enable/disable FreeRDP diagnostic logging to <directory>/mRemoteNXT.log (DEBUG level).
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory;
 
+/// What that log leaves out from now on, besides the account and the cookies of a session, which
+/// are never in it: the names and addresses of servers, and the names of files, folders and
+/// sound outputs. Both are left out until this is called.
++ (void)setLogHidesServers:(BOOL)servers files:(BOOL)files;
+
 /// YES while a rotated diagnostic log is being gzipped in the background.
 + (BOOL)diagnosticLogBusy;
 
@@ -101,6 +106,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Where the session's sound plays, as mRemoteNG's RedirectSound spells it:
 /// BringToThisComputer, LeaveAtRemoteComputer or DoNotPlay (also anything else). Set before -start.
 - (void)setSound:(NSString *)redirectSound;
+
+/// Lets the server pick one of the newer versions of the graphics pipeline, 10 to 10.7, not
+/// only 8 or 8.1. Set before -start.
+- (void)setNewerGraphics:(BOOL)on;
 
 /// Reach the host through an RD Gateway. Set before -start. usage: 1 = always, 2 = detect.
 /// The credentials are the ones to log on to the gateway with — the connection's own when
@@ -139,6 +148,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)keyChar:(uint16_t)unicode down:(BOOL)down;
 - (void)keyScancode:(uint8_t)code extended:(BOOL)extended down:(BOOL)down;
 - (void)keySpecial:(NSInteger)key down:(BOOL)down;                 // see RDPKey* below
+/// Pause, press and release together (E1 1D 45). Nothing goes on the key's release.
+- (void)keyPause;
 /// The set-1 scancode of a Mac key from WinPR's table: the low byte is the code, 0x100
 /// marks the E0 prefix, 0 means none.
 + (uint16_t)scancodeForMacKeyCode:(uint16_t)keyCode;

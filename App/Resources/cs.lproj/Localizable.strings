@@ -62,7 +62,9 @@
 "Settings.Page.RDPKeyboard" = "Klávesnice RDP";
 "Settings.Page.RDPDisconnect" = "Odpojení RDP";
 "Settings.Page.RDPCertificates" = "Certifikáty RDP";
+"Settings.Page.RDPAdvanced" = "Pokročilé RDP";
 "Settings.Page.VNCClipboard" = "Schránka VNC";
+"Settings.Page.VNCAdvanced" = "Pokročilé VNC";
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
 "Settings.TerminalTheme" = "Motiv terminálu";
@@ -79,7 +81,7 @@
 "Settings.Autosave" = "Ukládat změny automaticky";
 "Settings.AutosaveOff" = "Vypnuto";
 "Settings.AutosaveMinutes" = "Jednou za %d min";
-"Settings.AutosaveNote" = "Zapisuje konfiguraci sama, dokud má neuložené změny, takže zavřením okna ani ukončením aplikace se nic neztratí. Záloha ve složce backups se stále vytváří jednou pro každý otevřený soubor, před prvním uložením.";
+"Settings.AutosaveNote" = "Zapisuje konfiguraci sama, dokud má neuložené změny, takže zavřením okna ani ukončením aplikace se nic neztratí.";
 "Settings.BackupKeep" = "Počet uchovávaných záloh";
 "Settings.BackupKeepOff" = "Nezálohovat";
 "Settings.BackupKeepCount" = "%d kopií";
@@ -353,6 +355,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.OptionSendsAltNote" = "Znaky, které rozložení Macu píše s Option, například @ nebo [, vždy dorazí jako tyto znaky. Vypněte, pokud nechcete, aby Option kdy dorazil do Windows jako Alt.";
 "Settings.VNCClipboard" = "Sdílet schránku s relacemi VNC (text)";
 "Settings.VNCClipboardNote" = "Text zkopírovaný na Macu jde na server karty VNC na obrazovce a text zkopírovaný tam se vrací na Mac. Pro všechna připojení VNC; soubory a obrázky se nesdílejí.";
+"Settings.VNCDiagnosticLogging" = "Diagnostické logování (VNC)";
 "Editor.Gateway" = "Brána vzdálené plochy";
 "Editor.Field.GatewayUsage" = "Použití";
 "Editor.Gateway.Never" = "Nikdy";

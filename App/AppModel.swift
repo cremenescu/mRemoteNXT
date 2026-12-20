@@ -1207,48 +1207,48 @@ final class AppModel: ObservableObject {
     }
 
     /// Copy the file aside before overwriting it, then drop the oldest copies beyond the
-    /// configured count. Same shape as mRemoteNG (FileBackupCreator + FileBackupPruner):
-    /// one copy per save, newest N kept, count 0 turns the feature off.
-    ///
-    /// One deliberate difference: a count of 0 only stops NEW copies, it does not delete
-    /// the ones already there. mRemoteNG's pruner would remove all of them, and quietly
-    /// throwing away every backup because a setting was toggled is not a trade worth making.
+    /// configured count. Same shape as mRemoteNG (FileBackupCreator + FileBackupPruner): one
+    /// copy per save, newest N kept, count 0 turns the feature off. The settings file is
+    /// backed up by the same code (FileBackups), so the two rotate alike in a shared folder.
     private func backUp(_ url: URL) {
-        let keep = prefs.backupKeepCount
-        guard keep > 0, FileManager.default.fileExists(atPath: url.path) else { return }
-        let backups = url.deletingLastPathComponent()
-            .appendingPathComponent("backups", isDirectory: true)
-        try? FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
-
-        // Named after the file being saved, not a fixed "confCons": several documents can
-        // live in one folder and share this backups directory, and a shared name would let
-        // one document's rotation delete another's copies.
-        let base = url.deletingPathExtension().lastPathComponent
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd_HHmmss"
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        let stamp = fmt.string(from: Date())
-        try? FileManager.default.copyItem(
-            at: url, to: backups.appendingPathComponent("\(base)-\(stamp).xml"))
-
-        prune(backups, base: base, keep: keep)
+        FileBackups.backUp(url, keep: prefs.backupKeepCount)
     }
 
-    private func prune(_ dir: URL, base: String, keep: Int) {
-        guard let all = try? FileManager.default.contentsOfDirectory(
-                at: dir, includingPropertiesForKeys: nil) else { return }
-        // Strict match on our own naming, so nothing else the user keeps in that folder is
-        // ever a candidate for deletion.
-        let escaped = NSRegularExpression.escapedPattern(for: base)
-        guard let re = try? NSRegularExpression(
-                pattern: "^\(escaped)-\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.xml$") else { return }
-        let mine = all.map(\.lastPathComponent).filter { name in
-            re.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+    /// The file was moved to `url` (Settings › Saving › Connection files). What the app keeps
+    /// under its path goes with it: the master password remembered in the Keychain, the open
+    /// folders of the tree, the sessions to reopen and its place in the list at launch. The
+    /// copies made so far stay in the backups folder of the old place; the next save makes
+    /// one beside the new.
+    func fileMoved(to url: URL) {
+        guard let old = fileURL else { return }
+        let defaults = UserDefaults.standard
+        MasterPasswordStore.move(from: old, to: url)
+        // What a file replaced at the new path left under it goes first.
+        let oldExpanded = AppModel.expandedKey(for: old.path)
+        let newExpanded = AppModel.expandedKey(for: url.path)
+        defaults.removeObject(forKey: newExpanded)
+        if let ids = defaults.array(forKey: oldExpanded) { defaults.set(ids, forKey: newExpanded) }
+        defaults.removeObject(forKey: oldExpanded)
+        // The saved state names its file too, and is only reopened for that one.
+        let oldSessions = AppModel.sessionsKey(for: old.path)
+        let newSessions = AppModel.sessionsKey(for: url.path)
+        defaults.removeObject(forKey: newSessions)
+        if let data = defaults.data(forKey: oldSessions),
+           let state = try? JSONDecoder().decode(SavedSessionState.self, from: data),
+           let moved = try? JSONEncoder().encode(SavedSessionState(
+               file: url.path, items: state.items, selectedNodeID: state.selectedNodeID,
+               selectedSftp: state.selectedSftp, selectedPanel: state.selectedPanel)) {
+            defaults.set(moved, forKey: newSessions)
         }
-        // The stamp sorts lexicographically, so descending by name is newest first.
-        for name in mine.sorted(by: >).dropFirst(keep) {
-            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        defaults.removeObject(forKey: oldSessions)
+        if defaults.string(forKey: "lastOpenedFile") == old.path {
+            defaults.set(url.path, forKey: "lastOpenedFile")
         }
+        fileURL = url
+        // A file still locked is unlocked from where it is now.
+        if let locked = lockedFile { lockedFile = (url, locked.check) }
+        if needsMasterPassword != nil { needsMasterPassword = url }
+        WindowRegistry.shared.syncOpenDocuments()
     }
 
     func kind(for node: MRNGNode) -> Session.Kind {
@@ -1745,8 +1745,10 @@ final class AppModel: ObservableObject {
     }
 
     private func expandedKey() -> String? {
-        fileURL.map { "expanded:" + $0.path }
+        fileURL.map { AppModel.expandedKey(for: $0.path) }
     }
+
+    private static func expandedKey(for path: String) -> String { "expanded:" + path }
 
     private func saveExpanded() {
         guard let key = expandedKey() else { return }

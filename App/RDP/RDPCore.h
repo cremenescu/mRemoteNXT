@@ -118,6 +118,9 @@ enum {
     RDPCORE_SOUND_NONE = 2,     // DoNotPlay
 };
 void rdpcore_set_sound(RDPCore *core, int mode);
+// Whether the server may also pick one of the newer versions of the graphics pipeline, 10 to
+// 10.7. Must be called before rdpcore_start; without it only 8 and 8.1 are offered.
+void rdpcore_set_newer_graphics(RDPCore *core, bool on);
 // Reach the host through an RD Gateway. Must be called before rdpcore_start. usage: 1 =
 // always, 2 = detect (TSC_PROXY_MODE_*). sameCredentials says the gateway takes the
 // session's own logon; the credentials passed here are used either way, so they must be the
@@ -196,6 +199,9 @@ void rdpcore_key_special(RDPCore *core, int key, bool down);
 // "Ctrl down + unicode c" just types a 'c'. Sending the scancode lets the server
 // combine it with the modifier scancodes into a real accelerator.
 void rdpcore_key_scancode(RDPCore *core, uint8_t code, bool extended, bool down);
+// Pause, which has no scancode of its own: E1 1D 45, press and release in one go, as
+// mstsc sends it. Ctrl+Pause is Break, E0 46, an ordinary key.
+void rdpcore_key_pause(RDPCore *core);
 // The set-1 scancode of a Mac key, from WinPR's table for Apple keycodes: the low byte is
 // the code, 0x100 marks the E0 prefix, 0 means the table has no key for it.
 uint16_t rdpcore_scancode_for_mac_keycode(uint16_t keycode);
