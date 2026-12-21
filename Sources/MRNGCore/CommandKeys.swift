@@ -3,13 +3,15 @@
 // See LICENSE for full text.
 
 /// What a Command key does in a remote session. Each Command key has one owner.
-public enum CommandKeyRole: String, CaseIterable, Sendable {
+public enum CommandKeyRole: String, CaseIterable, Identifiable, Sendable {
     /// Stays with the Mac: its chords go to the menus, and it types nothing in the session.
     case mac
     /// Stands in for Ctrl, in RDP and VNC.
     case ctrl
     /// The Windows key, in RDP; in VNC it acts as `mac`.
     case win
+
+    public var id: String { rawValue }
 }
 
 /// The keyboard settings a session reads for every event, so a change applies at once.
@@ -233,11 +235,13 @@ public struct CommandKeyTracker: Sendable {
     }
 
     /// A key went down or up in the session. nil = the key stays with the Mac. `composing`
-    /// is a character Option composes, which goes without Alt.
+    /// is a character Option composes, which goes without Alt. With Ctrl or Win held the key
+    /// goes by position, as a shortcut, so Alt stays: the Mac reports a composed character
+    /// then too (the control character for ⌃⌥V, √ for ⌘⌥V), but Ctrl+Alt+V is what is meant.
     public mutating func key(down: Bool, held h: HeldModifiers, composing: Bool = false) -> KeyPlan? {
         loneArm = nil
         if belongsToMac(h) { return nil }
-        var w = wanted(h, composing: composing)
+        var w = wanted(h, composing: composing && !ctrlHeld(h) && !winHeld(h))
         if down, winHeld(h) { w.insert(.win) }
         let before = sync(to: w)
         return KeyPlan(before: before, shortcut: ctrlHeld(h) || winHeld(h))
@@ -249,6 +253,11 @@ public struct CommandKeyTracker: Sendable {
         return sync(to: wanted(h))
     }
 
+    /// The session scrolled. The system counts no scrolls, so a lone press is off here.
+    public mutating func scrolled() {
+        loneArm = nil
+    }
+
     /// A chord with ⌘, before the menus see it. `character` is the key's character without
     /// modifiers; `hasKey` whether the view can send that key by position.
     public mutating func keyEquivalent(character: String?, held h: HeldModifiers,
@@ -256,9 +265,10 @@ public struct CommandKeyTracker: Sendable {
         loneArm = nil
         guard connected else { return .menu }
         // A Command key set to Win owns every chord, so a menu item can't take Win+R,
-        // Win+E or Win+X away from Windows.
+        // Win+E or Win+X away from Windows. ⌃⌘F alone stays with the app: it is how a
+        // session leaves its own full screen, where a Win key is most likely in use.
         if winHeld(h) {
-            guard hasKey else { return .menu }
+            guard hasKey, !Self.isFullScreenChord(character, h) else { return .menu }
             var w = wanted(h)
             w.insert(.win)
             return .key(before: sync(to: w))
@@ -281,6 +291,11 @@ public struct CommandKeyTracker: Sendable {
         default:
             return .menu
         }
+    }
+
+    /// ⌃⌘F, the app's Full Screen, with no Shift or Option.
+    private static func isFullScreenChord(_ character: String?, _ h: HeldModifiers) -> Bool {
+        character?.lowercased() == "f" && h.control && !h.shift && !h.option
     }
 
     /// Lets go of a modifier the view is about to send a key without, such as Alt before a

@@ -462,7 +462,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.CommandKey.Mac" = "Mac";
 "Settings.CommandKey.Ctrl" = "Ctrl";
 "Settings.CommandKey.Win" = "Windows key (RDP)";
-"Settings.CommandKeysNote" = "Mac: the key keeps the Mac's shortcuts and types nothing in the session. Ctrl: ⌘C, ⌘V and the like reach the remote computer as Ctrl+C and Ctrl+V. Windows key: while an RDP session is connected, every chord with the key reaches Windows as Win plus that key, Win+R, Win+E and Win+X included, and none goes to this app's menus; macOS still keeps ⌘Tab, ⌘Space and ⌘⇧3, 4 and 5 for itself. Over VNC the Windows key acts as Mac. Ctrl+Option+Delete sends Ctrl+Alt+Del. Toward a Mac over VNC, Command stays Command.";
+"Settings.CommandKeysNote" = "Mac: the key keeps the Mac's shortcuts and types nothing in the session. Ctrl: ⌘C, ⌘V and the like reach the remote computer as Ctrl+C and Ctrl+V. Windows key: while an RDP session is connected, every chord with the key reaches Windows as Win plus that key, Win+R, Win+E and Win+X included, and none goes to this app's menus but ⌃⌘F, which still leaves full screen; macOS still keeps ⌘Tab, ⌘Space and ⌘⇧3, 4 and 5 for itself. Over VNC the Windows key acts as Mac. Ctrl+Option+Delete sends Ctrl+Alt+Del. Toward a Mac over VNC, Command stays Command.";
 "Settings.LoneCommandStart" = "Left Command on its own opens Start";
 "Settings.LoneCommandStartNote" = "Pressing and releasing the left Command key with nothing else sends the Windows key on its own. Not after a key or a click during the press, not even a shortcut macOS keeps, such as ⌘Tab or ⌘Space. Ctrl+Esc opens Start as well.";
 "Settings.WinOnlyInFullScreen" = "Windows key only in full screen";

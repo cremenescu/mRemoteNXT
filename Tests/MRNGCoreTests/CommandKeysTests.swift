@@ -69,6 +69,23 @@ final class CommandKeysTests: XCTestCase {
         XCTAssertEqual(k.modifiersChanged(to: none, keyCode: 58, counts: .init()), [up(.alt)])
     }
 
+    func testControlOptionLetterKeepsAlt() {
+        // With Control held the Mac reports a composed character for every letter (U+0016
+        // for ⌃⌥V), and from a Command key set to Ctrl the Option one (√ for ⌘⌥V). Both are
+        // shortcuts and go by position, so Ctrl+Alt+V has to arrive whole.
+        for (held, keyCode) in [(HeldModifiers(control: true, option: true), UInt16(59)),
+                                 (HeldModifiers(option: true, leftCommand: true), leftCmd)] {
+            var k = tracker(.ctrl, .ctrl)
+            _ = k.modifiersChanged(to: HeldModifiers(option: true), keyCode: 58, counts: .init())
+            _ = k.modifiersChanged(to: held, keyCode: keyCode, counts: .init())
+            XCTAssertEqual(k.sent, [.ctrl, .alt])
+            let plan = k.key(down: true, held: held, composing: true)
+            XCTAssertEqual(plan?.before, [])
+            XCTAssertEqual(plan?.shortcut, true)
+            XCTAssertEqual(k.sent, [.ctrl, .alt])
+        }
+    }
+
     // MARK: - ⌘Q and ⌘W
 
     func testCommandQAsAltF4ThenCtrlAgain() {
@@ -131,6 +148,17 @@ final class CommandKeysTests: XCTestCase {
         XCTAssertEqual(k.modifiersChanged(to: shifted, keyCode: shiftKey, counts: .init()), [down(.shift)])
         XCTAssertEqual(k.keyEquivalent(character: "s", held: shifted, connected: true, hasKey: true),
                        .key(before: [down(.win)]))
+    }
+
+    func testControlCommandFStaysWithTheAppFromAWinKey() {
+        // ⌃⌘F is how a session leaves its own full screen, where a Win key is most in use.
+        var k = tracker(.win, .win)
+        let controlLeft = HeldModifiers(control: true, leftCommand: true)
+        XCTAssertEqual(k.keyEquivalent(character: "f", held: controlLeft, connected: true, hasKey: true), .menu)
+        // Not with Shift, and not ⌘F on its own.
+        let shifted = HeldModifiers(control: true, shift: true, leftCommand: true)
+        XCTAssertNotEqual(k.keyEquivalent(character: "f", held: shifted, connected: true, hasKey: true), .menu)
+        XCTAssertNotEqual(k.keyEquivalent(character: "f", held: left, connected: true, hasKey: true), .menu)
     }
 
     func testWinChordNotClaimedWithoutAKeyOrASession() {
@@ -209,6 +237,15 @@ final class CommandKeysTests: XCTestCase {
 
         _ = k.modifiersChanged(to: left, keyCode: leftCmd, counts: .init())
         XCTAssertEqual(k.click(held: left), [])
+        XCTAssertEqual(k.modifiersChanged(to: none, keyCode: leftCmd, counts: .init()), [])
+    }
+
+    func testNoLoneWinAfterAScroll() {
+        // The system counts no scrolls, so the view says when one happened.
+        var k = loneTracker()
+        _ = k.modifiersChanged(to: left, keyCode: leftCmd, counts: .init())
+        k.scrolled()
+        XCTAssertFalse(k.isArmed)
         XCTAssertEqual(k.modifiersChanged(to: none, keyCode: leftCmd, counts: .init()), [])
     }
 

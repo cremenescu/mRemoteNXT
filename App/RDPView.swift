@@ -555,6 +555,9 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     }
 
     func rdpClient(_ client: RDPClient, didUpdate image: CGImage) {
+        // A session that comes back after an automatic reconnect gets no didConnect (FreeRDP
+        // doesn't run PostConnect again): its next picture is what says it is back.
+        if didConnectOnce { connected = true }
         clearStatus()
         layer?.contents = image
         framesShown &+= 1
@@ -814,7 +817,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     override func rightMouseUp(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseButton(2, down: false, x: x, y: y) }
     override func otherMouseDown(with e: NSEvent){ clicked(e); let (x, y) = rdpPoint(e); client?.mouseButton(3, down: true, x: x, y: y) }
     override func otherMouseUp(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseButton(3, down: false, x: x, y: y) }
-    override func scrollWheel(with e: NSEvent)   { let (x, y) = rdpPoint(e); client?.scrollSteps(Int32(e.deltaY.rounded()), x: x, y: y) }
+    override func scrollWheel(with e: NSEvent)   { keys.scrolled(); let (x, y) = rdpPoint(e); client?.scrollSteps(Int32(e.deltaY.rounded()), x: x, y: y) }
 
     // Report mouseMoved even without a pressed button.
     override func updateTrackingAreas() {
@@ -1200,10 +1203,6 @@ struct RDPContainer: NSViewRepresentable {
     static func dismantleNSView(_ host: SessionHostView<RDPNSView>, coordinator: ()) {
         host.content.stop()
     }
-}
-
-extension CommandKeyRole: Identifiable {
-    public var id: String { rawValue }
 }
 
 // MARK: - Keyboard layout
