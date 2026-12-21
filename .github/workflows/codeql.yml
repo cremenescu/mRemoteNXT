@@ -65,7 +65,7 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: c-cpp
           build-mode: manual
@@ -80,7 +80,7 @@ jobs:
           ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
           COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
 
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:c-cpp
 
@@ -110,7 +110,7 @@ jobs:
           -scheme mRemoteNXT -derivedDataPath "$RUNNER_TEMP/codeql-swift"
           -onlyUsePackageVersionsFromResolvedFile
 
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
@@ -137,6 +137,6 @@ jobs:
           COMPILER_INDEX_STORE_ENABLE=NO
           EXCLUDED_SOURCE_FILE_NAMES='*.metal' ENABLE_DEBUG_DYLIB=NO
 
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:swift
