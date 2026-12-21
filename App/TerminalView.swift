@@ -31,6 +31,45 @@ enum CursorBlinkSpeed: String, CaseIterable, Identifiable {
     }
 }
 
+/// When an SSH, Telnet or SFTP tab closes by itself once its session has ended: PuTTY's
+/// "Close window on exit", with its three settings in its order.
+enum TerminalCloseOnExit: String, CaseIterable, Identifiable {
+    case always
+    /// The tab stays, as it always did. The default.
+    case never
+    /// Only after a session that ended normally, as after exit or logout. One that could not
+    /// connect, was refused or broke keeps its tab, with the reason in it.
+    case clean
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .always: return t("Settings.TerminalCloseOnExit.Always")
+        case .never: return t("Settings.TerminalCloseOnExit.Never")
+        case .clean: return t("Settings.TerminalCloseOnExit.Clean")
+        }
+    }
+
+    /// Whether a session ended the way "Only on clean exit" means. `status` is what SwiftTerm
+    /// reports: on macOS (1.21, its forkpty path) waitpid's raw status, not the exit code, and
+    /// nil when reading the terminal failed. `connected`: the program got through to the server.
+    static func endedCleanly(_ kind: Session.Kind, status: Int32?, connected: Bool) -> Bool {
+        switch kind {
+        case .ssh, .sftp:
+            // Both exit with 255 on an error of their own (no connection, logon refused,
+            // connection lost) and otherwise with the status of the remote session, whatever
+            // it is. A process killed by a signal did not end cleanly either.
+            guard let status, status & 0x7f == 0 else { return false }
+            return (status >> 8) & 0xff != 255
+        case .telnet:
+            // Telnet exits with 1 both when the server closes the session and when it never
+            // got through, so what tells the two apart is whether it got through.
+            return connected
+        default:
+            return false
+        }
+    }
+}
+
 /// Terminal with PuTTY-style behavior: copy-on-select + right-click paste.
 ///
 /// In addition:
@@ -139,7 +178,100 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
+        lookForConnection(in: slice)
         answerPromptIfPresent(slice)
+    }
+
+    // MARK: - Noticing the connection
+    //
+    // No program reports that it got through, so the app goes by what each one does at that
+    // moment:
+    //
+    //   * ssh takes the terminal out of line mode as the session opens, to send every key as
+    //     it is typed. Until then it only turns the echo off, for a password. The same goes
+    //     through jump hosts, a ProxyCommand and a connection shared with ControlMaster, and
+    //     nothing is added to ssh's options that ~/.ssh/config may set too.
+    //   * sftp stays in line mode, even at its own prompt, and writes "Connected to host."
+    //   * telnet writes "Escape character is '^]'.", before anything from the server and only
+    //     once connected (checked with the telnet Homebrew installs, Apple's BSD telnet from
+    //     remote_cmds).
+    //   * an external tool connects to nothing the app knows of: running is all it does.
+
+    /// The session opened on the server, or the external tool started. Stays true once the
+    /// session has ended.
+    private(set) var connected = false
+    var onConnected: () -> Void = {}
+
+    private enum ConnectionSign {
+        case leavesLineMode
+        case writes(Data)
+    }
+    /// What is still waited for; nil once it came, or when there is nothing to wait for.
+    private var awaitedSign: ConnectionSign?
+    /// The end of what was written, kept in case the sign comes in two pieces.
+    private var outputTail = Data()
+    private var lineModeTimer: Timer?
+
+    /// Called at spawn.
+    func watchForConnection(of session: Session) {
+        switch session.kind {
+        case .ssh:
+            awaitedSign = .leavesLineMode
+            // Looked at whenever something arrives, and on a timer for the server that says
+            // nothing after the logon.
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkLineMode() }
+            timer.tolerance = 0.5
+            RunLoop.main.add(timer, forMode: .common)
+            lineModeTimer = timer
+        case .sftp:
+            // The whole line: a server's banner, which comes first, may well say "Connected to"
+            // something. sftp names the host as it was given, without an IPv6 address's brackets.
+            let host = session.node.hostname.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            awaitedSign = .writes(Data("Connected to \(host).".utf8))
+        case .telnet:
+            awaitedSign = .writes(Data("Escape character is".utf8))
+        case .externalTool:
+            // Not at once: this runs while SwiftUI makes the view, when the model may not change.
+            DispatchQueue.main.async { [weak self] in self?.noteConnected() }
+        default:
+            break
+        }
+    }
+
+    private func lookForConnection(in slice: ArraySlice<UInt8>) {
+        switch awaitedSign {
+        case nil:
+            return
+        case .leavesLineMode:
+            checkLineMode()
+        case .writes(let sign):
+            outputTail.append(contentsOf: slice)
+            if outputTail.range(of: sign) != nil {
+                noteConnected()
+            } else {
+                outputTail = Data(outputTail.suffix(sign.count - 1))
+            }
+        }
+    }
+
+    private func checkLineMode() {
+        guard process.running else { stopLooking(); return }
+        var modes = termios()
+        guard tcgetattr(process.childfd, &modes) == 0 else { return }
+        if modes.c_lflag & tcflag_t(ICANON) == 0 { noteConnected() }
+    }
+
+    private func noteConnected() {
+        stopLooking()
+        connected = true
+        onConnected()
+    }
+
+    private func stopLooking() {
+        awaitedSign = nil
+        outputTail = Data()
+        lineModeTimer?.invalidate()
+        lineModeTimer = nil
     }
 
     private func answerPromptIfPresent(_ slice: ArraySlice<UInt8>) {
@@ -482,6 +614,7 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
 
     deinit {
         autoScrollTimer?.invalidate()
+        lineModeTimer?.invalidate()
         if let m = mouseUpMonitor { NSEvent.removeMonitor(m) }
         if let m = wheelMonitor { NSEvent.removeMonitor(m) }
         if let m = shiftClickMonitor { NSEvent.removeMonitor(m) }
@@ -523,8 +656,11 @@ struct TerminalContainer: NSViewRepresentable {
     /// Called when the underlying terminal reports a new title via OSC 0/1/2.
     /// AppModel uses it to rename the SwiftUI tab live (e.g. `user@host:cwd`).
     var onTitleChange: (String) -> Void = { _ in }
-    /// The ssh/telnet/sftp process ended: the tab is dead until reconnected.
-    var onEnded: () -> Void = {}
+    /// The session opened on the server, or the external tool started.
+    var onConnected: () -> Void = {}
+    /// The ssh/telnet/sftp process ended: the tab is dead until reconnected. True when the
+    /// session ended cleanly (TerminalCloseOnExit.endedCleanly).
+    var onEnded: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> TerminalCoordinator { TerminalCoordinator() }
 
@@ -533,7 +669,10 @@ struct TerminalContainer: NSViewRepresentable {
         term.font = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
         TerminalThemes.apply(theme, to: term)
         context.coordinator.onTitleChange = onTitleChange
-        context.coordinator.onProcessExit = { _ in onEnded() }
+        context.coordinator.onProcessExit = { [weak term] status in
+            onEnded(TerminalCloseOnExit.endedCleanly(session.kind, status: status,
+                                                     connected: term?.connected ?? false))
+        }
         SessionViews.shared.register(session.id, term)
         term.processDelegate = context.coordinator
         // changeScrollback() is the supported way to resize the buffer: it updates
@@ -544,6 +683,8 @@ struct TerminalContainer: NSViewRepresentable {
         term.terminal.changeScrollback(max(500, scrollbackLines))
         term.isActiveTab = isActive
         term.optionAsMetaKey = optionAsMetaKey
+        term.onConnected = onConnected
+        term.watchForConnection(of: session)
         // Arm before the process starts: ssh can ask for the password within milliseconds.
         if session.kind == .ssh || session.kind == .sftp {
             term.armPasswordPrompts(
@@ -617,7 +758,7 @@ struct TerminalContainer: NSViewRepresentable {
             // itself once ssh asks for it — see armPasswordPrompt. sshpass used to do that
             // job from the outside and had to be installed separately; there is no reason to
             // shell out to a second process for a prompt this app can already see.
-            let sshArgs = ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + [
+            let sshArgs = ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs() + [
                 "-o", "UserKnownHostsFile=\(appKnownHostsPath())",
                 "-o", "StrictHostKeyChecking=accept-new",
                 target,
@@ -627,8 +768,10 @@ struct TerminalContainer: NSViewRepresentable {
             // which looks as if the app had filled it in. The answer goes to ssh as -l,
             // in front of the rest, so it stays one argument whatever is typed.
             if session.temporary && user.isEmpty {
-                let script = #"printf 'login as: '; IFS= read -r u || exit 1; "#
-                    + #"[ -n "$u" ] || exit 1; exec /usr/bin/ssh -l "$u" "$@""#
+                // 255 when nothing is typed, as for ssh's own errors: a logon given up is not
+                // a clean exit, so Close tab on exit leaves the tab under Only on clean exit.
+                let script = #"printf 'login as: '; IFS= read -r u || exit 255; "#
+                    + #"[ -n "$u" ] || exit 255; exec /usr/bin/ssh -l "$u" "$@""#
                 return Launch(executable: "/bin/sh", args: ["-c", script, "ssh"] + sshArgs)
             }
             return Launch(executable: "/usr/bin/ssh", args: sshArgs)
@@ -639,7 +782,7 @@ struct TerminalContainer: NSViewRepresentable {
             return Launch(executable: telnet.path, args: [host, "\(port)"])
         case .sftp:
             return Launch(executable: "/usr/bin/sftp",
-                           args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + [
+                           args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs() + [
                 // SFTP spells the port with an uppercase -P, but reads -J the same way.
                 "-o", "UserKnownHostsFile=\(appKnownHostsPath())",
                 "-o", "StrictHostKeyChecking=accept-new",
@@ -671,6 +814,15 @@ struct TerminalContainer: NSViewRepresentable {
     static func jumpArgs(_ session: Session) -> [String] {
         guard !session.hops.isEmpty else { return [] }
         return ["-J", session.hops.map(\.spec).joined(separator: ",")] + jumpKeyArgs(session)
+    }
+
+    /// Settings: ssh asks the server every 30 seconds whether it is still there, and gives up
+    /// after three questions left without an answer, two minutes at the latest after the server
+    /// went away. Without it a session nobody types in only notices once macOS checks the idle
+    /// connection, after two hours.
+    static func keepAliveArgs() -> [String] {
+        guard UserDefaults.standard.bool(forKey: "sshKeepAlive") else { return [] }
+        return ["-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3"]
     }
 
     /// The key this session logs on with, when its 1Password item is an SSH key.

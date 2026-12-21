@@ -59,6 +59,8 @@
 "Settings.Page.RDPAdvanced" = "RDP avansat";
 "Settings.Page.VNCClipboard" = "Clipboard VNC";
 "Settings.Page.VNCAdvanced" = "VNC avansat";
+"Settings.Page.TerminalDisconnect" = "Deconectare SSH si Telnet";
+"Settings.Page.VNCDisconnect" = "Deconectare VNC";
 "Settings.UIFontSize" = "Marime text interfata: %d";
 "Settings.TerminalFontSize" = "Marime text terminal: %d";
 "Settings.TerminalTheme" = "Tema terminal";
@@ -71,6 +73,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Reconecteaza automat la deconectarea de la server (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Adu in fata tab-ul care s-a reconectat singur (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "Tab-ul deconectat asteapta pana cand serverul accepta din nou conexiuni, de exemplu dupa o repornire, si apoi se reconecteaza. Nu dupa ce te deloghezi sau te deconectezi singur si nici cand autentificarea sau certificatul sunt refuzate. Fiecare tab poate activa sau dezactiva asta acolo unde arata deconectarea.";
+"Settings.TerminalCloseOnExit" = "Inchide tab-ul la iesire (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Mereu";
+"Settings.TerminalCloseOnExit.Never" = "Niciodata";
+"Settings.TerminalCloseOnExit.Clean" = "Doar la iesire curata";
+"Settings.TerminalCloseOnExitNote" = "Doar la iesire curata inchide tab-ul cand sesiunea se termina normal, ca dupa exit sau logout, si il lasa deschis cand conexiunea nu se poate face, e refuzata sau se rupe. Telnet nu deosebeste o conexiune rupta de un logout, asa ca acolo orice sfarsit dupa conectare conteaza ca iesire curata. Tab-urile SFTP urmeaza aceeasi alegere.";
+"Settings.SSHKeepAlive" = "Incheie sesiunea cand serverul nu mai raspunde (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh intreaba serverul la fiecare 30 de secunde daca mai e acolo si incheie sesiunea dupa trei intrebari fara raspuns, asa ca beculetul de pe tab devine rosu in cel mult doua minute. Oprit, o conexiune cazuta fara niciun semn poate parea conectata vreo doua ore. Pornit, si o intrerupere mai lunga, de exemplu repornirea unui router, incheie sesiuni care si-ar fi revenit singure. La fel la SFTP. Se aplica sesiunilor deschise de acum incolo.";
+"Settings.VNCCloseTabOnDisconnect" = "Inchide tab-ul la deconectare (VNC)";
 "Settings.RestoreSessions" = "Redeschide conexiunile din sesiunea anterioara la pornire";
 "Settings.Autosave" = "Salveaza automat modificarile";
 "Settings.AutosaveOff" = "Oprit";
@@ -165,6 +175,9 @@
 /* Meniu contextual */
 "Context.Edit" = "Editeaza...";
 "Context.Connect" = "Conecteaza";
+"Context.SwitchToTab" = "Treci la tab-ul ei";
+"Context.ReconnectInTab" = "Reconecteaza in tab-ul ei";
+"Context.ConnectNewTab" = "Conecteaza in tab nou";
 "Context.SFTP" = "Transfer fisiere (SFTP)";
 "Context.ExternalToolsSubmenu" = "Unelte externe";
 "Context.NewConnectionHere" = "Conexiune noua aici";
@@ -565,10 +578,18 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Editor.ExternalAppHint" = "Ruleaza acel tool extern cu host-ul, userul, portul si parola conexiunii, intr-un tab de terminal.";
 "Settings.TabHoverPreview" = "Preview live cand cursorul sta pe un tab";
 "Settings.TabHoverPreviewNote" = "Arata o imagine mica, live, a unui tab care nu e pe ecran, dupa ce cursorul sta putin pe el. Nu ia niciodata tastatura sau click-ul.";
-"Settings.ReopenOpenConnection" = "Deschiderea unei conexiuni deja deschise";
-"Settings.ReopenOpenConnection.NewTab" = "Deschide un tab nou";
-"Settings.ReopenOpenConnection.SwitchToTab" = "Treci la tab-ul ei";
-"Settings.ReopenOpenConnectionNote" = "Trecerea la tab-ul ei pastreaza o singura sesiune pe conexiune. O a doua autentificare RDP cu acelasi utilizator ia sesiunea Windows de la primul tab. Duplica tab, din meniul tab-ului, deschide mereu un tab nou.";
+"Settings.DoubleClickWithTab" = "Dublu-click pe o conexiune care are deja tab";
+"Settings.DoubleClickWithTab.NewTab" = "Deschide un tab nou";
+"Settings.DoubleClickWithTab.Ended" = "Reconecteaza tab-ul terminat, altfel deschide unul nou";
+"Settings.DoubleClickWithTab.Go" = "Treci la tab-ul ei, reconectat daca s-a terminat";
+"Settings.DoubleClickWithTabNote" = "Conteaza si un tab a carui sesiune s-a terminat. Meniul conexiunii din sidebar iti da toate variantele, orice ai ales aici. Trecerea la tab-ul ei pastreaza o singura sesiune pe conexiune: o a doua autentificare RDP cu acelasi utilizator ia sesiunea Windows de la primul tab. Duplica tab, din meniul tab-ului, deschide mereu un tab nou.";
+
+/* The light on a tab's icon */
+"TabLight.Connected" = "Conectat";
+"TabLight.Connecting" = "Se conecteaza";
+"TabLight.NotConnected" = "Neconectat";
+"TabLight.Running" = "Ruleaza";
+"TabLight.Finished" = "S-a incheiat";
 
 /* 1Password */
 "OnePassword.Reading" = "Se citeste din 1Password…";

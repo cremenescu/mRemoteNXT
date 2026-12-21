@@ -22,6 +22,8 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     private var desktop = CGSize.zero
     private var lastImage: CGImage?
 
+    /// Called when the session is on.
+    var onConnected: (() -> Void)?
     /// Called on disconnect AFTER a successful connection (not on connect failure).
     var onDisconnect: (() -> Void)?
     /// Called whenever the session stops, failed connections included: the tab is dead.
@@ -197,6 +199,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         desktop = CGSize(width: Int(width), height: Int(height))
         needsLayout = true
         startClipboard()
+        onConnected?()
     }
 
     func vncClient(_ client: VNCClient, didUpdate image: CGImage) {
@@ -718,11 +721,13 @@ extension AppModel {
 struct VNCContainer: NSViewRepresentable {
     let session: Session
     let isActive: Bool
+    var onConnected: () -> Void = {}
     var onDisconnect: () -> Void = {}
     var onEnded: () -> Void = {}
 
     func makeNSView(context: Context) -> SessionHostView<VNCNSView> {
         let view = VNCNSView(session: session)
+        view.onConnected = onConnected
         view.onDisconnect = onDisconnect
         view.onEnded = onEnded
         SessionViews.shared.register(session.id, view)

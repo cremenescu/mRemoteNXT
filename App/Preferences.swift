@@ -72,11 +72,10 @@ final class Preferences: ObservableObject {
     @Published var tabHoverPreview: Bool = false {
         didSet { UserDefaults.standard.set(tabHoverPreview, forKey: "tabHoverPreview") }
     }
-    /// Opening a connection that already has a live tab brings that tab forward. Off (the
-    /// default) opens another tab beside the one in use, as the old tab may be buried among
-    /// tabs opened long ago.
-    @Published var reopenSwitchesToTab: Bool = false {
-        didSet { UserDefaults.standard.set(reopenSwitchesToTab, forKey: "reopenSwitchesToTab") }
+    /// What a double-click in the sidebar does with a connection that already has a tab. The
+    /// connection's menu there offers every choice, whatever this says.
+    @Published var doubleClickWithTab: DoubleClickWithTab = .reconnectEnded {
+        didSet { UserDefaults.standard.set(doubleClickWithTab.rawValue, forKey: "doubleClickWithTab") }
     }
     /// RDP desktops at Retina pixel density (the default) or at the size in points.
     @Published var rdpOptimizeForRetina: Bool = true {
@@ -166,8 +165,24 @@ final class Preferences: ObservableObject {
     @Published var updateTabTitleFromTerminal: Bool = true {
         didSet { UserDefaults.standard.set(updateTabTitleFromTerminal, forKey: "updateTabTitleFromTerminal") }
     }
+    /// RDP tabs. VNC tabs went by it too until they got a switch of their own, below.
     @Published var closeTabOnDisconnect: Bool = false {
         didSet { UserDefaults.standard.set(closeTabOnDisconnect, forKey: "closeTabOnDisconnect") }
+    }
+    /// A VNC tab closes once a session that had connected ends.
+    @Published var vncCloseTabOnDisconnect: Bool = false {
+        didSet { UserDefaults.standard.set(vncCloseTabOnDisconnect, forKey: "vncCloseTabOnDisconnect") }
+    }
+    /// When an SSH, Telnet or SFTP tab closes by itself after its session ends, as PuTTY's
+    /// "Close window on exit". Never by default, as before there was a choice.
+    @Published var terminalCloseOnExit: TerminalCloseOnExit = .never {
+        didSet { UserDefaults.standard.set(terminalCloseOnExit.rawValue, forKey: "terminalCloseOnExit") }
+    }
+    /// ssh and sftp ask the server now and then whether it is still there, and end the session
+    /// when it stops answering. Off by default: a connection that only pauses, as while a router
+    /// restarts, comes back by itself without this. Read at connect time.
+    @Published var sshKeepAlive: Bool = false {
+        didSet { UserDefaults.standard.set(sshKeepAlive, forKey: "sshKeepAlive") }
     }
     /// Whether a disconnected RDP tab waits for the server and reconnects by itself, as
     /// mRemoteNG's "Automatically try to reconnect when disconnected from server". Only the
@@ -264,7 +279,12 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "commandWClosesTab") as? Bool { commandWClosesTab = v }
         if let v = d.object(forKey: "rdpOptimizeForRetina") as? Bool { rdpOptimizeForRetina = v }
         if let v = d.object(forKey: "tabHoverPreview") as? Bool { tabHoverPreview = v }
-        if let v = d.object(forKey: "reopenSwitchesToTab") as? Bool { reopenSwitchesToTab = v }
+        if let v = d.string(forKey: "doubleClickWithTab"), let c = DoubleClickWithTab(rawValue: v) {
+            doubleClickWithTab = c
+        } else if d.bool(forKey: "reopenSwitchesToTab") {
+            // The switch it was while it had two choices, until one of the three is picked.
+            doubleClickWithTab = .switchToTab
+        }
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
         if let v = d.string(forKey: "rdpServerVerification") { rdpServerVerification = v }
         if let v = d.object(forKey: "rdpNewerGraphics") as? Bool { rdpNewerGraphics = v }
@@ -285,6 +305,18 @@ final class Preferences: ObservableObject {
         if let v = d.string(forKey: "lastWhatsNewBuild") { lastWhatsNewBuild = v }
         if let v = d.object(forKey: "updateTabTitleFromTerminal") as? Bool { updateTabTitleFromTerminal = v }
         if let v = d.object(forKey: "closeTabOnDisconnect") as? Bool { closeTabOnDisconnect = v }
+        if let v = d.object(forKey: "vncCloseTabOnDisconnect") as? Bool {
+            vncCloseTabOnDisconnect = v
+        } else {
+            // Once, on the first launch with a switch of its own: VNC tabs keep doing what the
+            // RDP switch had them do. Set in init, the property does not write itself.
+            vncCloseTabOnDisconnect = closeTabOnDisconnect
+            d.set(closeTabOnDisconnect, forKey: "vncCloseTabOnDisconnect")
+        }
+        if let v = d.string(forKey: "terminalCloseOnExit"), let m = TerminalCloseOnExit(rawValue: v) {
+            terminalCloseOnExit = m
+        }
+        if let v = d.object(forKey: "sshKeepAlive") as? Bool { sshKeepAlive = v }
         if let v = d.object(forKey: "rdpReconnectWhenAvailable") as? Bool { rdpReconnectWhenAvailable = v }
         if let v = d.object(forKey: "rdpReconnectBringsTabToFront") as? Bool { rdpReconnectBringsTabToFront = v }
         if let v = d.object(forKey: "restoreSessions") as? Bool { restoreSessions = v }

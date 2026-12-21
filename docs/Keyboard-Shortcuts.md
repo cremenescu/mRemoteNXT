@@ -14,7 +14,7 @@
 | ⌥⌘T | Show or hide the tab bars |
 | ⌃⌘F | Full screen |
 | Return | Edit the selected connection |
-| Double-click | Open the connection in a new tab |
+| Double-click | Open the connection; [Settings](Settings.md#general) has what it does when the connection already has a tab |
 
 ## Inside RDP and VNC sessions
 
