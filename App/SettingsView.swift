@@ -236,10 +236,9 @@ struct SettingsView: View {
                 Toggle(t("Settings.RestoreWindows"), isOn: $prefs.restoreWindows)
             }
             Toggle(t("Settings.RestoreSessions"), isOn: $prefs.restoreSessions)
-            noted(t("Settings.ReopenOpenConnectionNote")) {
-                Picker(t("Settings.ReopenOpenConnection"), selection: $prefs.reopenSwitchesToTab) {
-                    Text(t("Settings.ReopenOpenConnection.NewTab")).tag(false)
-                    Text(t("Settings.ReopenOpenConnection.SwitchToTab")).tag(true)
+            noted(t("Settings.DoubleClickWithTabNote")) {
+                widePicker(t("Settings.DoubleClickWithTab"), selection: $prefs.doubleClickWithTab) {
+                    ForEach(DoubleClickWithTab.allCases) { Text($0.label).tag($0) }
                 }
             }
             noted(t("Settings.ShowWhatsNewNote")) {
@@ -443,6 +442,9 @@ struct SettingsView: View {
                     ForEach(TerminalCloseOnExit.allCases) { Text($0.label).tag($0) }
                 }
             }
+            noted(t("Settings.SSHKeepAliveNote")) {
+                Toggle(t("Settings.SSHKeepAlive"), isOn: $prefs.sshKeepAlive)
+            }
         }
     }
 
@@ -630,6 +632,24 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 4) {
             row()
             note(text)
+        }
+    }
+
+    /// A picker with long choices, which the form would cut short beside a long label: next to
+    /// the label while that leaves it some room, else below it.
+    private func widePicker<Choice: Hashable, Choices: View>(
+        _ label: String, selection: Binding<Choice>, @ViewBuilder _ choices: () -> Choices
+    ) -> some View {
+        let picker = Picker(label, selection: selection, content: choices).labelsHidden().fixedSize()
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(label).frame(idealWidth: 180, maxWidth: .infinity, alignment: .leading)
+                picker
+            }
+            VStack(alignment: .leading) {
+                Text(label)
+                picker
+            }
         }
     }
 

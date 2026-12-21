@@ -8,6 +8,14 @@ macOS no longer includes `telnet`; install it with `brew install telnet`. The ap
 
 A password stored for the connection is typed for you when `ssh` asks for it, once, while the session is signing in. Nothing extra needs installing for that.
 
+## When a session ends
+
+The tab stays, with what the terminal showed and a red light on its icon; **Reconnect** in its menu starts the session again in the same tab. **Close tab on exit** in Settings, under **SSH · Telnet › Disconnect**, closes the tab instead: always, or only on a clean exit, when the session ended normally, as after `exit` or logout. A connection that could not be made, was refused or broke then keeps its tab, with the reason in it. Telnet cannot tell a broken connection from a logout, so there every end after connecting counts as clean.
+
+### When the server goes away
+
+A server that is switched off, or a network that drops, does not tell `ssh`, and the tab can go on looking connected: for about two hours, when you do not type in it. With **End the session when the server stops answering** on, `ssh` asks the server every 30 seconds whether it is still there and ends the session after three questions without an answer, so the light turns red within two minutes. The price is that a longer interruption, such as a router restarting, also ends sessions that would have come back by themselves. It takes the place of `ServerAliveInterval` and `ServerAliveCountMax` in your `~/.ssh/config`.
+
 ## The terminal
 
 - **Copy on select** and **right-click to paste**, as in PuTTY.

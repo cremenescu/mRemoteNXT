@@ -47,6 +47,12 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     private var sentShift = false
     private var sentAlt = false
     private var cadObserver: NSObjectProtocol?
+    /// Called when the session is on, and again each time one that dropped is back.
+    var onConnected: (() -> Void)?
+    /// Called when the connection dropped and is being made again by itself.
+    var onReconnecting: (() -> Void)?
+    /// Being made again; a picture says that it worked (see RDPCore's onReconnecting).
+    private var reconnecting = false
     /// Called on disconnect AFTER a successful connection (not on connect failure).
     var onDisconnect: (() -> Void)?
     /// Called whenever the session stops, failed connections included: the tab is dead.
@@ -514,10 +520,15 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         desktop = CGSize(width: Int(width), height: Int(height))
         didConnectOnce = true
         connectedAt = Date()
+        onConnected?()
     }
 
     func rdpClient(_ client: RDPClient, didUpdate image: CGImage) {
         clearStatus()
+        if reconnecting {
+            reconnecting = false
+            onConnected?()
+        }
         layer?.contents = image
         framesShown &+= 1
         if let notice = keyboardNotice {
@@ -682,6 +693,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         let host = session.node.hostname
         showStatus(attempt == 0 ? String(format: t("RDP.Reconnecting"), host)
                                 : String(format: t("RDP.ReconnectingAttempt"), host, Int(attempt), 10))
+        reconnecting = true
+        onReconnecting?()
     }
 
     func rdpClient(_ client: RDPClient, didDisconnectWithError error: String?, reason: String?) {
@@ -1055,6 +1068,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 struct RDPContainer: NSViewRepresentable {
     let session: Session
     let isActive: Bool
+    var onConnected: () -> Void = {}
+    var onReconnecting: () -> Void = {}
     var onDisconnect: () -> Void = {}
     var onEnded: () -> Void = {}
     var onNeedsReconnect: () -> Void = {}
@@ -1062,6 +1077,8 @@ struct RDPContainer: NSViewRepresentable {
 
     func makeNSView(context: Context) -> SessionHostView<RDPNSView> {
         let view = RDPNSView(session: session)
+        view.onConnected = onConnected
+        view.onReconnecting = onReconnecting
         view.onDisconnect = onDisconnect
         view.onEnded = onEnded
         view.onNeedsReconnect = onNeedsReconnect
