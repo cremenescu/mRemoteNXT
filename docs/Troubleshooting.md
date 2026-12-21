@@ -28,6 +28,8 @@
 
 **A Telnet tab says telnet was not found.** macOS no longer includes it. Install it with `brew install telnet`, then reconnect the tab.
 
+**A tab looks connected, but the server is gone.** Turn on **End the session when the server stops answering (SSH)** in Settings, under **SSH · Telnet › Disconnect**. See [SSH](SSH-Telnet-SFTP.md#when-the-server-goes-away).
+
 **The Option key types the wrong thing in the terminal.** Check **Use Option as Meta key** in Settings: off for layouts that type `@`, `[` or `{` with Option, on for Emacs-style Meta.
 
 ## 1Password

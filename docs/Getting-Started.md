@@ -28,7 +28,11 @@ Below the tree, a status bar shows the selected connection's host, user, domain 
 
 ## Opening connections
 
-Double-click a connection, or select it and use **Connect**. Each connection opens in a tab, and switching tabs leaves the sessions running.
+Double-click a connection, or right-click it and choose **Connect**. Each connection opens in a tab, and switching tabs leaves the sessions running.
+
+The light on a tab's icon says how its session stands: green while it is connected, yellow while it connects, red once it has ended or could not connect. RDP is yellow too while it reconnects by itself. Rest the pointer on the icon to read the same in words. An external tool is green while it runs, and a web page has no light.
+
+A connection that already has a tab offers more in its menu: **Switch to its tab** while the session is on, **Reconnect in its tab** once it has ended, and **Connect in new tab**. What a double-click does then is chosen in [Settings](Settings.md#general); unless you change it, it reconnects a tab whose session has ended, and otherwise opens a new one.
 
 - Right-click a tab for Reconnect, Disconnect, Duplicate tab, Rename tab, Connection Info, Full screen and, for RDP and VNC, **Send Ctrl+Alt+Del**.
 - With **Live preview when the pointer rests on a tab** on in [Settings](Settings.md), resting the pointer on a tab that is not on screen shows a small live picture of it.

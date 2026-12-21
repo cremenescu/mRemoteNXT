@@ -10,7 +10,18 @@ import MRNGCore
 
 /// An open session backed by a tab.
 struct Session: Identifiable {
-    enum Kind { case ssh, telnet, http, externalApp, rdp, vnc, sftp, externalTool, unsupported }
+    enum Kind {
+        case ssh, telnet, http, externalApp, rdp, vnc, sftp, externalTool, unsupported
+
+        /// Whether its tab has the light that says how the session stands: it is a connection
+        /// to a server, or a tool that runs. A web page is neither.
+        var hasLight: Bool {
+            switch self {
+            case .ssh, .telnet, .sftp, .rdp, .vnc, .externalTool: return true
+            case .http, .externalApp, .unsupported: return false
+            }
+        }
+    }
     let id = UUID()
     var title: String
     let kind: Kind
@@ -88,6 +99,37 @@ struct Session: Identifiable {
             let literal = host.contains(":") ? "[\(host)]" : host
             let hostPort = port == 22 ? literal : "\(literal):\(port)"
             return user.isEmpty ? hostPort : "\(user)@\(hostPort)"
+        }
+    }
+}
+
+/// Where the session of a tab stands: the light on the tab's icon.
+enum SessionState {
+    case connecting, connected, ended
+
+    /// In words, for the pointer and for VoiceOver. An external tool runs rather than connects.
+    func label(for kind: Session.Kind) -> String {
+        switch self {
+        case .connecting: return t("TabLight.Connecting")
+        case .connected: return t(kind == .externalTool ? "TabLight.Running" : "TabLight.Connected")
+        case .ended: return t(kind == .externalTool ? "TabLight.Finished" : "TabLight.NotConnected")
+        }
+    }
+}
+
+/// What a double-click in the sidebar does with a connection that already has a tab, one whose
+/// session has ended included.
+enum DoubleClickWithTab: String, CaseIterable, Identifiable {
+    case newTab
+    /// What the app did before there was a choice. The default.
+    case reconnectEnded
+    case switchToTab
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .newTab: return t("Settings.DoubleClickWithTab.NewTab")
+        case .reconnectEnded: return t("Settings.DoubleClickWithTab.Ended")
+        case .switchToTab: return t("Settings.DoubleClickWithTab.Go")
         }
     }
 }
@@ -299,6 +341,18 @@ final class AppModel: ObservableObject {
     }
     var closeTabOnDisconnect: Bool {
         get { prefs.closeTabOnDisconnect } set { prefs.closeTabOnDisconnect = newValue }
+    }
+    var vncCloseTabOnDisconnect: Bool { prefs.vncCloseTabOnDisconnect }
+
+    /// Whether an SSH, Telnet or SFTP tab closes now that its session has ended (Settings,
+    /// Close tab on exit). An External Tool's tab stays, with what the tool printed.
+    func closesTab(of kind: Session.Kind, clean: Bool) -> Bool {
+        guard kind == .ssh || kind == .telnet || kind == .sftp else { return false }
+        switch prefs.terminalCloseOnExit {
+        case .always: return true
+        case .never: return false
+        case .clean: return clean
+        }
     }
     var tabHoverPreview: Bool { prefs.tabHoverPreview }
     var rdpReconnectBringsTabToFront: Bool { prefs.rdpReconnectBringsTabToFront }
@@ -1263,22 +1317,42 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Tabs whose connection has stopped — closed by the server, failed to connect, or the
-    /// ssh process gone. Kept so opening the connection again revives its tab in place.
-    private var endedSessions = Set<UUID>()
+    /// Where the session of each open tab stands. One closed by the server, that failed to
+    /// connect or whose process is gone has ended; its tab stays, and can be reconnected in
+    /// place. A tab without a light is only in here once it has ended: a web page whose logon
+    /// could not be read from 1Password.
+    @Published private(set) var sessionStates: [UUID: SessionState] = [:]
     /// Reads from 1Password under way, by session (see SessionLogons).
     var logonTasks: [UUID: Task<Void, Never>] = [:]
 
+    func sessionConnected(_ id: UUID) {
+        if sessionStates[id] == .connecting { sessionStates[id] = .connected }
+    }
+
+    /// The connection dropped and is being made again by itself (RDP).
+    func sessionReconnecting(_ id: UUID) {
+        if sessionStates[id] == .connected { sessionStates[id] = .connecting }
+    }
+
+    /// For good: reconnecting the tab makes a new session.
     func sessionEnded(_ id: UUID) {
-        endedSessions.insert(id)
+        // A tab that was closed has nothing left to say, though its process still reports its end.
+        if sessions.contains(where: { $0.id == id }) { sessionStates[id] = .ended }
         // Back in its tab, with the reason it ended on it and Reconnect in the tab's menu.
         SessionFullScreen.leave(id)
     }
 
-    /// `newTab`: always open another session, as the tab menu's Duplicate does. Otherwise a tab
-    /// of this connection that has died is reconnected, and a live one is brought forward when
-    /// Settings asks for it, the way mRemoteNG jumps to an open connection: a second RDP logon
-    /// as the same user takes the Windows session away from the first tab.
+    /// The tabs `node` is open in, as opening it again sees them: the first with a live session
+    /// and the first whose session has ended, in the order of the tab bar. A file transfer or
+    /// an external tool on the same connection is not one of them.
+    func tabs(of node: MRNGNode) -> (live: Session?, ended: Session?) {
+        let wanted = kind(for: node)
+        let mine = sessions.filter { $0.node === node && $0.kind == wanted && !$0.temporary }
+        return (mine.first { sessionStates[$0.id] != .ended }, mine.first { sessionStates[$0.id] == .ended })
+    }
+
+    /// `newTab`: always open another session, as the tab menu's Duplicate does. Otherwise, for
+    /// a connection that already has a tab, what Settings says a double-click does.
     func connect(_ node: MRNGNode, newTab: Bool = false) {
         guard !node.isContainer else { return }
         // mRemoteNG's "external application": run the External Tool the connection names,
@@ -1288,22 +1362,18 @@ final class AppModel: ObservableObject {
             runTool(tool, on: node, title: node.name)
             return
         }
-        // A tab of this connection that has died is brought back where it is, rather than
-        // opening a second one beside it. A live tab is brought forward only if Settings says
-        // so; by default opening again means another session, beside the tab in use.
-        let wanted = kind(for: node)
-        if !newTab {
-            let mine = sessions.filter { $0.node === node && $0.kind == wanted && !$0.temporary }
-            if prefs.reopenSwitchesToTab, let live = mine.first(where: { !endedSessions.contains($0.id) }) {
+        if !newTab, prefs.doubleClickWithTab != .newTab {
+            let tabs = tabs(of: node)
+            if prefs.doubleClickWithTab == .switchToTab, let live = tabs.live {
                 showSession(live.id)
                 return
             }
-            if let dead = mine.first(where: { endedSessions.contains($0.id) }) {
-                reconnect(dead)
+            if let ended = tabs.ended {
+                reconnect(ended)
                 return
             }
         }
-        let session = Session(title: node.name, kind: wanted, node: node,
+        let session = Session(title: node.name, kind: kind(for: node), node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
         open(session, nameInTitle: .plain)
     }
@@ -1313,6 +1383,7 @@ final class AppModel: ObservableObject {
         var session = session
         session.nameInTitle = nameInTitle
         prepare(&session)
+        sessionStates[session.id] = session.kind.hasLight ? .connecting : nil
         sessions.append(session)
         selectedSessionID = session.id
         selectedPanel = session.panel
@@ -1394,9 +1465,16 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// A tab closing by itself because its session ended and Settings says so. Not while
+    /// quitting: the tabs open then are the ones the next launch brings back.
+    func closeEndedTab(_ id: UUID) {
+        guard !WindowRegistry.shared.isTerminating else { return }
+        closeSession(id)
+    }
+
     func closeSession(_ id: UUID) {
         stopReading(id)
-        endedSessions.remove(id)
+        sessionStates[id] = nil
         sessions.removeAll { $0.id == id }
         if selectedSessionID == id {
             // Prefer a session in the current panel; otherwise the last session.
@@ -1446,7 +1524,8 @@ final class AppModel: ObservableObject {
         fresh.rdpReconnectWhenAvailable = session.rdpReconnectWhenAvailable
         fresh.fromFile = fromFile
         prepare(&fresh)
-        endedSessions.remove(session.id)
+        sessionStates[session.id] = nil
+        sessionStates[fresh.id] = fresh.kind.hasLight ? .connecting : nil
         sessions[idx] = fresh
         if select || selectedSessionID == session.id {
             selectedSessionID = fresh.id

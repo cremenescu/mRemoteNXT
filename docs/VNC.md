@@ -26,6 +26,10 @@ Scaling and View only can also be changed for the open session from the tab's me
 
 With **Share the clipboard with VNC sessions** on in Settings, text copied on the Mac goes to the VNC tab on screen and text copied there comes back. Only text: files and images are not shared.
 
+## When a session ends
+
+The tab stays and says why. **Close tab on disconnect** in Settings, under **VNC › Disconnect**, closes it instead, once the session had connected; a connection that could not be made keeps its tab.
+
 ## Logging
 
 **Diagnostic logging (VNC)** in Settings, under **VNC › Advanced**, writes LibVNCClient's messages to `~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log`; **Show in Finder** opens the folder. Attach it to a bug report about a VNC connection.
