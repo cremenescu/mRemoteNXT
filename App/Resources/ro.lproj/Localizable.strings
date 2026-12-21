@@ -59,6 +59,8 @@
 "Settings.Page.RDPAdvanced" = "RDP avansat";
 "Settings.Page.VNCClipboard" = "Clipboard VNC";
 "Settings.Page.VNCAdvanced" = "VNC avansat";
+"Settings.Page.TerminalDisconnect" = "Deconectare SSH si Telnet";
+"Settings.Page.VNCDisconnect" = "Deconectare VNC";
 "Settings.UIFontSize" = "Marime text interfata: %d";
 "Settings.TerminalFontSize" = "Marime text terminal: %d";
 "Settings.TerminalTheme" = "Tema terminal";
@@ -71,6 +73,12 @@
 "Settings.RDPReconnectWhenAvailable" = "Reconecteaza automat la deconectarea de la server (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Adu in fata tab-ul care s-a reconectat singur (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "Tab-ul deconectat asteapta pana cand serverul accepta din nou conexiuni, de exemplu dupa o repornire, si apoi se reconecteaza. Nu dupa ce te deloghezi sau te deconectezi singur si nici cand autentificarea sau certificatul sunt refuzate. Fiecare tab poate activa sau dezactiva asta acolo unde arata deconectarea.";
+"Settings.TerminalCloseOnExit" = "Inchide tab-ul la iesire (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Mereu";
+"Settings.TerminalCloseOnExit.Never" = "Niciodata";
+"Settings.TerminalCloseOnExit.Clean" = "Doar la iesire curata";
+"Settings.TerminalCloseOnExitNote" = "Doar la iesire curata inchide tab-ul cand sesiunea se termina normal, ca dupa exit sau logout, si il lasa deschis cand conexiunea nu se poate face, e refuzata sau se rupe. Telnet nu deosebeste o conexiune rupta de un logout, asa ca acolo orice sfarsit dupa conectare conteaza ca iesire curata. Tab-urile SFTP urmeaza aceeasi alegere.";
+"Settings.VNCCloseTabOnDisconnect" = "Inchide tab-ul la deconectare (VNC)";
 "Settings.RestoreSessions" = "Redeschide conexiunile din sesiunea anterioara la pornire";
 "Settings.Autosave" = "Salveaza automat modificarile";
 "Settings.AutosaveOff" = "Oprit";

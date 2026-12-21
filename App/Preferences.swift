@@ -141,8 +141,18 @@ final class Preferences: ObservableObject {
     @Published var updateTabTitleFromTerminal: Bool = true {
         didSet { UserDefaults.standard.set(updateTabTitleFromTerminal, forKey: "updateTabTitleFromTerminal") }
     }
+    /// RDP tabs. VNC tabs went by it too until they got a switch of their own, below.
     @Published var closeTabOnDisconnect: Bool = false {
         didSet { UserDefaults.standard.set(closeTabOnDisconnect, forKey: "closeTabOnDisconnect") }
+    }
+    /// A VNC tab closes once a session that had connected ends.
+    @Published var vncCloseTabOnDisconnect: Bool = false {
+        didSet { UserDefaults.standard.set(vncCloseTabOnDisconnect, forKey: "vncCloseTabOnDisconnect") }
+    }
+    /// When an SSH, Telnet or SFTP tab closes by itself after its session ends, as PuTTY's
+    /// "Close window on exit". Never by default, as before there was a choice.
+    @Published var terminalCloseOnExit: TerminalCloseOnExit = .never {
+        didSet { UserDefaults.standard.set(terminalCloseOnExit.rawValue, forKey: "terminalCloseOnExit") }
     }
     /// Whether a disconnected RDP tab waits for the server and reconnects by itself, as
     /// mRemoteNG's "Automatically try to reconnect when disconnected from server". Only the
@@ -252,6 +262,17 @@ final class Preferences: ObservableObject {
         if let v = d.string(forKey: "lastWhatsNewBuild") { lastWhatsNewBuild = v }
         if let v = d.object(forKey: "updateTabTitleFromTerminal") as? Bool { updateTabTitleFromTerminal = v }
         if let v = d.object(forKey: "closeTabOnDisconnect") as? Bool { closeTabOnDisconnect = v }
+        if let v = d.object(forKey: "vncCloseTabOnDisconnect") as? Bool {
+            vncCloseTabOnDisconnect = v
+        } else {
+            // Once, on the first launch with a switch of its own: VNC tabs keep doing what the
+            // RDP switch had them do. Set in init, the property does not write itself.
+            vncCloseTabOnDisconnect = closeTabOnDisconnect
+            d.set(closeTabOnDisconnect, forKey: "vncCloseTabOnDisconnect")
+        }
+        if let v = d.string(forKey: "terminalCloseOnExit"), let m = TerminalCloseOnExit(rawValue: v) {
+            terminalCloseOnExit = m
+        }
         if let v = d.object(forKey: "rdpReconnectWhenAvailable") as? Bool { rdpReconnectWhenAvailable = v }
         if let v = d.object(forKey: "rdpReconnectBringsTabToFront") as? Bool { rdpReconnectBringsTabToFront = v }
         if let v = d.object(forKey: "restoreSessions") as? Bool { restoreSessions = v }

@@ -66,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "RDP advanced";
 "Settings.Page.VNCClipboard" = "VNC clipboard";
 "Settings.Page.VNCAdvanced" = "VNC advanced";
+"Settings.Page.TerminalDisconnect" = "SSH and Telnet disconnect";
+"Settings.Page.VNCDisconnect" = "VNC disconnect";
 "Settings.UIFontSize" = "UI font size: %d";
 "Settings.TerminalFontSize" = "Terminal font size: %d";
 "Settings.TerminalTheme" = "Terminal theme";
@@ -78,6 +80,12 @@
 "Settings.RDPReconnectWhenAvailable" = "Reconnect automatically when disconnected from the server (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Bring a tab that reconnected by itself to the front (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "The disconnected tab waits until the server takes connections again, for example after a restart, and then reconnects. Not after you sign out or disconnect yourself, or when the logon or certificate is refused. Each tab can also turn it on or off where it shows the disconnect.";
+"Settings.TerminalCloseOnExit" = "Close tab on exit (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Always";
+"Settings.TerminalCloseOnExit.Never" = "Never";
+"Settings.TerminalCloseOnExit.Clean" = "Only on clean exit";
+"Settings.TerminalCloseOnExitNote" = "Only on clean exit closes the tab when the session ends normally, as after exit or logout, and leaves it open when the connection cannot be made, is refused or breaks. Telnet cannot tell a broken connection from a logout, so there every end after connecting counts as clean. SFTP tabs go by the same choice.";
+"Settings.VNCCloseTabOnDisconnect" = "Close tab on disconnect (VNC)";
 "Settings.RestoreSessions" = "Reopen last session's connections on launch";
 "Settings.Autosave" = "Save changes automatically";
 "Settings.AutosaveOff" = "Off";

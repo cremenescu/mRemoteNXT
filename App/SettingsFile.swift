@@ -240,6 +240,10 @@ enum SettingsFileTable {
         },
         .toggle("Terminal", "UpdateTabTitle", .terminal, "Settings.UpdateTabTitleFromTerminal", \.updateTabTitleFromTerminal),
         .toggle("Terminal", "OptionAsMeta", .terminal, "Settings.OptionAsMeta", \.optionAsMetaKey),
+        .choice("TerminalDisconnect", "CloseTabOnExit", .terminalDisconnect, "Settings.TerminalCloseOnExit",
+                \.terminalCloseOnExit) {
+            TerminalCloseOnExit.allCases.map { ($0, $0.label) }
+        },
         .toggle("RDPDisplay", "OptimizeForRetina", .rdpDisplay, "Settings.OptimizeForRetina", \.rdpOptimizeForRetina),
         .text("RDPDisplay", "Interpolation", .rdpDisplay, "Settings.Interpolation", \.rdpInterpolation) {
             [("automatic", t("Settings.Interpolation.Automatic")),
@@ -265,6 +269,8 @@ enum SettingsFileTable {
         .toggle("RDPAdvanced", "LogHideServers", .rdpAdvanced, "Settings.RDPLogHideServers", \.rdpLogHideServers),
         .toggle("RDPAdvanced", "LogHideFiles", .rdpAdvanced, "Settings.RDPLogHideFiles", \.rdpLogHideFiles),
         .toggle("VNCClipboard", "Clipboard", .vncClipboard, "Settings.VNCClipboard", \.vncClipboard),
+        .toggle("VNCDisconnect", "CloseTabOnDisconnect", .vncDisconnect, "Settings.VNCCloseTabOnDisconnect",
+                \.vncCloseTabOnDisconnect),
         .toggle("VNCAdvanced", "DiagnosticLogging", .vncAdvanced, "Settings.VNCDiagnosticLogging", \.vncDiagnosticLogging),
         .toggle("VNCAdvanced", "LogHideServers", .vncAdvanced, "Settings.VNCLogHideServers", \.vncLogHideServers),
     ] }

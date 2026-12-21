@@ -1069,12 +1069,15 @@ struct SessionView: View {
                 onTitleChange: { newTitle in
                     model.updateTitleFromTerminal(session.id, newTitle)
                 },
-                onEnded: { model.sessionEnded(session.id) }
+                onEnded: { clean in
+                    model.sessionEnded(session.id)
+                    if model.closesTab(of: session.kind, clean: clean) { model.closeEndedTab(session.id) }
+                }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .rdp:
             RDPContainer(session: session, isActive: isActive, onDisconnect: {
-                if model.closeTabOnDisconnect { model.closeSession(session.id) }
+                if model.closeTabOnDisconnect { model.closeEndedTab(session.id) }
             }, onEnded: {
                 model.sessionEnded(session.id)
             }, onNeedsReconnect: {
@@ -1092,7 +1095,7 @@ struct SessionView: View {
                 .overlay { away }
         case .vnc:
             VNCContainer(session: session, isActive: isActive, onDisconnect: {
-                if model.closeTabOnDisconnect { model.closeSession(session.id) }
+                if model.vncCloseTabOnDisconnect { model.closeEndedTab(session.id) }
             }, onEnded: {
                 model.sessionEnded(session.id)
             })

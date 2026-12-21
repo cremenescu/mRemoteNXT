@@ -300,6 +300,18 @@ final class AppModel: ObservableObject {
     var closeTabOnDisconnect: Bool {
         get { prefs.closeTabOnDisconnect } set { prefs.closeTabOnDisconnect = newValue }
     }
+    var vncCloseTabOnDisconnect: Bool { prefs.vncCloseTabOnDisconnect }
+
+    /// Whether an SSH, Telnet or SFTP tab closes now that its session has ended (Settings,
+    /// Close tab on exit). An External Tool's tab stays, with what the tool printed.
+    func closesTab(of kind: Session.Kind, clean: Bool) -> Bool {
+        guard kind == .ssh || kind == .telnet || kind == .sftp else { return false }
+        switch prefs.terminalCloseOnExit {
+        case .always: return true
+        case .never: return false
+        case .clean: return clean
+        }
+    }
     var tabHoverPreview: Bool { prefs.tabHoverPreview }
     var rdpReconnectBringsTabToFront: Bool { prefs.rdpReconnectBringsTabToFront }
 
@@ -1392,6 +1404,13 @@ final class AppModel: ObservableObject {
         } else if let first = inPanel.first {
             selectedSessionID = first.id
         }
+    }
+
+    /// A tab closing by itself because its session ended and Settings says so. Not while
+    /// quitting: the tabs open then are the ones the next launch brings back.
+    func closeEndedTab(_ id: UUID) {
+        guard !WindowRegistry.shared.isTerminating else { return }
+        closeSession(id)
     }
 
     func closeSession(_ id: UUID) {

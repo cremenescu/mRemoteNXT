@@ -31,6 +31,45 @@ enum CursorBlinkSpeed: String, CaseIterable, Identifiable {
     }
 }
 
+/// When an SSH, Telnet or SFTP tab closes by itself once its session has ended: PuTTY's
+/// "Close window on exit", with its three settings in its order.
+enum TerminalCloseOnExit: String, CaseIterable, Identifiable {
+    case always
+    /// The tab stays, as it always did. The default.
+    case never
+    /// Only after a session that ended normally, as after exit or logout. One that could not
+    /// connect, was refused or broke keeps its tab, with the reason in it.
+    case clean
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .always: return t("Settings.TerminalCloseOnExit.Always")
+        case .never: return t("Settings.TerminalCloseOnExit.Never")
+        case .clean: return t("Settings.TerminalCloseOnExit.Clean")
+        }
+    }
+
+    /// Whether a session ended the way "Only on clean exit" means. `status` is what SwiftTerm
+    /// reports: on macOS (1.21, its forkpty path) waitpid's raw status, not the exit code, and
+    /// nil when reading the terminal failed. `telnetConnected`: telnet said it got through.
+    static func endedCleanly(_ kind: Session.Kind, status: Int32?, telnetConnected: Bool) -> Bool {
+        switch kind {
+        case .ssh, .sftp:
+            // Both exit with 255 on an error of their own (no connection, logon refused,
+            // connection lost) and otherwise with the status of the remote session, whatever
+            // it is. A process killed by a signal did not end cleanly either.
+            guard let status, status & 0x7f == 0 else { return false }
+            return (status >> 8) & 0xff != 255
+        case .telnet:
+            // Telnet exits with 1 both when the server closes the session and when it never
+            // got through, so what tells the two apart is whether it got through.
+            return telnetConnected
+        default:
+            return false
+        }
+    }
+}
+
 /// Terminal with PuTTY-style behavior: copy-on-select + right-click paste.
 ///
 /// In addition:
@@ -139,7 +178,37 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
+        noteTelnetConnected(slice)
         answerPromptIfPresent(slice)
+    }
+
+    /// Telnet printed the line it prints once connected. Telnet exits with 1 both when the
+    /// server ends the session and when it never connected, so this is what "Close tab on
+    /// exit" goes by for a Telnet tab.
+    private(set) var telnetConnected = false
+    private var watchingTelnet = false
+    private var telnetOutput = ""
+
+    /// Called at spawn, for a Telnet tab only.
+    func watchTelnetConnect() {
+        telnetConnected = false
+        watchingTelnet = true
+        telnetOutput = ""
+    }
+
+    private func noteTelnetConnected(_ slice: ArraySlice<UInt8>) {
+        guard watchingTelnet else { return }
+        telnetOutput += String(decoding: slice, as: UTF8.self)
+        // Telnet's own lines come before anything from the server: "Escape character is '^]'."
+        // right after "Connected to host.", and only once the connection is made (checked with
+        // the telnet Homebrew installs, Apple's BSD telnet from remote_cmds).
+        if telnetOutput.contains("Escape character is") {
+            telnetConnected = true
+        } else if telnetOutput.utf8.count < 1024 {
+            return
+        }
+        watchingTelnet = false
+        telnetOutput = ""
     }
 
     private func answerPromptIfPresent(_ slice: ArraySlice<UInt8>) {
@@ -523,8 +592,9 @@ struct TerminalContainer: NSViewRepresentable {
     /// Called when the underlying terminal reports a new title via OSC 0/1/2.
     /// AppModel uses it to rename the SwiftUI tab live (e.g. `user@host:cwd`).
     var onTitleChange: (String) -> Void = { _ in }
-    /// The ssh/telnet/sftp process ended: the tab is dead until reconnected.
-    var onEnded: () -> Void = {}
+    /// The ssh/telnet/sftp process ended: the tab is dead until reconnected. True when the
+    /// session ended cleanly (TerminalCloseOnExit.endedCleanly).
+    var onEnded: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> TerminalCoordinator { TerminalCoordinator() }
 
@@ -533,7 +603,10 @@ struct TerminalContainer: NSViewRepresentable {
         term.font = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
         TerminalThemes.apply(theme, to: term)
         context.coordinator.onTitleChange = onTitleChange
-        context.coordinator.onProcessExit = { _ in onEnded() }
+        context.coordinator.onProcessExit = { [weak term] status in
+            onEnded(TerminalCloseOnExit.endedCleanly(session.kind, status: status,
+                                                     telnetConnected: term?.telnetConnected ?? false))
+        }
         SessionViews.shared.register(session.id, term)
         term.processDelegate = context.coordinator
         // changeScrollback() is the supported way to resize the buffer: it updates
@@ -544,6 +617,7 @@ struct TerminalContainer: NSViewRepresentable {
         term.terminal.changeScrollback(max(500, scrollbackLines))
         term.isActiveTab = isActive
         term.optionAsMetaKey = optionAsMetaKey
+        if session.kind == .telnet { term.watchTelnetConnect() }
         // Arm before the process starts: ssh can ask for the password within milliseconds.
         if session.kind == .ssh || session.kind == .sftp {
             term.armPasswordPrompts(
@@ -627,8 +701,10 @@ struct TerminalContainer: NSViewRepresentable {
             // which looks as if the app had filled it in. The answer goes to ssh as -l,
             // in front of the rest, so it stays one argument whatever is typed.
             if session.temporary && user.isEmpty {
-                let script = #"printf 'login as: '; IFS= read -r u || exit 1; "#
-                    + #"[ -n "$u" ] || exit 1; exec /usr/bin/ssh -l "$u" "$@""#
+                // 255 when nothing is typed, as for ssh's own errors: a logon given up is not
+                // a clean exit, so Close tab on exit leaves the tab under Only on clean exit.
+                let script = #"printf 'login as: '; IFS= read -r u || exit 255; "#
+                    + #"[ -n "$u" ] || exit 255; exec /usr/bin/ssh -l "$u" "$@""#
                 return Launch(executable: "/bin/sh", args: ["-c", script, "ssh"] + sshArgs)
             }
             return Launch(executable: "/usr/bin/ssh", args: sshArgs)
