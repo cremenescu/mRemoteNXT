@@ -20,6 +20,7 @@
 
 | Shortcut | Sent as |
 |---|---|
-| ⌘C, ⌘V, ⌘A… | Ctrl+C, Ctrl+V, Ctrl+A… (Command acts as Ctrl; not toward a Mac over VNC) |
+| ⌘C, ⌘V, ⌘A… | Ctrl+C, Ctrl+V, Ctrl+A…, from a Command key set to Ctrl (not toward a Mac over VNC) |
+| ⌘R, ⌘E, ⌘X… | Win+R, Win+E, Win+X… in RDP, from a Command key set to the Windows key; ⌃⌘F still leaves full screen |
 | ⌃⌥⌫ (Ctrl+Option+Delete) | Ctrl+Alt+Del |
 | Option + key | Alt + key in RDP, unless the layout types a character with it |

@@ -26,8 +26,11 @@
 
 | Setting | Default | What it does |
 |---|---|---|
-| Command acts as Ctrl (RDP and VNC) | Both Command keys | Or only the left, or only the right one. |
-| ⌘W closes the tab | on | Off: ⌘W reaches an RDP session as Ctrl+W. |
+| Left Command key, Right Command key (RDP and VNC) | Ctrl | Mac: the key keeps the Mac's shortcuts. Ctrl: ⌘C and the like reach the session as Ctrl+C. Windows key (RDP): every chord with the key reaches Windows as Win plus that key, except ⌃⌘F, which still leaves full screen; over VNC it acts as Mac. |
+| Left Command on its own opens Start | off | Shown while the left Command key is the Windows key. |
+| Windows key only in full screen | off | Shown while a Command key is the Windows key. On: it acts as Mac unless the session is in its own full screen. |
+| ⌘W closes the tab | on | Off: ⌘W reaches a connected session, as Ctrl+W from a Command key set to Ctrl. |
+| ⌘Q quits the app | on | Shown while a Command key is Ctrl. Off: ⌘Q reaches a connected RDP session as Alt+F4. |
 
 ## Saving
 
