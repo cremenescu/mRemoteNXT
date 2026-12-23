@@ -66,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "RDP advanced";
 "Settings.Page.VNCClipboard" = "VNC clipboard";
 "Settings.Page.VNCAdvanced" = "VNC advanced";
+"Settings.Page.TerminalDisconnect" = "SSH and Telnet disconnect";
+"Settings.Page.VNCDisconnect" = "VNC disconnect";
 "Settings.UIFontSize" = "UI font size: %d";
 "Settings.TerminalFontSize" = "Terminal font size: %d";
 "Settings.TerminalTheme" = "Terminal theme";
@@ -78,6 +80,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Reconnect automatically when disconnected from the server (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Bring a tab that reconnected by itself to the front (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "The disconnected tab waits until the server takes connections again, for example after a restart, and then reconnects. Not after you sign out or disconnect yourself, or when the logon or certificate is refused. Each tab can also turn it on or off where it shows the disconnect.";
+"Settings.TerminalCloseOnExit" = "Close tab on exit (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Always";
+"Settings.TerminalCloseOnExit.Never" = "Never";
+"Settings.TerminalCloseOnExit.Clean" = "Only on clean exit";
+"Settings.TerminalCloseOnExitNote" = "Only on clean exit closes the tab when the session ends normally, as after exit or logout, and leaves it open when the connection cannot be made, is refused or breaks. Telnet cannot tell a broken connection from a logout, so there every end after connecting counts as clean. SFTP tabs go by the same choice.";
+"Settings.SSHKeepAlive" = "End the session when the server stops answering (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh asks the server every 30 seconds whether it is still there and ends the session after three questions without an answer, so the light on its tab turns red within two minutes. Off, a connection that drops without a word can look connected for about two hours. On, a longer interruption, such as a router restarting, also ends sessions that would have come back by themselves. The same for SFTP. Applies to sessions opened from now on.";
+"Settings.VNCCloseTabOnDisconnect" = "Close tab on disconnect (VNC)";
 "Settings.RestoreSessions" = "Reopen last session's connections on launch";
 "Settings.Autosave" = "Save changes automatically";
 "Settings.AutosaveOff" = "Off";
@@ -172,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Edit...";
 "Context.Connect" = "Connect";
+"Context.SwitchToTab" = "Switch to its tab";
+"Context.ReconnectInTab" = "Reconnect in its tab";
+"Context.ConnectNewTab" = "Connect in new tab";
 "Context.SFTP" = "Transfer files (SFTP)";
 "Context.ExternalToolsSubmenu" = "External tools";
 "Context.NewConnectionHere" = "New connection here";
@@ -399,11 +412,6 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Keyboard.Unknown" = "Keyboard: “%@” is not recognised, so typing is sent as characters — console programs such as PowerShell ignore those. ABC or U.S. work everywhere.";
 "Settings.OptionSendsAlt" = "Option key sends Alt (RDP)";
 "Settings.OptionSendsAltNote" = "Characters the Mac layout types with Option, such as @ or [, always arrive as those characters. Turn this off if you never want Option to reach Windows as Alt.";
-"Settings.CommandAsCtrl" = "Command acts as Ctrl (RDP and VNC)";
-"Settings.CommandAsCtrl.Both" = "Both Command keys";
-"Settings.CommandAsCtrl.Left" = "Left Command only";
-"Settings.CommandAsCtrl.Right" = "Right Command only";
-"Settings.CommandAsCtrlNote" = "⌘C, ⌘V and the like reach the remote computer as Ctrl+C and Ctrl+V. With only one key chosen, the other Command key stays with the Mac and types nothing in the session. Ctrl+Option+Delete sends Ctrl+Alt+Del. Toward a Mac over VNC, Command stays Command.";
 "Settings.VNCClipboard" = "Share the clipboard with VNC sessions (text)";
 "Settings.VNCClipboardNote" = "Text copied on the Mac goes to the server of the VNC tab on screen, and text copied there comes back to the Mac. For every VNC connection; files and images are not shared.";
 "Settings.VNCDiagnosticLogging" = "Diagnostic logging (VNC)";
@@ -462,8 +470,20 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Menu.ShowTabBars" = "Show Tab Bars";
 "Menu.NextTab" = "Show Next Tab";
 "Menu.PreviousTab" = "Show Previous Tab";
+"Settings.LeftCommand" = "Left Command key (RDP and VNC)";
+"Settings.RightCommand" = "Right Command key (RDP and VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Windows key (RDP)";
+"Settings.CommandKeysNote" = "Mac: the key keeps the Mac's shortcuts and types nothing in the session. Ctrl: ⌘C, ⌘V and the like reach the remote computer as Ctrl+C and Ctrl+V. Windows key: while an RDP session is connected, every chord with the key reaches Windows as Win plus that key, Win+R, Win+E and Win+X included, and none goes to this app's menus but ⌃⌘F, which still leaves full screen; macOS still keeps ⌘Tab, ⌘Space and ⌘⇧3, 4 and 5 for itself. Over VNC the Windows key acts as Mac. Ctrl+Option+Delete sends Ctrl+Alt+Del. Toward a Mac over VNC, Command stays Command.";
+"Settings.LoneCommandStart" = "Left Command on its own opens Start";
+"Settings.LoneCommandStartNote" = "Pressing and releasing the left Command key with nothing else sends the Windows key on its own. Not after a key or a click during the press, not even a shortcut macOS keeps, such as ⌘Tab or ⌘Space. Ctrl+Esc opens Start as well.";
+"Settings.WinOnlyInFullScreen" = "Windows key only in full screen";
+"Settings.WinOnlyInFullScreenNote" = "On: a Command key set to the Windows key acts as Mac unless the session is in its own full screen (Full screen in the tab's menu, or a connection whose resolution is Full screen). The window's full screen, with its tabs, counts as a tab.";
+"Settings.CommandQQuits" = "⌘Q quits the app";
+"Settings.CommandQQuitsNote" = "Off: while an RDP session is connected, ⌘Q from a Command key set to Ctrl reaches Windows as Alt+F4, and the app quits from its menu.";
 "Settings.CommandWClosesTab" = "⌘W closes the tab";
-"Settings.CommandWClosesTabNote" = "Off: in an RDP session ⌘W reaches Windows as Ctrl+W, and the tab closes from its own button or the File menu.";
+"Settings.CommandWClosesTabNote" = "Off: while a session is connected, ⌘W reaches it, as Ctrl+W from a Command key set to Ctrl, and the tab closes from its own button or the File menu.";
 "Settings.FullScreenMenuBar" = "Menu bar in full screen";
 "Settings.FullScreenMenuBar.System" = "As macOS shows it";
 "Settings.FullScreenMenuBar.Delayed" = "After 3 seconds at the top edge";
@@ -569,10 +589,18 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Editor.ExternalAppHint" = "Runs that External Tool with this connection's host, user, port and password, in a terminal tab.";
 "Settings.TabHoverPreview" = "Live preview when the pointer rests on a tab";
 "Settings.TabHoverPreviewNote" = "Shows a small live picture of a tab that is not on screen, after the pointer rests on it for a moment. It never takes the keyboard or a click.";
-"Settings.ReopenOpenConnection" = "Opening a connection that is already open";
-"Settings.ReopenOpenConnection.NewTab" = "Open a new tab";
-"Settings.ReopenOpenConnection.SwitchToTab" = "Switch to its tab";
-"Settings.ReopenOpenConnectionNote" = "Switching to its tab keeps a single session per connection. A second RDP logon as the same user takes the Windows session away from the first tab. Duplicate tab in the tab menu always opens a new tab.";
+"Settings.DoubleClickWithTab" = "Double-click on a connection that already has a tab";
+"Settings.DoubleClickWithTab.NewTab" = "Open a new tab";
+"Settings.DoubleClickWithTab.Ended" = "Reconnect an ended tab, else open a new one";
+"Settings.DoubleClickWithTab.Go" = "Switch to its tab, reconnected if it has ended";
+"Settings.DoubleClickWithTabNote" = "A tab whose session has ended counts too. The connection’s menu in the sidebar offers every choice, whatever is set here. Switching to its tab keeps a single session per connection: a second RDP logon as the same user takes the Windows session away from the first tab. Duplicate tab, in the tab menu, always opens a new tab.";
+
+/* The light on a tab's icon */
+"TabLight.Connected" = "Connected";
+"TabLight.Connecting" = "Connecting";
+"TabLight.NotConnected" = "Not connected";
+"TabLight.Running" = "Running";
+"TabLight.Finished" = "Finished";
 
 /* 1Password */
 "OnePassword.Reading" = "Reading from 1Password…";

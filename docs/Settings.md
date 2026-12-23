@@ -9,7 +9,7 @@
 | Interface language | System default | English, Czech, French, Polish, Brazilian Portuguese, Romanian or Turkish. It follows the system language unless you pick one, and switches without a restart. |
 | Reopen the same configuration files on launch | on | One window per file, as they were left. |
 | Reopen last session's connections on launch | on | |
-| Opening a connection that is already open | Open a new tab | Or switch to its tab, which keeps one session per connection: a second RDP logon as the same user takes the Windows session away from the first tab. **Duplicate tab** in the tab menu always opens a new tab. |
+| Double-click on a connection that already has a tab | Reconnect an ended tab, else open a new one | Or always open a new tab, or switch to its tab, reconnected if its session has ended. Switching keeps one session per connection: a second RDP logon as the same user takes the Windows session away from the first tab. The connection's menu in the tree offers every choice, whatever is set here, and **Duplicate tab** in the tab menu always opens a new tab. |
 | Show what's new after an update | on | The release notes, once per new version. |
 
 ## Appearance
@@ -26,8 +26,11 @@
 
 | Setting | Default | What it does |
 |---|---|---|
-| Command acts as Ctrl (RDP and VNC) | Both Command keys | Or only the left, or only the right one. |
-| ⌘W closes the tab | on | Off: ⌘W reaches an RDP session as Ctrl+W. |
+| Left Command key, Right Command key (RDP and VNC) | Ctrl | Mac: the key keeps the Mac's shortcuts. Ctrl: ⌘C and the like reach the session as Ctrl+C. Windows key (RDP): every chord with the key reaches Windows as Win plus that key, except ⌃⌘F, which still leaves full screen; over VNC it acts as Mac. |
+| Left Command on its own opens Start | off | Shown while the left Command key is the Windows key. |
+| Windows key only in full screen | off | Shown while a Command key is the Windows key. On: it acts as Mac unless the session is in its own full screen. |
+| ⌘W closes the tab | on | Off: ⌘W reaches a connected session, as Ctrl+W from a Command key set to Ctrl. |
+| ⌘Q quits the app | on | Shown while a Command key is Ctrl. Off: ⌘Q reaches a connected RDP session as Alt+F4. |
 
 ## Saving
 
@@ -46,7 +49,9 @@
 | Show password in clear in status bar | off | Shows the selected connection's password instead of dots. |
 | 1Password | | Whether `op` is found, and how to set it up. See [Credentials](Credentials.md#1password). |
 
-## SSH · Telnet: Terminal
+## SSH · Telnet
+
+### Terminal
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -56,6 +61,13 @@
 | Terminal scrollback | 10,000 lines | History a terminal keeps; applies to open tabs too. More lines take more memory. |
 | Update tab title from terminal | on | Programs that set the window title rename the tab. |
 | Use Option as Meta key | off | See [SSH](SSH-Telnet-SFTP.md#the-option-key). |
+
+### Disconnect
+
+| Setting | Default | What it does |
+|---|---|---|
+| Close tab on exit (SSH, Telnet) | Never | Always, never, or only on a clean exit. SFTP tabs go by it too. See [SSH](SSH-Telnet-SFTP.md#when-a-session-ends). |
+| End the session when the server stops answering (SSH) | off | Applies to SFTP too, and to sessions opened afterwards. See [SSH](SSH-Telnet-SFTP.md#when-the-server-goes-away). |
 
 ## RDP
 
@@ -111,6 +123,12 @@
 |---|---|---|
 | Share the clipboard with VNC sessions | on | Text only. |
 
+### Disconnect
+
+| Setting | Default | What it does |
+|---|---|---|
+| Close tab on disconnect (VNC) | off | |
+
 ### Advanced
 
 | Setting | Default | What it does |
@@ -130,7 +148,7 @@ The file holds every setting on these pages, the remembered RDP certificates, th
 
 ```xml
 <mRemoteNXTSettings ConfVersion="1.0" App="…" Saved="…">
-  <General Language="auto" RestoreWindows="true" RestoreSessions="true" ReopenSwitchesToTab="false" ShowWhatsNewAfterUpdate="true" />
+  <General Language="auto" RestoreWindows="true" RestoreSessions="true" DoubleClickWithTab="reconnectEnded" ShowWhatsNewAfterUpdate="true" />
   <Appearance UIFontSize="13" RowHeight="22" ShowProtocol="false" TabHoverPreview="false" FullScreenMenuBar="system" />
   <Saving AutosaveMinutes="5" BackupKeepCount="10" ConnectionsFolder="/Users/you/Sync/mRemoteNXT" />
   <!-- one element for each page of Settings -->

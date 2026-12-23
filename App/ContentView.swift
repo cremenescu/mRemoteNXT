@@ -642,7 +642,7 @@ struct TreeRow: View {
         .keyboardShortcut(.return)
         Divider()
         if !node.isContainer {
-            Button(t("Context.Connect")) { model.connect(node) }
+            connectItems(node)
             if node.protocolType.hasPrefix("SSH") {
                 Button(t("Context.SFTP")) { model.openSFTP(node) }
             }
@@ -672,6 +672,21 @@ struct TreeRow: View {
         Button(t("Context.Duplicate")) { model.duplicateNode(node) }
         Divider()
         Button(t("Context.Delete"), role: .destructive) { model.pendingDelete = node }
+    }
+
+    /// Connect, or for a connection that already has a tab every way to open it, each under its
+    /// own name. A double-click does the one picked in Settings.
+    @ViewBuilder private func connectItems(_ node: MRNGNode) -> some View {
+        let tabs = model.tabs(of: node)
+        if let live = tabs.live {
+            Button(t("Context.SwitchToTab")) { model.showSession(live.id) }
+        }
+        if let ended = tabs.ended {
+            Button(t("Context.ReconnectInTab")) { model.reconnect(ended) }
+        }
+        Button(t(tabs.live == nil && tabs.ended == nil ? "Context.Connect" : "Context.ConnectNewTab")) {
+            model.connect(node, newTab: true)
+        }
     }
 
     private var insertionLine: some View {
@@ -906,7 +921,7 @@ struct SessionTabView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            NodeIconView(node: session.node).frame(width: 14, height: 14)
+            TabIconView(session: session, state: model.sessionStates[session.id])
             Text(session.title).lineLimit(1)
             Button {
                 model.closeSession(session.id)
@@ -1042,6 +1057,46 @@ struct SessionTabView: View {
     }
 }
 
+/// A tab's icon, with a light on its corner, where the sidebar has its sign: green while the
+/// session is connected, yellow while it connects, red once it has ended.
+struct TabIconView: View {
+    let session: Session
+    let state: SessionState?
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
+
+    var body: some View {
+        let icon = NodeIconView(node: session.node).frame(width: 14, height: 14)
+        if session.kind.hasLight, let state {
+            icon
+                // A gap around the light, cut out of the icon: whatever color the tab has shows
+                // through it. In plain black, as the default color is not fully opaque.
+                .overlay(alignment: .bottomTrailing) {
+                    Circle().fill(.black).frame(width: 11, height: 11).offset(x: 4.5, y: 4.5)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+                .overlay(alignment: .bottomTrailing) {
+                    light(state).frame(width: 8, height: 8).offset(x: 3, y: 3)
+                }
+                .help(state.label(for: session.kind))
+                .accessibilityElement()
+                .accessibilityLabel(state.label(for: session.kind))
+        } else {
+            icon
+        }
+    }
+
+    @ViewBuilder private func light(_ state: SessionState) -> some View {
+        switch state {
+        case .connecting: Circle().fill(.yellow)
+        case .connected: Circle().fill(.green)
+        case .ended:
+            // Red and green are the pair most often confused, so without color it is hollow.
+            if withoutColor { Circle().strokeBorder(.red, lineWidth: 2) } else { Circle().fill(.red) }
+        }
+    }
+}
+
 struct SessionView: View {
     @EnvironmentObject var model: AppModel
     let session: Session
@@ -1069,12 +1124,20 @@ struct SessionView: View {
                 onTitleChange: { newTitle in
                     model.updateTitleFromTerminal(session.id, newTitle)
                 },
-                onEnded: { model.sessionEnded(session.id) }
+                onConnected: { model.sessionConnected(session.id) },
+                onEnded: { clean in
+                    model.sessionEnded(session.id)
+                    if model.closesTab(of: session.kind, clean: clean) { model.closeEndedTab(session.id) }
+                }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .rdp:
-            RDPContainer(session: session, isActive: isActive, onDisconnect: {
-                if model.closeTabOnDisconnect { model.closeSession(session.id) }
+            RDPContainer(session: session, isActive: isActive, onConnected: {
+                model.sessionConnected(session.id)
+            }, onReconnecting: {
+                model.sessionReconnecting(session.id)
+            }, onDisconnect: {
+                if model.closeTabOnDisconnect { model.closeEndedTab(session.id) }
             }, onEnded: {
                 model.sessionEnded(session.id)
             }, onNeedsReconnect: {
@@ -1091,8 +1154,10 @@ struct SessionView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { away }
         case .vnc:
-            VNCContainer(session: session, isActive: isActive, onDisconnect: {
-                if model.closeTabOnDisconnect { model.closeSession(session.id) }
+            VNCContainer(session: session, isActive: isActive, onConnected: {
+                model.sessionConnected(session.id)
+            }, onDisconnect: {
+                if model.vncCloseTabOnDisconnect { model.closeEndedTab(session.id) }
             }, onEnded: {
                 model.sessionEnded(session.id)
             })

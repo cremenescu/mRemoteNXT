@@ -23,9 +23,9 @@ struct SettingsView: View {
 
     enum Page: String, CaseIterable, Identifiable {
         case general, appearance, keyboard, saving, passwords
-        case terminal
+        case terminal, terminalDisconnect
         case rdpDisplay, rdpKeyboard, rdpLocal, rdpDisconnect, rdpCerts, rdpAdvanced
-        case vncClipboard, vncAdvanced
+        case vncClipboard, vncDisconnect, vncAdvanced
         case tools
         var id: String { rawValue }
 
@@ -39,7 +39,7 @@ struct SettingsView: View {
             case .terminal: return "terminal.fill"
             case .rdpDisplay: return "display"
             case .rdpLocal: return "speaker.wave.2.fill"
-            case .rdpDisconnect: return "arrow.triangle.2.circlepath"
+            case .terminalDisconnect, .rdpDisconnect, .vncDisconnect: return "arrow.triangle.2.circlepath"
             case .rdpCerts: return "checkmark.shield.fill"
             case .vncClipboard: return "clipboard.fill"
             case .tools: return "wrench.and.screwdriver.fill"
@@ -58,7 +58,8 @@ struct SettingsView: View {
             case .terminal: return Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255)
             case .rdpDisplay: return Color(red: 0x5E / 255, green: 0x5C / 255, blue: 0xE6 / 255)
             case .rdpLocal: return Color(red: 0xFF / 255, green: 0x37 / 255, blue: 0x5F / 255)
-            case .rdpDisconnect: return Color(red: 0x34 / 255, green: 0xC7 / 255, blue: 0x59 / 255)
+            case .terminalDisconnect, .rdpDisconnect, .vncDisconnect:
+                return Color(red: 0x34 / 255, green: 0xC7 / 255, blue: 0x59 / 255)
             case .vncClipboard: return Color(red: 0xBF / 255, green: 0x5A / 255, blue: 0xF2 / 255)
             }
         }
@@ -74,7 +75,7 @@ struct SettingsView: View {
             case .terminal: return t("Settings.Page.Terminal")
             case .rdpDisplay: return t("Editor.Display")
             case .rdpLocal: return t("Editor.Page.LocalResources")
-            case .rdpDisconnect: return t("Settings.Page.Disconnect")
+            case .terminalDisconnect, .rdpDisconnect, .vncDisconnect: return t("Settings.Page.Disconnect")
             case .rdpCerts: return t("Settings.Page.Certificates")
             case .vncClipboard: return t("Settings.Page.Clipboard")
             case .tools: return t("Settings.Tools")
@@ -88,10 +89,12 @@ struct SettingsView: View {
             case .rdpDisplay: return t("Editor.Page.RDPDisplay")
             case .rdpKeyboard: return t("Settings.Page.RDPKeyboard")
             case .rdpLocal: return t("Editor.Page.RDPLocalResources")
+            case .terminalDisconnect: return t("Settings.Page.TerminalDisconnect")
             case .rdpDisconnect: return t("Settings.Page.RDPDisconnect")
             case .rdpCerts: return t("Settings.Page.RDPCertificates")
             case .rdpAdvanced: return t("Settings.Page.RDPAdvanced")
             case .vncClipboard: return t("Settings.Page.VNCClipboard")
+            case .vncDisconnect: return t("Settings.Page.VNCDisconnect")
             case .vncAdvanced: return t("Settings.Page.VNCAdvanced")
             default: return label
             }
@@ -107,10 +110,10 @@ struct SettingsView: View {
 
     private static let lines: [SidebarLine] = [
         .page(.general), .page(.appearance), .page(.keyboard), .page(.saving), .page(.passwords),
-        .heading("SSH · Telnet"), .page(.terminal),
+        .heading("SSH · Telnet"), .page(.terminal), .page(.terminalDisconnect),
         .heading("RDP"), .page(.rdpDisplay), .page(.rdpKeyboard), .page(.rdpLocal), .page(.rdpDisconnect), .page(.rdpCerts),
         .page(.rdpAdvanced),
-        .heading("VNC"), .page(.vncClipboard), .page(.vncAdvanced),
+        .heading("VNC"), .page(.vncClipboard), .page(.vncDisconnect), .page(.vncAdvanced),
         .gap, .page(.tools),
     ]
 
@@ -197,6 +200,7 @@ struct SettingsView: View {
                 case .saving: savingPage
                 case .passwords: passwordsPage
                 case .terminal: terminalPage
+                case .terminalDisconnect: terminalDisconnectPage
                 case .rdpDisplay: rdpDisplayPage
                 case .rdpKeyboard: rdpKeyboardPage
                 case .rdpLocal: rdpLocalPage
@@ -204,6 +208,7 @@ struct SettingsView: View {
                 case .rdpCerts: rdpCertsPage
                 case .rdpAdvanced: rdpAdvancedPage
                 case .vncClipboard: vncClipboardPage
+                case .vncDisconnect: vncDisconnectPage
                 case .vncAdvanced: vncAdvancedPage
                 case .tools: toolsPage
                 }
@@ -231,10 +236,9 @@ struct SettingsView: View {
                 Toggle(t("Settings.RestoreWindows"), isOn: $prefs.restoreWindows)
             }
             Toggle(t("Settings.RestoreSessions"), isOn: $prefs.restoreSessions)
-            noted(t("Settings.ReopenOpenConnectionNote")) {
-                Picker(t("Settings.ReopenOpenConnection"), selection: $prefs.reopenSwitchesToTab) {
-                    Text(t("Settings.ReopenOpenConnection.NewTab")).tag(false)
-                    Text(t("Settings.ReopenOpenConnection.SwitchToTab")).tag(true)
+            noted(t("Settings.DoubleClickWithTabNote")) {
+                widePicker(t("Settings.DoubleClickWithTab"), selection: $prefs.doubleClickWithTab) {
+                    ForEach(DoubleClickWithTab.allCases) { Text($0.label).tag($0) }
                 }
             }
             noted(t("Settings.ShowWhatsNewNote")) {
@@ -266,15 +270,29 @@ struct SettingsView: View {
     /// The keys that act the same in every kind of session.
     @ViewBuilder private var keyboardPage: some View {
         Section {
-            noted(t("Settings.CommandAsCtrlNote")) {
-                Picker(t("Settings.CommandAsCtrl"), selection: $prefs.rdpCommandAsCtrl) {
-                    Text(t("Settings.CommandAsCtrl.Both")).tag(CommandAsCtrl.both)
-                    Text(t("Settings.CommandAsCtrl.Left")).tag(CommandAsCtrl.left)
-                    Text(t("Settings.CommandAsCtrl.Right")).tag(CommandAsCtrl.right)
+            noted(t("Settings.CommandKeysNote")) {
+                commandRolePicker(t("Settings.LeftCommand"), selection: $prefs.rdpLeftCommand)
+                commandRolePicker(t("Settings.RightCommand"), selection: $prefs.rdpRightCommand)
+            }
+            // Shown only where they do something, so no switch sits disabled showing a
+            // stored state that doesn't apply.
+            if prefs.rdpLeftCommand == .win {
+                noted(t("Settings.LoneCommandStartNote")) {
+                    Toggle(t("Settings.LoneCommandStart"), isOn: $prefs.rdpLoneCommandStart)
+                }
+            }
+            if prefs.rdpLeftCommand == .win || prefs.rdpRightCommand == .win {
+                noted(t("Settings.WinOnlyInFullScreenNote")) {
+                    Toggle(t("Settings.WinOnlyInFullScreen"), isOn: $prefs.rdpWinOnlyInFullScreen)
                 }
             }
             noted(t("Settings.CommandWClosesTabNote")) {
                 Toggle(t("Settings.CommandWClosesTab"), isOn: $prefs.commandWClosesTab)
+            }
+            if prefs.rdpLeftCommand == .ctrl || prefs.rdpRightCommand == .ctrl {
+                noted(t("Settings.CommandQQuitsNote")) {
+                    Toggle(t("Settings.CommandQQuits"), isOn: $prefs.commandQQuits)
+                }
             }
         }
     }
@@ -430,6 +448,20 @@ struct SettingsView: View {
         }
     }
 
+    /// SSH, Telnet and SFTP tabs once their session has ended: PuTTY's "Close window on exit".
+    @ViewBuilder private var terminalDisconnectPage: some View {
+        Section {
+            noted(t("Settings.TerminalCloseOnExitNote")) {
+                Picker(t("Settings.TerminalCloseOnExit"), selection: $prefs.terminalCloseOnExit) {
+                    ForEach(TerminalCloseOnExit.allCases) { Text($0.label).tag($0) }
+                }
+            }
+            noted(t("Settings.SSHKeepAliveNote")) {
+                Toggle(t("Settings.SSHKeepAlive"), isOn: $prefs.sshKeepAlive)
+            }
+        }
+    }
+
     @ViewBuilder private var rdpDisconnectPage: some View {
         Section {
             Toggle(t("Settings.CloseTabOnDisconnect"), isOn: $prefs.closeTabOnDisconnect)
@@ -485,6 +517,12 @@ struct SettingsView: View {
             noted(t("Settings.VNCClipboardNote")) {
                 Toggle(t("Settings.VNCClipboard"), isOn: $prefs.vncClipboard)
             }
+        }
+    }
+
+    @ViewBuilder private var vncDisconnectPage: some View {
+        Section {
+            Toggle(t("Settings.VNCCloseTabOnDisconnect"), isOn: $prefs.vncCloseTabOnDisconnect)
         }
     }
 
@@ -584,6 +622,14 @@ struct SettingsView: View {
         }
     }
 
+    private func commandRolePicker(_ title: String, selection: Binding<CommandKeyRole>) -> some View {
+        Picker(title, selection: selection) {
+            Text(t("Settings.CommandKey.Mac")).tag(CommandKeyRole.mac)
+            Text(t("Settings.CommandKey.Ctrl")).tag(CommandKeyRole.ctrl)
+            Text(t("Settings.CommandKey.Win")).tag(CommandKeyRole.win)
+        }
+    }
+
     /// The switch of a diagnostic log. While it is on, the row also says where the log is and
     /// opens its folder.
     private func loggingRow(_ label: String, isOn: Binding<Bool>, note text: String) -> some View {
@@ -608,6 +654,24 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 4) {
             row()
             note(text)
+        }
+    }
+
+    /// A picker with long choices, which the form would cut short beside a long label: next to
+    /// the label while that leaves it some room, else below it.
+    private func widePicker<Choice: Hashable, Choices: View>(
+        _ label: String, selection: Binding<Choice>, @ViewBuilder _ choices: () -> Choices
+    ) -> some View {
+        let picker = Picker(label, selection: selection, content: choices).labelsHidden().fixedSize()
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(label).frame(idealWidth: 180, maxWidth: .infinity, alignment: .leading)
+                picker
+            }
+            VStack(alignment: .leading) {
+                Text(label)
+                picker
+            }
         }
     }
 

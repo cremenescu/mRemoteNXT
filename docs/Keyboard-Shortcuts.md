@@ -14,12 +14,13 @@
 | ⌥⌘T | Show or hide the tab bars |
 | ⌃⌘F | Full screen |
 | Return | Edit the selected connection |
-| Double-click | Open the connection in a new tab |
+| Double-click | Open the connection; [Settings](Settings.md#general) has what it does when the connection already has a tab |
 
 ## Inside RDP and VNC sessions
 
 | Shortcut | Sent as |
 |---|---|
-| ⌘C, ⌘V, ⌘A… | Ctrl+C, Ctrl+V, Ctrl+A… (Command acts as Ctrl; not toward a Mac over VNC) |
+| ⌘C, ⌘V, ⌘A… | Ctrl+C, Ctrl+V, Ctrl+A…, from a Command key set to Ctrl (not toward a Mac over VNC) |
+| ⌘R, ⌘E, ⌘X… | Win+R, Win+E, Win+X… in RDP, from a Command key set to the Windows key; ⌃⌘F still leaves full screen |
 | ⌃⌥⌫ (Ctrl+Option+Delete) | Ctrl+Alt+Del |
 | Option + key | Alt + key in RDP, unless the layout types a character with it |

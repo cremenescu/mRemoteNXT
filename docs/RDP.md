@@ -16,10 +16,16 @@ mRemoteNG 1.78 opens a fixed size as Smart size, and drops the fixed size when i
 ## Keyboard
 
 - The Mac keyboard layout is announced to Windows. With **Send keystrokes as key positions** on (the default), keys reach Windows as positions, which console programs such as PowerShell need. If a session types the wrong characters, Windows could not match the layout: turn the setting off and keys go as characters.
-- **Command acts as Ctrl**: ⌘C and ⌘V reach Windows as Ctrl+C and Ctrl+V. It can be both Command keys, or only the left or the right one, which leaves the other to the Mac.
+- **Left Command key** and **Right Command key**: each is one of
+  - **Mac**: the key keeps the Mac's shortcuts and types nothing in the session.
+  - **Ctrl**: ⌘C and ⌘V reach Windows as Ctrl+C and Ctrl+V.
+  - **Windows key**: while the session is connected, every chord with the key reaches Windows as Win plus that key, Win+R, Win+E and Win+X included, and none goes to the app's menus but ⌃⌘F, which still leaves full screen. macOS keeps ⌘Tab, ⌘Space and ⌘⇧3, 4 and 5 for itself.
+- **Left Command on its own opens Start**, with the left Command key set to the Windows key: pressing and releasing it with nothing else sends the Windows key on its own. Not after a key, a click or a scroll during the press. Off by default.
+- **Windows key only in full screen**: a Command key set to the Windows key acts as Mac unless the session is in its own full screen.
 - **Option key sends Alt**: characters your layout types with Option, such as `@`, always arrive as those characters.
 - **Ctrl+Option+Delete** sends Ctrl+Alt+Del, and so does **Send Ctrl+Alt+Del** in the tab's menu.
-- **⌘W closes the tab**: turn it off and ⌘W reaches Windows as Ctrl+W.
+- **⌘W closes the tab**: turn it off and ⌘W reaches Windows as Ctrl+W, from a Command key set to Ctrl.
+- **⌘Q quits the app**: turn it off and ⌘Q from a Command key set to Ctrl reaches Windows as Alt+F4; the app then quits from its menu.
 
 ## Local resources
 

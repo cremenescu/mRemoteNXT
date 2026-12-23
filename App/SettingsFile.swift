@@ -28,11 +28,9 @@ struct SettingsFileEntry {
 }
 
 extension SettingsFileEntry {
-    /// A switch, written true or false. `names`, when given, are what Settings calls the two
-    /// states: the reopen row is a picker over a switch.
+    /// A switch, written true or false.
     static func toggle(_ element: String, _ attribute: String, _ page: SettingsView.Page, _ labelKey: String,
-                       _ path: ReferenceWritableKeyPath<Preferences, Bool>,
-                       names: (off: String, on: String)? = nil) -> SettingsFileEntry {
+                       _ path: ReferenceWritableKeyPath<Preferences, Bool>) -> SettingsFileEntry {
         let prefs = Preferences.shared
         return SettingsFileEntry(
             element: element, attribute: attribute, page: page,
@@ -42,7 +40,6 @@ extension SettingsFileEntry {
             isCurrent: { bool($0) == prefs[keyPath: path] },
             shown: { v in
                 guard let b = bool(v) else { return v }
-                if let names { return t(b ? names.on : names.off) }
                 return t(b ? "Settings.ImportOn" : "Settings.ImportOff")
             },
             apply: { v in if let b = bool(v) { prefs[keyPath: path] = b } })
@@ -195,8 +192,9 @@ enum SettingsFileTable {
         .language(),
         .toggle("General", "RestoreWindows", .general, "Settings.RestoreWindows", \.restoreWindows),
         .toggle("General", "RestoreSessions", .general, "Settings.RestoreSessions", \.restoreSessions),
-        .toggle("General", "ReopenSwitchesToTab", .general, "Settings.ReopenOpenConnection", \.reopenSwitchesToTab,
-                names: ("Settings.ReopenOpenConnection.NewTab", "Settings.ReopenOpenConnection.SwitchToTab")),
+        .choice("General", "DoubleClickWithTab", .general, "Settings.DoubleClickWithTab", \.doubleClickWithTab) {
+            DoubleClickWithTab.allCases.map { ($0, $0.label) }
+        },
         .toggle("General", "ShowWhatsNewAfterUpdate", .general, "Settings.ShowWhatsNew", \.showWhatsNewAfterUpdate),
         // The ranges are the sliders' in SettingsView.
         .points("Appearance", "UIFontSize", .appearance, "Settings.UIFontSize", \.uiFontSize, 10...22),
@@ -208,12 +206,12 @@ enum SettingsFileTable {
              (.delayed, t("Settings.FullScreenMenuBar.Delayed")),
              (.immersive, t("Settings.FullScreenMenuBar.Immersive"))]
         },
-        .choice("Keyboard", "CommandAsCtrl", .keyboard, "Settings.CommandAsCtrl", \.rdpCommandAsCtrl) {
-            [(.both, t("Settings.CommandAsCtrl.Both")),
-             (.left, t("Settings.CommandAsCtrl.Left")),
-             (.right, t("Settings.CommandAsCtrl.Right"))]
-        },
+        .choice("Keyboard", "LeftCommand", .keyboard, "Settings.LeftCommand", \.rdpLeftCommand) { commandRoles },
+        .choice("Keyboard", "RightCommand", .keyboard, "Settings.RightCommand", \.rdpRightCommand) { commandRoles },
+        .toggle("Keyboard", "LoneCommandStart", .keyboard, "Settings.LoneCommandStart", \.rdpLoneCommandStart),
+        .toggle("Keyboard", "WinOnlyInFullScreen", .keyboard, "Settings.WinOnlyInFullScreen", \.rdpWinOnlyInFullScreen),
         .toggle("Keyboard", "CommandWClosesTab", .keyboard, "Settings.CommandWClosesTab", \.commandWClosesTab),
+        .toggle("Keyboard", "CommandQQuits", .keyboard, "Settings.CommandQQuits", \.commandQQuits),
         // The values are the pickers' in SettingsView.
         .count("Saving", "AutosaveMinutes", .saving, "Settings.Autosave", \.autosaveMinutes, [0, 1, 2, 5, 10, 15, 30]) {
             $0 == 0 ? t("Settings.AutosaveOff") : String(format: t("Settings.AutosaveMinutes"), $0)
@@ -240,6 +238,11 @@ enum SettingsFileTable {
         },
         .toggle("Terminal", "UpdateTabTitle", .terminal, "Settings.UpdateTabTitleFromTerminal", \.updateTabTitleFromTerminal),
         .toggle("Terminal", "OptionAsMeta", .terminal, "Settings.OptionAsMeta", \.optionAsMetaKey),
+        .choice("TerminalDisconnect", "CloseTabOnExit", .terminalDisconnect, "Settings.TerminalCloseOnExit",
+                \.terminalCloseOnExit) {
+            TerminalCloseOnExit.allCases.map { ($0, $0.label) }
+        },
+        .toggle("TerminalDisconnect", "SSHKeepAlive", .terminalDisconnect, "Settings.SSHKeepAlive", \.sshKeepAlive),
         .toggle("RDPDisplay", "OptimizeForRetina", .rdpDisplay, "Settings.OptimizeForRetina", \.rdpOptimizeForRetina),
         .text("RDPDisplay", "Interpolation", .rdpDisplay, "Settings.Interpolation", \.rdpInterpolation) {
             [("automatic", t("Settings.Interpolation.Automatic")),
@@ -265,6 +268,8 @@ enum SettingsFileTable {
         .toggle("RDPAdvanced", "LogHideServers", .rdpAdvanced, "Settings.RDPLogHideServers", \.rdpLogHideServers),
         .toggle("RDPAdvanced", "LogHideFiles", .rdpAdvanced, "Settings.RDPLogHideFiles", \.rdpLogHideFiles),
         .toggle("VNCClipboard", "Clipboard", .vncClipboard, "Settings.VNCClipboard", \.vncClipboard),
+        .toggle("VNCDisconnect", "CloseTabOnDisconnect", .vncDisconnect, "Settings.VNCCloseTabOnDisconnect",
+                \.vncCloseTabOnDisconnect),
         .toggle("VNCAdvanced", "DiagnosticLogging", .vncAdvanced, "Settings.VNCDiagnosticLogging", \.vncDiagnosticLogging),
         .toggle("VNCAdvanced", "LogHideServers", .vncAdvanced, "Settings.VNCLogHideServers", \.vncLogHideServers),
     ] }
@@ -276,6 +281,13 @@ enum SettingsFileTable {
     /// Remembered: the server, the fingerprint, and who the certificate was issued to, when it
     /// was trusted and until when it is valid.
     static var certificates: RDPCertificateTrust.DefaultsStore { .shared }
+
+    /// What the Command key pickers offer, as SettingsView names them.
+    private static var commandRoles: [(CommandKeyRole, String)] {
+        [(.mac, t("Settings.CommandKey.Mac")),
+         (.ctrl, t("Settings.CommandKey.Ctrl")),
+         (.win, t("Settings.CommandKey.Win"))]
+    }
 
     /// Kept out of the file on purpose: they say what this Mac has done, not how it is set up.
     static let leftOut: Set<String> = [
