@@ -23,6 +23,7 @@
 "Menu.CheckForUpdates" = "Güncellemeleri Denetle…";
 "Menu.HelpWindow" = "mRemoteNXT Yardım";
 "Menu.ViewOnGitHub" = "GitHub'da Kaynak Kodunu Görüntüle";
+"Menu.Reddit" = "Reddit'te r/mRemoteNXT'yi Ziyaret Et";
 "Menu.ReportIssue" = "Sorun Bildir...";
 "Menu.EmailAuthor" = "Geliştiriciye E-posta Gönder";
 "Menu.NewFile" = "Yeni yapılandırma...";
@@ -65,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "Gelişmiş RDP";
 "Settings.Page.VNCClipboard" = "VNC panosu";
 "Settings.Page.VNCAdvanced" = "Gelişmiş VNC";
+"Settings.Page.TerminalDisconnect" = "SSH ve Telnet bağlantısının kesilmesi";
+"Settings.Page.VNCDisconnect" = "VNC bağlantısının kesilmesi";
 "Settings.UIFontSize" = "Arayüz font boyutu: %d";
 "Settings.TerminalFontSize" = "Terminal font boyutu: %d";
 "Settings.TerminalTheme" = "Terminal teması";
@@ -74,6 +77,17 @@
 "Settings.RowHeight" = "Satır yüksekliği: %d";
 "Settings.ShowProtocol" = "Listede protokol türünü (RDP/SSH) göster";
 "Settings.CloseTabOnDisconnect" = "Bağlantı kesildiğinde sekmeyi kapat (RDP)";
+"Settings.RDPReconnectWhenAvailable" = "Sunucuyla bağlantı kesildiğinde otomatik olarak yeniden bağlan (RDP)";
+"Settings.RDPReconnectBringsTabToFront" = "Kendiliğinden yeniden bağlanan sekmeyi öne getir (RDP)";
+"Settings.RDPReconnectWhenAvailableNote" = "Bağlantısı kesilen sekme, sunucu yeniden bağlantı kabul edene kadar (örneğin yeniden başlatmadan sonra) bekler ve ardından yeniden bağlanır. Oturumu kendiniz kapattığınızda veya bağlantıyı kendiniz kestiğinizde ya da oturum açma veya sertifika reddedildiğinde bunu yapmaz. Her sekme, bağlantının kesildiğini gösterdiği yerde bunu ayrıca açıp kapatabilir.";
+"Settings.TerminalCloseOnExit" = "Çıkışta sekmeyi kapat (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Her zaman";
+"Settings.TerminalCloseOnExit.Never" = "Asla";
+"Settings.TerminalCloseOnExit.Clean" = "Yalnızca normal çıkışta";
+"Settings.TerminalCloseOnExitNote" = "\"Yalnızca normal çıkışta\", oturum exit veya logout sonrasındaki gibi normal biçimde bittiğinde sekmeyi kapatır; bağlantı kurulamadığında, reddedildiğinde veya koptuğunda açık bırakır. Telnet kopan bir bağlantıyı oturum kapatmadan ayırt edemez, bu yüzden orada bağlandıktan sonraki her bitiş normal sayılır. SFTP sekmeleri de aynı seçime göre davranır.";
+"Settings.SSHKeepAlive" = "Sunucu yanıt vermeyi bırakınca oturumu sonlandır (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh her 30 saniyede sunucuya hâlâ orada olup olmadığını sorar ve yanıtsız üç sorudan sonra oturumu sonlandırır, böylece sekmesindeki ışık iki dakika içinde kırmızıya döner. Kapalıyken, haber vermeden kopan bir bağlantı yaklaşık iki saat bağlı görünebilir. Açıkken, bir yönlendiricinin yeniden başlaması gibi daha uzun bir kesinti, kendiliğinden geri gelecek oturumları da sonlandırır. SFTP için de aynısı. Bundan sonra açılan oturumlara uygulanır.";
+"Settings.VNCCloseTabOnDisconnect" = "Bağlantı kesildiğinde sekmeyi kapat (VNC)";
 "Settings.RestoreSessions" = "Açılışta son oturumun bağlantılarını yeniden aç";
 "Settings.Autosave" = "Değişiklikleri otomatik kaydet";
 "Settings.AutosaveOff" = "Kapalı";
@@ -83,6 +97,51 @@
 "Settings.BackupKeepOff" = "Yedekleme";
 "Settings.BackupKeepCount" = "%d kopya";
 "Settings.BackupKeepNote" = "Her kaydetme işlemi, önce dosyayı yanındaki backups klasörüne kopyalar ve ardından bu sayının üzerindeki en eski kopyaları siler — Windows'taki mRemoteNG ile aynıdır (10 adet tutar). Otomatik kaydetme açıkken geçmiş yaklaşık bu aralık kadar geriye gider. Kapatıldığında yeni kopyalar oluşturulmaz; mevcut olanlara dokunulmaz.";
+"Settings.SettingsFile" = "Ayarlar dosyası";
+"Settings.SettingsFolderSave" = "Ayarları bir klasöre kaydet";
+"Settings.SettingsFolderNote" = "Bir klasör seçildiğinde ayarlar oraya confSettings.xml olarak kaydedilir: bir ayar değiştiyse otomatik kaydetme aralığında ve uygulamadan çıkılırken. Her kaydetme önce dosyayı içindeki backups klasörüne kopyalar.";
+"Settings.FolderLabel" = "Klasör";
+"Settings.FolderHasSettingsTitle" = "“%@” klasöründe zaten ayarlar var";
+"Settings.FolderKeepMine" = "Geçerli ayarları koru";
+"Settings.ConFiles" = "Bağlantı dosyaları";
+"Settings.ConFolderNote" = "En öndeki penceredeki yapılandırma bu klasöre, kopyaları da içindeki backups klasörüne kaydedilir; bir klasör seçmek dosyayı oraya taşır. “Yeni yapılandırma...” ve “confCons.xml Aç...” da buradan başlar.";
+"Settings.ConFolderHolds" = "%@ buraya kaydedilir.";
+"Settings.ConFolderMissing" = "Klasör kullanılamıyor: geri gelene kadar yapılandırma oraya kaydedilemez.";
+"Settings.MoveTitle" = "“%@”, “%@” klasörüne taşınsın mı?";
+"Settings.MoveBody" = "Kaynak: %@, hedef: %@. Hatırlanan ana parola, ağaçta açık klasörler ve yeniden açılacak oturumlar da onunla birlikte taşınır; eski kopyalar %@ içinde kalır.";
+"Settings.MoveButton" = "Taşı";
+"Settings.MoveFailedTitle" = "Dosya taşınamadı";
+"Settings.MoveExistsTitle" = "“%@” zaten “%@” klasöründe";
+"Settings.MoveExistsBody" = "Dosyayı açın ya da en öndeki penceredeki yapılandırmayla değiştirin; değiştirilen dosya önce oradaki backups klasörüne gider.";
+"Settings.MoveExistsInUse" = "Başka bir pencerede açık; o pencere öne gelir.";
+"Settings.MoveExistsOpen" = "Aç";
+"Settings.MoveExistsReplace" = "Değiştir";
+"Settings.SettingsFileMenuNote" = "“Ayarları dışa aktar…” ve “Ayarları içe aktar…” Dosya menüsündedir.";
+"Settings.SettingsFileSaved" = "Son kayıt: %@";
+"Settings.SettingsFileMissing" = "Klasör kullanılamıyor. Ayarlar, klasör geri gelir gelmez yeniden oraya yazılır.";
+"Settings.SettingsFileFailed" = "Dosya yazılamadı: %@";
+"Settings.ImportTitle" = "Ayarlar “%@” dosyasından içe aktarılsın mı?";
+"Settings.ImportSaved" = "%@ tarihinde mRemoteNXT %@ ile kaydedildi.";
+"Settings.ImportColSetting" = "Ayar";
+"Settings.ImportColNow" = "Şu an";
+"Settings.ImportColFile" = "Dosyada";
+"Settings.ImportNotApplied" = "Uygulanmayacak";
+"Settings.ImportUnknownSetting" = "mRemoteNXT'nin bu sürümünde yok";
+"Settings.ImportUnknownValue" = "Bu sürümde olmayan bir değer";
+"Settings.ImportFolderMissing" = "Bu Mac'te böyle bir klasör yok";
+"Settings.ImportSame" = "Dosyada şu anki ayarlarınız var.";
+"Settings.ImportKeepSaving" = "Ayarları bu klasöre kaydetmeye devam et";
+"Settings.ImportButton" = "İçe aktar";
+"Settings.ImportOn" = "Açık";
+"Settings.ImportOff" = "Kapalı";
+"Settings.ImportTools" = "%d araç";
+"Settings.ImportToolsOne" = "1 araç";
+"Settings.ImportEntries" = "%d kayıt";
+"Settings.ImportEntriesOne" = "1 kayıt";
+"Settings.ImportHistory" = "Hızlı bağlantı geçmişi";
+"Settings.ImportFailedTitle" = "Ayarlar okunamadı";
+"Settings.ImportFailedBody" = "“%@”, mRemoteNXT tarafından yazılmış bir ayarlar dosyası değil.";
+"Settings.ExportFailedTitle" = "Ayarlar dışa aktarılamadı";
 "Settings.RestoreWindows" = "Açılışta aynı yapılandırma dosyalarını yeniden aç";
 "Settings.RestoreWindowsNote" = "Bırakıldıkları şekilde dosya başına bir pencere. Kapalı olması, başlangıçta tek bir pencere anlamına gelir.";
 "Settings.DiagnosticLogging" = "Tanılama günlük kaydı (RDP)";
@@ -123,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Düzenle...";
 "Context.Connect" = "Bağlan";
+"Context.SwitchToTab" = "Sekmesine geç";
+"Context.ReconnectInTab" = "Kendi sekmesinde yeniden bağlan";
+"Context.ConnectNewTab" = "Yeni sekmede bağlan";
 "Context.SFTP" = "Dosya aktar (SFTP)";
 "Context.ExternalToolsSubmenu" = "Harici araçlar";
 "Context.NewConnectionHere" = "Buraya yeni bağlantı";
@@ -273,7 +335,7 @@
 "Help.Shortcuts.Title" = "Klavye kestirmeleri";
 "Help.Shortcuts.Body" = "Cmd+N — Yeni pencere\nCmd+Shift+N — Yeni yapılandırma\nCmd+O — Yapılandırma aç\nCmd+S — Kaydet\nCmd+, — Ayarlar\nCmd+W — Sekmeyi kapat\nCmd+Shift+W — Pencereyi kapat\nCmd+= / Cmd+- — Terminal metnini yakınlaştır/uzaklaştır\nCmd+Shift+] / Cmd+Shift+[ — Sonraki / önceki sekme\nCmd+Option+T — Sekme çubuklarını göster veya gizle\nCmd+Ctrl+F — Tam ekran\nReturn — Seçili bağlantıyı düzenle\nÇift tıklama — Bağlantıyı yeni sekmede aç";
 "Help.Tips.Title" = "İpuçları";
-"Help.Tips.Body" = "• Bağlantıları ve klasörleri yeniden sıralamak için sürükleyin. Bir düğümü içine taşımak için klasörün üzerine bırakın.\n• Ada, sunucuya, protokole veya açıklamaya göre filtrelemek için kenar çubuğundaki arama alanını kullanın.\n• Paneller (pencerenin üstündeki sekme çubuğu) bağlantıları gruplandırır — farklı bir sekme grubuna koymak için bağlantıdaki Panel özniteliğini ayarlayın.\n• Kaydedilmis bir parola, SSH istediginde sizin yerinize bir kez ve yalnizca oturum kimlik dogrulamasi sirasinda yazilir. Bunun icin bir sey kurmaniza gerek yok.\n• Her kaydetme işlemi, confCons.xml dosyanızın yanındaki backups/ klasöründe zaman damgalı bir yedek oluşturur — asla yanlışlıkla veri kaybetmezsiniz.";
+"Help.Tips.Body" = "• Bağlantıları ve klasörleri yeniden sıralamak için sürükleyin. Bir düğümü içine taşımak için klasörün üzerine bırakın.\n• Ada, sunucuya, protokole veya açıklamaya göre filtrelemek için kenar çubuğundaki arama alanını kullanın.\n• Paneller (pencerenin üstündeki sekme çubuğu) bağlantıları gruplandırır — farklı bir sekme grubuna koymak için bağlantıdaki Panel özniteliğini ayarlayın.\n• Kaydedilmiş bir parola, SSH istediğinde sizin yerinize bir kez ve yalnızca oturum kimlik doğrulaması sırasında yazılır. Bunun için bir şey kurmanıza gerek yok.\n• Her kaydetme işlemi, confCons.xml dosyanızın yanındaki backups/ klasöründe zaman damgalı bir yedek oluşturur — asla yanlışlıkla veri kaybetmezsiniz.";
 "Help.Limitations.Title" = "Bilinen kısıtlamalar";
 "Help.Limitations.Body" = "• 2.9'dan daha yeni şema sürümleri test edilmemiştir.\n• RDP: yazıcılar, akıllı kartlar, bağlantı noktaları ve mikrofon yönlendirilmez ve pano her zaman paylaşılır (RedirectClipboard okunmaz). Disk yönlendirme tüm diskleri değil, düzenleyicide veya Ayarlar'da seçilen tek bir klasörü paylaşır.\n• VNC: proxy üzerinden geçecek şekilde ayarlanmış bir bağlantı açılmaz ve pano yalnızca metin taşır.\n• Harici uygulamalar (IntApp), harici araçlarını bir terminal sekmesinde çalıştırır; grafik bir program kendi penceresinde açılır.";
 "Help.MoreInfo" = "Daha fazla bilgi";
@@ -306,7 +368,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 
 /* Terminal: Option as Meta (issue #9 — AltGr layouts) */
 "Settings.OptionAsMeta" = "Option tuşunu Meta tuşu olarak kullan";
-"Settings.OptionAsMetaNote" = "Kapalıyken Option, klavye düzeninizin amaçladığı karakterleri oluşturur — Option ile @, [, { vb. karakterlerin yazıldığı düzenlerde gereklidir. Açıkken Option+tuş, Emacs ve readline'ın Meta olarak adlandırdığı bir ESC önekini gönderir. Option+ok tuşları her iki modda da sözcük bazında hareket eder.";
+"Settings.OptionAsMetaNote" = "Kapalıyken Option, klavye düzeninizin amaçladığı karakterleri oluşturur — Option ile @, [, { vb. karakterlerin yazıldığı düzenlerde gereklidir. Açıkken Option+tuş, Emacs ve readline'ın Meta olarak adlandırdığı bir ESC önekini gönderir. Kapalıyken Option+ok sözcük sözcük ilerler; açıkken, diğer her Meta tuşu gibi Alt+ok olarak gönderilir.";
 
 /* Context menu: move / copy to a folder */
 "Context.MoveTo" = "Şuraya taşı";
@@ -332,8 +394,8 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.ShowWhatsNewNote" = "Yeni yüklenen bir sürüm ilk kez çalıştığında sürüm notlarını bir kez açar. Sıfır kurulumlarda kıyaslanacak yeni bir şey olmadığı için ve aynı yapı için asla ikinci kez açılmaz.";
 
 /* RDP: scancode typing */
-"Settings.ScancodeTyping" = "Tuslari konum olarak gonder (RDP)";
-"Settings.ScancodeTypingNote" = "Ham klavye girdisi okuyan konsol programlari — powershell.exe dahil — tuslar karakter olarak geldiginde hicbir sey almaz; cmd.exe calisirken orada yazmanin islememesinin nedeni budur. Konum gondermek bunu duzeltir ve Mac klavye duzeni sunucuya bildirilir ki konumlar dogru okunsun. Bir oturum yanlis karakterler yazmaya baslarsa kapatin; bu, sunucunun duzeni eslestiremedigi anlamina gelir.";
+"Settings.ScancodeTyping" = "Tuşları konum olarak gönder (RDP)";
+"Settings.ScancodeTypingNote" = "Ham klavye girdisi okuyan konsol programları — powershell.exe dahil — tuşlar karakter olarak geldiğinde hiçbir şey almaz; cmd.exe çalışırken orada yazmanın işlememesinin nedeni budur. Konum göndermek bunu düzeltir ve Mac klavye düzeni sunucuya bildirilir ki konumlar doğru okunsun. Bir oturum yanlış karakterler yazmaya başlarsa kapatın; bu, sunucunun düzeni eşleştiremediği anlamına gelir.";
 
 /* Files copied in a remote session and pasted in the Finder */
 "RemoteFiles.Copying" = "“%@” uzak bilgisayardan kopyalanıyor";
@@ -353,6 +415,9 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.VNCClipboard" = "Panoyu VNC oturumlarıyla paylaş (metin)";
 "Settings.VNCClipboardNote" = "Mac'te kopyalanan metin ekrandaki VNC sekmesinin sunucusuna gider, orada kopyalanan metin Mac'e geri gelir. Tüm VNC bağlantıları için; dosyalar ve görüntüler aktarılmaz.";
 "Settings.VNCDiagnosticLogging" = "Tanılama günlük kaydı (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log dosyasına yazar";
+"Settings.VNCLogHideServers" = "Günlükte sunucu adlarını ve adreslerini gizle (VNC)";
+"Settings.VNCLogHideServersNote" = "Günlükte bunların yerine <server 1> veya <private IPv4 1> yer alır; aynı sunucu, uygulamadan çıkılana kadar aynı numarayı taşır. Bu kapalıyken, bir sunucunun kendine verdiği ad, altında çalıştığı hesabı günlüğe taşıyabilir. Parolalar her iki durumda da dışarıda bırakılır.";
 "Editor.Gateway" = "Uzak Masaüstü Ağ Geçidi";
 "Editor.Field.GatewayUsage" = "Kullanım";
 "Editor.Gateway.Never" = "Asla";
@@ -383,6 +448,8 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Gateway.Decline" = "Reddet";
 "Gateway.OK" = "Tamam";
 "Menu.ImportRDP" = "RDP dosyalarını içe aktar…";
+"Menu.ImportSettings" = "Ayarları içe aktar…";
+"Menu.ExportSettings" = "Ayarları dışa aktar…";
 "Import.RDPPrompt" = "İçe aktarılacak .rdp dosyalarını seçin";
 "Import.RDPDoneTitle" = "RDP içe aktarma tamamlandı";
 "Import.RDPDoneBodyFolder" = "%2$d dosyadan %1$d tanesi “%3$@” içine aktarıldı.";
@@ -403,6 +470,18 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Menu.ShowTabBars" = "Sekme çubuklarını göster";
 "Menu.NextTab" = "Sonraki sekmeyi göster";
 "Menu.PreviousTab" = "Önceki sekmeyi göster";
+"Settings.LeftCommand" = "Sol Command tuşu (RDP ve VNC)";
+"Settings.RightCommand" = "Sağ Command tuşu (RDP ve VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Windows tuşu (RDP)";
+"Settings.CommandKeysNote" = "Mac: tuş Mac'in kısayollarını korur ve oturumda hiçbir şey yazmaz. Ctrl: ⌘C, ⌘V ve benzerleri uzak bilgisayara Ctrl+C ve Ctrl+V olarak ulaşır. Windows tuşu: bir RDP oturumu bağlıyken tuşla yapılan her kombinasyon Windows'a Win artı o tuş olarak ulaşır, Win+R, Win+E ve Win+X dahil, ve hiçbiri uygulamanın menülerine gitmez, tam ekrandan çıkmaya devam eden ⌃⌘F dışında; macOS yine de ⌘Tab, ⌘Boşluk ve ⌘⇧3, 4 ve 5'i kendine ayırır. VNC üzerinden Windows tuşu Mac gibi davranır. Ctrl+Option+Delete, Ctrl+Alt+Del gönderir. VNC üzerinden bir Mac'e Command, Command olarak kalır.";
+"Settings.LoneCommandStart" = "Tek başına sol Command Başlat'ı açar";
+"Settings.LoneCommandStartNote" = "Sol Command tuşuna başka hiçbir şey olmadan basıp bırakmak, Windows tuşunu tek başına gönderir. Basılıyken bir tuş ya da tıklamadan sonra olmaz, macOS'un kendine ayırdığı ⌘Tab veya ⌘Boşluk gibi bir kısayoldan sonra bile. Ctrl+Esc de Başlat'ı açar.";
+"Settings.WinOnlyInFullScreen" = "Windows tuşu yalnızca tam ekranda";
+"Settings.WinOnlyInFullScreenNote" = "Açık: Windows tuşu olarak ayarlanmış bir Command tuşu, oturum kendi tam ekranında değilse Mac gibi davranır (sekme menüsünde \"Tam ekran\" ya da çözünürlüğü Tam ekran olan bir bağlantı). Pencerenin sekmeleriyle birlikte tam ekranı bir sekme sayılır.";
+"Settings.CommandQQuits" = "⌘Q uygulamadan çıkar";
+"Settings.CommandQQuitsNote" = "Kapalı: bir RDP oturumu bağlıyken, Ctrl olarak ayarlanmış bir Command tuşundan gelen ⌘Q Windows'a Alt+F4 olarak ulaşır ve uygulamadan menüsünden çıkılır.";
 "Settings.CommandWClosesTab" = "⌘W sekmeyi kapatır";
 "Settings.CommandWClosesTabNote" = "Kapalı: bir RDP oturumunda ⌘W Windows'a Ctrl+W olarak ulaşır; sekme kendi düğmesinden veya Dosya menüsünden kapatılır.";
 "Settings.FullScreenMenuBar" = "Tam ekranda menü çubuğu";
@@ -430,6 +509,10 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.Interpolation.Sharp" = "Keskin pikseller";
 "Settings.InterpolationNote" = "Yalnızca masaüstü geldiğinden farklı bir boyutta çizildiğinde önemlidir — akıllı boyut, sabit çözünürlük veya Retina optimizasyonu kapalıyken.";
 "RDP.Disconnected" = "Bağlantı kesildi.";
+"RDP.ReconnectNow" = "Yeniden bağlan";
+"RDP.ReconnectWhenAvailable" = "Sunucu kullanılabilir olduğunda otomatik olarak yeniden bağlan";
+"RDP.WaitingForServer" = "%@ sunucusunun bağlantı kabul etmesi bekleniyor…";
+"RDP.RetryingThroughGateway" = "Ağ geçidi üzerinden her %d saniyede bir yeniden deneniyor…";
 "RDP.Reconnecting" = "%@ bağlantısı koptu — yeniden bağlanılıyor…";
 "RDP.ReconnectingAttempt" = "%@ bilgisayarına yeniden bağlanılıyor — %d/%d. deneme…";
 "RDP.Reason.ByAdmin" = "Oturum sunucu tarafından, bir yönetici veya yönetim aracı tarafından sonlandırıldı.";
@@ -450,10 +533,10 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "RDP.Reason.TLS" = "Bilgisayarla güvenli bağlantı kurulamadı.";
 "RDP.Reason.CertificateRejected" = "Bilgisayarın sertifikasına güvenilmediği için bağlantı durduruldu.";
 "RDP.Reason.Closed" = "Sunucu oturumu kapattı.";
-"RDP.Reason.ServerShutdown" = "Sunucu kapatılıyor.";
-"RDP.Reason.ServerReboot" = "Sunucu yeniden başlatılıyor. Tekrar açıldığında yeniden bağlanın.";
 "RDP.Reason.NoPassword" = "Sunucu bir parola istiyor, ancak bağlantıda parola yok.";
 "RDP.Reason.NoUser" = "Sunucu bir kullanıcı adı istiyor, ancak bağlantıda kullanıcı adı yok.";
+"RDP.Reason.ServerShutdown" = "Sunucu kapatılıyor.";
+"RDP.Reason.ServerReboot" = "Sunucu yeniden başlatılıyor. Tekrar açıldığında yeniden bağlanın.";
 "VNC.Connecting" = "%@ sunucusuna bağlanılıyor…";
 "VNC.Reason.HostNotFound" = "Bu sunucu adı bulunamadı.";
 "VNC.Reason.Unreachable" = "Bilgisayar VNC portunda yanıt vermedi — kapalı, üzerinde VNC sunucusu çalışmıyor ya da bir güvenlik duvarı engelliyor.";
@@ -471,6 +554,10 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Context.VNCScale" = "Pencereye sığdır";
 "Context.VNCViewOnly" = "Yalnızca görüntüleme";
 "Context.ConnectionInfo" = "Bağlantı bilgisi…";
+"Context.FullScreen" = "Tam ekran";
+"FullScreen.Away" = "Tam ekranda";
+"FullScreen.AwayNote" = "Bu oturumun kendi alanı var. Orada ⌃⌘F, tıpkı aşağıdaki düğme gibi, oturumu bu sekmeye geri getirir.";
+"FullScreen.BringBack" = "Geri getir";
 "Info.Title" = "Bağlantı bilgisi — %@";
 "Info.Copy" = "Kopyala";
 "Info.Computer" = "Bilgisayar";
@@ -502,6 +589,16 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Editor.ExternalAppHint" = "O harici aracı bağlantının sunucu, kullanıcı, port ve parolasıyla bir terminal sekmesinde çalıştırır.";
 "Settings.TabHoverPreview" = "İşaretçi bir sekmede durduğunda canlı önizleme";
 "Settings.TabHoverPreviewNote" = "İşaretçi kısa bir süre üzerinde durduğunda ekranda olmayan bir sekmenin küçük canlı görüntüsünü gösterir. Klavyeyi veya tıklamayı asla almaz.";
+"Settings.DoubleClickWithTab" = "Zaten sekmesi olan bir bağlantıya çift tıklama";
+"Settings.DoubleClickWithTab.NewTab" = "Yeni sekme aç";
+"Settings.DoubleClickWithTab.Ended" = "Sona ermiş sekmeyi yeniden bağla, yoksa yenisini aç";
+"Settings.DoubleClickWithTab.Go" = "Sekmesine geç, sona ermişse yeniden bağlanmış olarak";
+"Settings.DoubleClickWithTabNote" = "Oturumu sona ermiş bir sekme de sayılır. Kenar çubuğundaki bağlantı menüsü, buradaki ayar ne olursa olsun her seçeneği sunar. Sekmesine geçmek bağlantı başına tek oturum tutar: aynı kullanıcıyla ikinci bir RDP oturum açma, Windows oturumunu ilk sekmeden alır. Sekme menüsündeki \"Sekmeyi çoğalt\" her zaman yeni bir sekme açar.";
+"TabLight.Connected" = "Bağlı";
+"TabLight.Connecting" = "Bağlanıyor";
+"TabLight.NotConnected" = "Bağlı değil";
+"TabLight.Running" = "Çalışıyor";
+"TabLight.Finished" = "Bitti";
 
 /* 1Password */
 "OnePassword.Reading" = "1Password'den okunuyor…";
@@ -547,3 +644,42 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.OnePasswordInstall" = "1. op'yi Homebrew ile ya da 1Password'den kurun:";
 "Settings.OnePasswordIntegrate" = "2. 1Password'de Settings › Developer altında “Integrate with 1Password CLI” seçeneğini açın.";
 "Settings.OnePasswordAgent" = "3. SSH anahtarı olan öğeler için SSH aracısını da oradan açın.";
+
+/* Telnet tab when no telnet program is installed */
+"Telnet.NotFound" = "telnet bulunamadı. macOS artık bunu içermiyor; Homebrew ile kurun: brew install telnet. Ardından bu sekmeyi yeniden bağlayın.";
+
+/* RDP certificate verification */
+"Cert.GatewayTarget" = "Uzak Masaüstü Ağ Geçidi %@";
+"Cert.NewTitle" = "%@ (%@) sertifikasına güvenilsin mi?";
+"Cert.NewBody" = "Bu Mac, bu bilgisayarın kim olduğunu doğrulayamıyor: sertifikası bu Mac'in güvendiği bir yetkili tarafından verilmemiş ya da bağlandığınız adı taşımıyor. Yerel ağdaki Windows bilgisayarlarda bu olağandır. Güvenmeden önce parmak izini sunucudakiyle karşılaştırın.";
+"Cert.ChangedTitle" = "%@ (%@) sertifikası DEĞİŞTİ";
+"Cert.ChangedBody" = "Bu bilgisayar, daha önce güvendiğinizden farklı bir sertifika sunuyor. Bu, Windows yeniden kurulduğunda ya da sertifikası yenilendiğinde olur; ama parolanızı okumak için bağlantıyı dinleyen birinin yol açacağı durum da tam olarak budur. Neden değiştiğini bilmiyorsanız devam etmeyin.";
+"Cert.Details" = "Konu: %@\nVeren: %@\nGeçerlilik: %@ – %@\nSHA-256: %@";
+"Cert.SelfSigned" = "Sertifika kendinden imzalı.";
+"Cert.PreviousFingerprint" = "Daha önce güvenilen SHA-256: %@";
+"Cert.TrustAndRemember" = "Güven ve bağlan";
+"Cert.ConnectOnce" = "Bir kez bağlan";
+"Cert.TrustNew" = "Yeni sertifikaya güven";
+"Cert.Cancel" = "Vazgeç";
+"Settings.CertPolicy" = "RDP sertifikaları";
+"Settings.CertPolicy.Ask" = "Güvenilir değilse sor (önerilen)";
+"Settings.CertPolicy.Strict" = "Güvenilir değilse reddet";
+"Settings.CertPolicy.AcceptAll" = "Hepsini denetlemeden kabul et (güvensiz)";
+"Settings.CertPolicyNote" = "Bu Mac'in güvendiği ya da daha önce kabul ettiğiniz bir sertifika sormadan bağlanır. Server Authentication ayarı \"Don't connect if authentication fails\" olan bir bağlantı hiçbir zaman görülmeden kabul edilmez: “Hepsini denetlemeden kabul et” seçiliyken bile sorar.";
+"Settings.CertPolicyInsecureNote" = "Bu Mac ile sunucu arasındaki herkes sunucuymuş gibi davranıp oturum açarken kullandığınız parolayı okuyabilir. Yalnızca tamamen denetiminizdeki bir ağda kullanın.";
+"Settings.CertRemembered" = "Hatırlanan sertifikalar: %d";
+"Settings.CertForget" = "Tümünü unut";
+"Settings.CertShow" = "Göster…";
+"Settings.CertSheetTitle" = "Hatırlanan RDP sertifikaları";
+"Settings.CertListEmpty" = "Hatırlanan sertifika yok";
+"Settings.CertForgetSelected" = "Seçili sertifikaları unut";
+"Settings.CertDone" = "Bitti";
+"Settings.CertFingerprint" = "SHA-256 %@";
+"Settings.CertIssued" = "%@ için verildi · %@ tarihine kadar geçerli · %@ tarihinde güvenildi";
+"Settings.CertOlder" = "Ayrıntılar saklanmaya başlanmadan önce güvenildi";
+"Settings.RDPNewerGraphics" = "Daha yeni grafik modlarına izin ver, 10 ile 10.7 arası (RDP)";
+"Settings.RDPNewerGraphicsNote" = "Kapalıyken sunucu 8 veya 8.1 grafik modunu kullanır. Açıkken daha yenilerinden birini de seçebilir; bunlar tam renkli H.264 (AVC444) getirir. Bir oturumun görüntüsü bozulursa diğer ayarı deneyin. Bundan sonra açılan oturumlara uygulanır.";
+"Settings.RDPLogHideServers" = "Günlükte sunucu adlarını ve adreslerini gizle (RDP)";
+"Settings.RDPLogHideServersNote" = "Günlükte bunların yerine <server 1> veya <private IPv4 1> yer alır; aynı sunucu, uygulamadan çıkılana kadar aynı numarayı taşır. Hesabınız ve parolalar her iki durumda da dışarıda bırakılır.";
+"Settings.RDPLogHideFiles" = "Günlükte dosya ve klasör adlarını gizle (RDP)";
+"Settings.RDPLogHideFilesNote" = "Kopyalanan dosyalar, paylaşılan klasör ve ses çıkışı <file 1>, <folder 1> ve <sound output 1> olur; ana klasörünüzün yolu da ~ olur.";
