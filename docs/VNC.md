@@ -22,7 +22,7 @@ Scaling and View only can also be changed for the open session from the tab's me
 
 ## Keyboard and clipboard
 
-**Command acts as Ctrl** applies to VNC too, except toward a Mac, where Command stays Command. **Send Ctrl+Alt+Del** is in the tab's menu.
+A Command key set to **Ctrl** in Settings is Ctrl over VNC too, except toward a Mac, where Command stays Command. One set to the **Windows key** acts as **Mac** over VNC. **Send Ctrl+Alt+Del** is in the tab's menu.
 
 With **Share the clipboard with VNC sessions** on in Settings, text copied on the Mac goes to the VNC tab on screen and text copied there comes back. Only text: files and images are not shared.
 
