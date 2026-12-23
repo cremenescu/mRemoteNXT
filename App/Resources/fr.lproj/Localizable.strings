@@ -66,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "RDP avancé";
 "Settings.Page.VNCClipboard" = "Presse-papiers VNC";
 "Settings.Page.VNCAdvanced" = "VNC avancé";
+"Settings.Page.TerminalDisconnect" = "Déconnexion SSH et Telnet";
+"Settings.Page.VNCDisconnect" = "Déconnexion VNC";
 "Settings.UIFontSize" = "Taille du texte de l'interface : %d";
 "Settings.TerminalFontSize" = "Taille du texte du terminal : %d";
 "Settings.TerminalTheme" = "Thème du terminal";
@@ -78,6 +80,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Se reconnecter automatiquement après une déconnexion du serveur (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Mettre au premier plan un onglet qui s'est reconnecté de lui-même (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "L'onglet déconnecté attend que le serveur accepte de nouveau les connexions, par exemple après un redémarrage, puis se reconnecte. Pas après une fermeture de session ou une déconnexion de votre part, ni quand l'ouverture de session ou le certificat est refusé. Chaque onglet peut aussi l'activer ou le désactiver là où il affiche la déconnexion.";
+"Settings.TerminalCloseOnExit" = "Fermer l'onglet à la sortie (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Toujours";
+"Settings.TerminalCloseOnExit.Never" = "Jamais";
+"Settings.TerminalCloseOnExit.Clean" = "Seulement à une sortie normale";
+"Settings.TerminalCloseOnExitNote" = "« Seulement à une sortie normale » ferme l'onglet quand la session se termine normalement, comme après exit ou logout, et le laisse ouvert quand la connexion ne peut pas se faire, est refusée ou se coupe. Telnet ne distingue pas une connexion coupée d'une déconnexion, donc là toute fin après la connexion compte comme normale. Les onglets SFTP suivent le même choix.";
+"Settings.SSHKeepAlive" = "Terminer la session quand le serveur ne répond plus (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh demande au serveur toutes les 30 secondes s'il est toujours là et termine la session après trois questions sans réponse, si bien que le voyant de son onglet passe au rouge en moins de deux minutes. Désactivé, une connexion qui tombe sans prévenir peut sembler connectée pendant environ deux heures. Activé, une coupure plus longue, comme le redémarrage d'un routeur, termine aussi des sessions qui seraient revenues d'elles-mêmes. Pareil pour SFTP. S'applique aux sessions ouvertes à partir de maintenant.";
+"Settings.VNCCloseTabOnDisconnect" = "Fermer l'onglet à la déconnexion (VNC)";
 "Settings.RestoreSessions" = "Rouvrir les connexions de la dernière session au démarrage";
 "Settings.Autosave" = "Enregistrer les modifications automatiquement";
 "Settings.AutosaveOff" = "Désactivé";
@@ -172,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Modifier...";
 "Context.Connect" = "Se connecter";
+"Context.SwitchToTab" = "Passer à son onglet";
+"Context.ReconnectInTab" = "Se reconnecter dans son onglet";
+"Context.ConnectNewTab" = "Se connecter dans un nouvel onglet";
 "Context.SFTP" = "Transférer des fichiers (SFTP)";
 "Context.ExternalToolsSubmenu" = "Outils externes";
 "Context.NewConnectionHere" = "Nouvelle connexion ici";
@@ -457,6 +470,18 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Menu.ShowTabBars" = "Afficher les barres d'onglets";
 "Menu.NextTab" = "Afficher l'onglet suivant";
 "Menu.PreviousTab" = "Afficher l'onglet précédent";
+"Settings.LeftCommand" = "Touche Commande gauche (RDP et VNC)";
+"Settings.RightCommand" = "Touche Commande droite (RDP et VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Touche Windows (RDP)";
+"Settings.CommandKeysNote" = "Mac : la touche garde les raccourcis du Mac et ne tape rien dans la session. Ctrl : ⌘C, ⌘V et les autres arrivent sur l'ordinateur distant comme Ctrl+C et Ctrl+V. Touche Windows : tant qu'une session RDP est connectée, chaque combinaison avec la touche arrive sur Windows comme Win plus cette touche, Win+R, Win+E et Win+X compris, et aucune ne va aux menus de l'app sauf ⌃⌘F, qui quitte toujours le plein écran ; macOS garde quand même ⌘Tab, ⌘Espace et ⌘⇧3, 4 et 5 pour lui. En VNC, la touche Windows agit comme Mac. Ctrl+Option+Suppr envoie Ctrl+Alt+Suppr. Vers un Mac en VNC, Commande reste Commande.";
+"Settings.LoneCommandStart" = "La touche Commande gauche seule ouvre Démarrer";
+"Settings.LoneCommandStartNote" = "Appuyer puis relâcher la touche Commande gauche sans rien d'autre envoie la touche Windows seule. Pas après une touche ou un clic pendant l'appui, ni même un raccourci que macOS garde, comme ⌘Tab ou ⌘Espace. Ctrl+Échap ouvre aussi Démarrer.";
+"Settings.WinOnlyInFullScreen" = "Touche Windows seulement en plein écran";
+"Settings.WinOnlyInFullScreenNote" = "Activé : une touche Commande réglée sur la touche Windows agit comme Mac sauf si la session est dans son propre plein écran (« Plein écran » dans le menu de l'onglet, ou une connexion dont la résolution est Plein écran). Le plein écran de la fenêtre, avec ses onglets, compte comme un onglet.";
+"Settings.CommandQQuits" = "⌘Q quitte l'app";
+"Settings.CommandQQuitsNote" = "Désactivé : tant qu'une session RDP est connectée, ⌘Q depuis une touche Commande réglée sur Ctrl arrive sur Windows comme Alt+F4, et l'app se quitte depuis son menu.";
 "Settings.CommandWClosesTab" = "⌘W ferme l'onglet";
 "Settings.CommandWClosesTabNote" = "Désactivé : dans une session RDP, ⌘W arrive sous Windows comme Ctrl+W, et l'onglet se ferme par son propre bouton ou le menu Fichier.";
 "Settings.FullScreenMenuBar" = "Barre des menus en plein écran";
@@ -564,10 +589,16 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Editor.ExternalAppHint" = "Lance cet outil externe avec l'hôte, l'utilisateur, le port et le mot de passe de la connexion, dans un onglet de terminal.";
 "Settings.TabHoverPreview" = "Aperçu en direct quand le pointeur reste sur un onglet";
 "Settings.TabHoverPreviewNote" = "Affiche une petite image en direct d'un onglet qui n'est pas à l'écran, après un court arrêt du pointeur dessus. Ne prend jamais le clavier ni un clic.";
-"Settings.ReopenOpenConnection" = "Ouvrir une connexion déjà ouverte";
-"Settings.ReopenOpenConnection.NewTab" = "Ouvrir un nouvel onglet";
-"Settings.ReopenOpenConnection.SwitchToTab" = "Passer à son onglet";
-"Settings.ReopenOpenConnectionNote" = "Passer à son onglet garde une seule session par connexion. Une deuxième ouverture de session RDP avec le même utilisateur enlève la session Windows au premier onglet. « Dupliquer l'onglet » dans le menu de l'onglet ouvre toujours un nouvel onglet.";
+"Settings.DoubleClickWithTab" = "Double-clic sur une connexion qui a déjà un onglet";
+"Settings.DoubleClickWithTab.NewTab" = "Ouvrir un nouvel onglet";
+"Settings.DoubleClickWithTab.Ended" = "Reconnecter un onglet terminé, sinon en ouvrir un nouveau";
+"Settings.DoubleClickWithTab.Go" = "Passer à son onglet, reconnecté s'il est terminé";
+"Settings.DoubleClickWithTabNote" = "Un onglet dont la session est terminée compte aussi. Le menu de la connexion dans la barre latérale propose tous les choix, quel que soit le réglage ici. Passer à son onglet garde une seule session par connexion : une deuxième ouverture de session RDP avec le même utilisateur enlève la session Windows au premier onglet. « Dupliquer l'onglet », dans le menu de l'onglet, ouvre toujours un nouvel onglet.";
+"TabLight.Connected" = "Connecté";
+"TabLight.Connecting" = "Connexion en cours";
+"TabLight.NotConnected" = "Non connecté";
+"TabLight.Running" = "En cours";
+"TabLight.Finished" = "Terminé";
 
 /* 1Password */
 "OnePassword.Reading" = "Lecture depuis 1Password…";

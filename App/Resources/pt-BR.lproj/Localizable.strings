@@ -66,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "RDP avançado";
 "Settings.Page.VNCClipboard" = "Área de transferência VNC";
 "Settings.Page.VNCAdvanced" = "VNC avançado";
+"Settings.Page.TerminalDisconnect" = "Desconexão SSH e Telnet";
+"Settings.Page.VNCDisconnect" = "Desconexão VNC";
 "Settings.UIFontSize" = "Tamanho da fonte da interface: %d";
 "Settings.TerminalFontSize" = "Tamanho da fonte do terminal: %d";
 "Settings.TerminalTheme" = "Tema do terminal";
@@ -78,6 +80,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Reconectar automaticamente ao ser desconectado do servidor (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Trazer para a frente uma aba que se reconectou sozinha (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "A aba desconectada espera até o servidor voltar a aceitar conexões, por exemplo após uma reinicialização, e então se reconecta. Não depois de você sair ou se desconectar, nem quando o login ou o certificado é recusado. Cada aba também pode ativar ou desativar isso onde mostra a desconexão.";
+"Settings.TerminalCloseOnExit" = "Fechar aba ao sair (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Sempre";
+"Settings.TerminalCloseOnExit.Never" = "Nunca";
+"Settings.TerminalCloseOnExit.Clean" = "Só em saída normal";
+"Settings.TerminalCloseOnExitNote" = "“Só em saída normal” fecha a aba quando a sessão termina normalmente, como depois de exit ou logout, e a deixa aberta quando a conexão não pode ser feita, é recusada ou cai. O Telnet não distingue uma conexão caída de um logout, então ali todo fim depois de conectar conta como normal. As abas SFTP seguem a mesma escolha.";
+"Settings.SSHKeepAlive" = "Encerrar a sessão quando o servidor parar de responder (SSH)";
+"Settings.SSHKeepAliveNote" = "O ssh pergunta ao servidor a cada 30 segundos se ele ainda está lá e encerra a sessão após três perguntas sem resposta, então a luz da sua aba fica vermelha em até dois minutos. Desativado, uma conexão que cai sem aviso pode parecer conectada por cerca de duas horas. Ativado, uma interrupção mais longa, como um roteador reiniciando, também encerra sessões que voltariam sozinhas. O mesmo vale para SFTP. Aplica-se às sessões abertas a partir de agora.";
+"Settings.VNCCloseTabOnDisconnect" = "Fechar aba ao desconectar (VNC)";
 "Settings.RestoreSessions" = "Reabrir as conexões da última sessão ao iniciar";
 "Settings.Autosave" = "Salvar alterações automaticamente";
 "Settings.AutosaveOff" = "Desativado";
@@ -172,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Editar...";
 "Context.Connect" = "Conectar";
+"Context.SwitchToTab" = "Ir para a sua aba";
+"Context.ReconnectInTab" = "Reconectar na sua aba";
+"Context.ConnectNewTab" = "Conectar em nova aba";
 "Context.SFTP" = "Transferir arquivos (SFTP)";
 "Context.ExternalToolsSubmenu" = "Ferramentas externas";
 "Context.NewConnectionHere" = "Nova conexão aqui";
@@ -457,6 +470,18 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Menu.ShowTabBars" = "Mostrar barras de abas";
 "Menu.NextTab" = "Mostrar próxima aba";
 "Menu.PreviousTab" = "Mostrar aba anterior";
+"Settings.LeftCommand" = "Tecla Command esquerda (RDP e VNC)";
+"Settings.RightCommand" = "Tecla Command direita (RDP e VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Tecla Windows (RDP)";
+"Settings.CommandKeysNote" = "Mac: a tecla mantém os atalhos do Mac e não digita nada na sessão. Ctrl: ⌘C, ⌘V e afins chegam ao computador remoto como Ctrl+C e Ctrl+V. Tecla Windows: enquanto uma sessão RDP está conectada, toda combinação com a tecla chega ao Windows como Win mais essa tecla, incluindo Win+R, Win+E e Win+X, e nenhuma vai para os menus do app, exceto ⌃⌘F, que continua saindo da tela cheia; o macOS ainda guarda ⌘Tab, ⌘Espaço e ⌘⇧3, 4 e 5 para si. Via VNC a tecla Windows age como Mac. Ctrl+Option+Delete envia Ctrl+Alt+Del. Para um Mac via VNC, Command continua Command.";
+"Settings.LoneCommandStart" = "Command esquerda sozinha abre o Iniciar";
+"Settings.LoneCommandStartNote" = "Pressionar e soltar a tecla Command esquerda sem mais nada envia a tecla Windows sozinha. Não depois de uma tecla ou um clique durante o pressionamento, nem mesmo de um atalho que o macOS guarda, como ⌘Tab ou ⌘Espaço. Ctrl+Esc também abre o Iniciar.";
+"Settings.WinOnlyInFullScreen" = "Tecla Windows só em tela cheia";
+"Settings.WinOnlyInFullScreenNote" = "Ativado: uma tecla Command definida como tecla Windows age como Mac, a menos que a sessão esteja na sua própria tela cheia (“Tela cheia” no menu da aba, ou uma conexão cuja resolução é Tela cheia). A tela cheia da janela, com suas abas, conta como uma aba.";
+"Settings.CommandQQuits" = "⌘Q encerra o app";
+"Settings.CommandQQuitsNote" = "Desativado: enquanto uma sessão RDP está conectada, ⌘Q de uma tecla Command definida como Ctrl chega ao Windows como Alt+F4, e o app é encerrado pelo seu menu.";
 "Settings.CommandWClosesTab" = "⌘W fecha a aba";
 "Settings.CommandWClosesTabNote" = "Desligado: numa sessão RDP, ⌘W chega ao Windows como Ctrl+W, e a aba fecha pelo próprio botão ou pelo menu Arquivo.";
 "Settings.FullScreenMenuBar" = "Barra de menus em tela cheia";
@@ -564,10 +589,16 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Editor.ExternalAppHint" = "Executa essa ferramenta externa com o host, o usuário, a porta e a senha da conexão, numa aba de terminal.";
 "Settings.TabHoverPreview" = "Pré-visualização ao vivo quando o ponteiro para sobre uma aba";
 "Settings.TabHoverPreviewNote" = "Mostra uma pequena imagem ao vivo de uma aba que não está na tela, depois que o ponteiro para sobre ela por um instante. Nunca toma o teclado nem um clique.";
-"Settings.ReopenOpenConnection" = "Ao abrir uma conexão que já está aberta";
-"Settings.ReopenOpenConnection.NewTab" = "Abrir uma nova aba";
-"Settings.ReopenOpenConnection.SwitchToTab" = "Ir para a aba dela";
-"Settings.ReopenOpenConnectionNote" = "Ir para a aba dela mantém uma única sessão por conexão. Um segundo login RDP com o mesmo usuário tira a sessão do Windows da primeira aba. “Duplicar aba” no menu da aba sempre abre uma nova aba.";
+"Settings.DoubleClickWithTab" = "Clique duplo em uma conexão que já tem uma aba";
+"Settings.DoubleClickWithTab.NewTab" = "Abrir uma nova aba";
+"Settings.DoubleClickWithTab.Ended" = "Reconectar uma aba encerrada, senão abrir uma nova";
+"Settings.DoubleClickWithTab.Go" = "Ir para a sua aba, reconectada se tiver sido encerrada";
+"Settings.DoubleClickWithTabNote" = "Uma aba cuja sessão foi encerrada também conta. O menu da conexão na barra lateral oferece todas as opções, seja qual for a definição aqui. Ir para a sua aba mantém uma única sessão por conexão: um segundo logon RDP como o mesmo usuário tira a sessão do Windows da primeira aba. “Duplicar aba”, no menu da aba, sempre abre uma nova aba.";
+"TabLight.Connected" = "Conectado";
+"TabLight.Connecting" = "Conectando";
+"TabLight.NotConnected" = "Não conectado";
+"TabLight.Running" = "Em execução";
+"TabLight.Finished" = "Concluído";
 
 /* 1Password */
 "OnePassword.Reading" = "Lendo do 1Password…";

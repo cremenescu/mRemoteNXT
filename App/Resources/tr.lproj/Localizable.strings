@@ -66,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "Gelişmiş RDP";
 "Settings.Page.VNCClipboard" = "VNC panosu";
 "Settings.Page.VNCAdvanced" = "Gelişmiş VNC";
+"Settings.Page.TerminalDisconnect" = "SSH ve Telnet bağlantısının kesilmesi";
+"Settings.Page.VNCDisconnect" = "VNC bağlantısının kesilmesi";
 "Settings.UIFontSize" = "Arayüz font boyutu: %d";
 "Settings.TerminalFontSize" = "Terminal font boyutu: %d";
 "Settings.TerminalTheme" = "Terminal teması";
@@ -78,6 +80,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Sunucuyla bağlantı kesildiğinde otomatik olarak yeniden bağlan (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Kendiliğinden yeniden bağlanan sekmeyi öne getir (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "Bağlantısı kesilen sekme, sunucu yeniden bağlantı kabul edene kadar (örneğin yeniden başlatmadan sonra) bekler ve ardından yeniden bağlanır. Oturumu kendiniz kapattığınızda veya bağlantıyı kendiniz kestiğinizde ya da oturum açma veya sertifika reddedildiğinde bunu yapmaz. Her sekme, bağlantının kesildiğini gösterdiği yerde bunu ayrıca açıp kapatabilir.";
+"Settings.TerminalCloseOnExit" = "Çıkışta sekmeyi kapat (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Her zaman";
+"Settings.TerminalCloseOnExit.Never" = "Asla";
+"Settings.TerminalCloseOnExit.Clean" = "Yalnızca normal çıkışta";
+"Settings.TerminalCloseOnExitNote" = "\"Yalnızca normal çıkışta\", oturum exit veya logout sonrasındaki gibi normal biçimde bittiğinde sekmeyi kapatır; bağlantı kurulamadığında, reddedildiğinde veya koptuğunda açık bırakır. Telnet kopan bir bağlantıyı oturum kapatmadan ayırt edemez, bu yüzden orada bağlandıktan sonraki her bitiş normal sayılır. SFTP sekmeleri de aynı seçime göre davranır.";
+"Settings.SSHKeepAlive" = "Sunucu yanıt vermeyi bırakınca oturumu sonlandır (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh her 30 saniyede sunucuya hâlâ orada olup olmadığını sorar ve yanıtsız üç sorudan sonra oturumu sonlandırır, böylece sekmesindeki ışık iki dakika içinde kırmızıya döner. Kapalıyken, haber vermeden kopan bir bağlantı yaklaşık iki saat bağlı görünebilir. Açıkken, bir yönlendiricinin yeniden başlaması gibi daha uzun bir kesinti, kendiliğinden geri gelecek oturumları da sonlandırır. SFTP için de aynısı. Bundan sonra açılan oturumlara uygulanır.";
+"Settings.VNCCloseTabOnDisconnect" = "Bağlantı kesildiğinde sekmeyi kapat (VNC)";
 "Settings.RestoreSessions" = "Açılışta son oturumun bağlantılarını yeniden aç";
 "Settings.Autosave" = "Değişiklikleri otomatik kaydet";
 "Settings.AutosaveOff" = "Kapalı";
@@ -172,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Düzenle...";
 "Context.Connect" = "Bağlan";
+"Context.SwitchToTab" = "Sekmesine geç";
+"Context.ReconnectInTab" = "Kendi sekmesinde yeniden bağlan";
+"Context.ConnectNewTab" = "Yeni sekmede bağlan";
 "Context.SFTP" = "Dosya aktar (SFTP)";
 "Context.ExternalToolsSubmenu" = "Harici araçlar";
 "Context.NewConnectionHere" = "Buraya yeni bağlantı";
@@ -457,6 +470,18 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Menu.ShowTabBars" = "Sekme çubuklarını göster";
 "Menu.NextTab" = "Sonraki sekmeyi göster";
 "Menu.PreviousTab" = "Önceki sekmeyi göster";
+"Settings.LeftCommand" = "Sol Command tuşu (RDP ve VNC)";
+"Settings.RightCommand" = "Sağ Command tuşu (RDP ve VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Windows tuşu (RDP)";
+"Settings.CommandKeysNote" = "Mac: tuş Mac'in kısayollarını korur ve oturumda hiçbir şey yazmaz. Ctrl: ⌘C, ⌘V ve benzerleri uzak bilgisayara Ctrl+C ve Ctrl+V olarak ulaşır. Windows tuşu: bir RDP oturumu bağlıyken tuşla yapılan her kombinasyon Windows'a Win artı o tuş olarak ulaşır, Win+R, Win+E ve Win+X dahil, ve hiçbiri uygulamanın menülerine gitmez, tam ekrandan çıkmaya devam eden ⌃⌘F dışında; macOS yine de ⌘Tab, ⌘Boşluk ve ⌘⇧3, 4 ve 5'i kendine ayırır. VNC üzerinden Windows tuşu Mac gibi davranır. Ctrl+Option+Delete, Ctrl+Alt+Del gönderir. VNC üzerinden bir Mac'e Command, Command olarak kalır.";
+"Settings.LoneCommandStart" = "Tek başına sol Command Başlat'ı açar";
+"Settings.LoneCommandStartNote" = "Sol Command tuşuna başka hiçbir şey olmadan basıp bırakmak, Windows tuşunu tek başına gönderir. Basılıyken bir tuş ya da tıklamadan sonra olmaz, macOS'un kendine ayırdığı ⌘Tab veya ⌘Boşluk gibi bir kısayoldan sonra bile. Ctrl+Esc de Başlat'ı açar.";
+"Settings.WinOnlyInFullScreen" = "Windows tuşu yalnızca tam ekranda";
+"Settings.WinOnlyInFullScreenNote" = "Açık: Windows tuşu olarak ayarlanmış bir Command tuşu, oturum kendi tam ekranında değilse Mac gibi davranır (sekme menüsünde \"Tam ekran\" ya da çözünürlüğü Tam ekran olan bir bağlantı). Pencerenin sekmeleriyle birlikte tam ekranı bir sekme sayılır.";
+"Settings.CommandQQuits" = "⌘Q uygulamadan çıkar";
+"Settings.CommandQQuitsNote" = "Kapalı: bir RDP oturumu bağlıyken, Ctrl olarak ayarlanmış bir Command tuşundan gelen ⌘Q Windows'a Alt+F4 olarak ulaşır ve uygulamadan menüsünden çıkılır.";
 "Settings.CommandWClosesTab" = "⌘W sekmeyi kapatır";
 "Settings.CommandWClosesTabNote" = "Kapalı: bir RDP oturumunda ⌘W Windows'a Ctrl+W olarak ulaşır; sekme kendi düğmesinden veya Dosya menüsünden kapatılır.";
 "Settings.FullScreenMenuBar" = "Tam ekranda menü çubuğu";
@@ -564,10 +589,16 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Editor.ExternalAppHint" = "O harici aracı bağlantının sunucu, kullanıcı, port ve parolasıyla bir terminal sekmesinde çalıştırır.";
 "Settings.TabHoverPreview" = "İşaretçi bir sekmede durduğunda canlı önizleme";
 "Settings.TabHoverPreviewNote" = "İşaretçi kısa bir süre üzerinde durduğunda ekranda olmayan bir sekmenin küçük canlı görüntüsünü gösterir. Klavyeyi veya tıklamayı asla almaz.";
-"Settings.ReopenOpenConnection" = "Zaten açık olan bir bağlantıyı açarken";
-"Settings.ReopenOpenConnection.NewTab" = "Yeni sekme aç";
-"Settings.ReopenOpenConnection.SwitchToTab" = "Sekmesine geç";
-"Settings.ReopenOpenConnectionNote" = "Sekmesine geçmek, her bağlantı için tek oturum tutar. Aynı kullanıcıyla ikinci bir RDP oturumu açmak, Windows oturumunu ilk sekmeden alır. Sekme menüsündeki “Sekmeyi çoğalt” her zaman yeni bir sekme açar.";
+"Settings.DoubleClickWithTab" = "Zaten sekmesi olan bir bağlantıya çift tıklama";
+"Settings.DoubleClickWithTab.NewTab" = "Yeni sekme aç";
+"Settings.DoubleClickWithTab.Ended" = "Sona ermiş sekmeyi yeniden bağla, yoksa yenisini aç";
+"Settings.DoubleClickWithTab.Go" = "Sekmesine geç, sona ermişse yeniden bağlanmış olarak";
+"Settings.DoubleClickWithTabNote" = "Oturumu sona ermiş bir sekme de sayılır. Kenar çubuğundaki bağlantı menüsü, buradaki ayar ne olursa olsun her seçeneği sunar. Sekmesine geçmek bağlantı başına tek oturum tutar: aynı kullanıcıyla ikinci bir RDP oturum açma, Windows oturumunu ilk sekmeden alır. Sekme menüsündeki \"Sekmeyi çoğalt\" her zaman yeni bir sekme açar.";
+"TabLight.Connected" = "Bağlı";
+"TabLight.Connecting" = "Bağlanıyor";
+"TabLight.NotConnected" = "Bağlı değil";
+"TabLight.Running" = "Çalışıyor";
+"TabLight.Finished" = "Bitti";
 
 /* 1Password */
 "OnePassword.Reading" = "1Password'den okunuyor…";

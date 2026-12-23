@@ -66,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "Pokročilé RDP";
 "Settings.Page.VNCClipboard" = "Schránka VNC";
 "Settings.Page.VNCAdvanced" = "Pokročilé VNC";
+"Settings.Page.TerminalDisconnect" = "Odpojení SSH a Telnet";
+"Settings.Page.VNCDisconnect" = "Odpojení VNC";
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
 "Settings.TerminalTheme" = "Motiv terminálu";
@@ -78,6 +80,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Po odpojení od serveru se připojit automaticky (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Kartu, která se znovu připojila sama, přenést do popředí (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "Odpojená karta počká, až server znovu přijímá připojení, třeba po restartu, a pak se připojí. Ne po odhlášení nebo odpojení z vaší strany ani při odmítnutém přihlášení či certifikátu. Každá karta to může zapnout nebo vypnout i sama tam, kde ukazuje odpojení.";
+"Settings.TerminalCloseOnExit" = "Zavřít kartu při ukončení (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Vždy";
+"Settings.TerminalCloseOnExit.Never" = "Nikdy";
+"Settings.TerminalCloseOnExit.Clean" = "Jen při řádném ukončení";
+"Settings.TerminalCloseOnExitNote" = "„Jen při řádném ukončení“ zavře kartu, když relace skončí normálně, jako po exit nebo logout, a nechá ji otevřenou, když se připojení nepodaří, je odmítnuto nebo spadne. Telnet nerozliší spadlé připojení od odhlášení, takže tam se každý konec po připojení počítá jako řádný. Karty SFTP se řídí stejnou volbou.";
+"Settings.SSHKeepAlive" = "Ukončit relaci, když server přestane odpovídat (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh se každých 30 sekund ptá serveru, jestli tam ještě je, a po třech otázkách bez odpovědi relaci ukončí, takže světlo na její kartě do dvou minut zčervená. Vypnuto: připojení, které spadne bez ohlášení, může vypadat připojené zhruba dvě hodiny. Zapnuto: delší výpadek, třeba restart routeru, ukončí i relace, které by se vrátily samy. Totéž pro SFTP. Platí pro relace otevřené od této chvíle.";
+"Settings.VNCCloseTabOnDisconnect" = "Zavřít kartu při odpojení (VNC)";
 "Settings.RestoreSessions" = "Při spuštění znovu otevřít připojení z minula";
 "Settings.Autosave" = "Ukládat změny automaticky";
 "Settings.AutosaveOff" = "Vypnuto";
@@ -173,6 +183,8 @@
 "Context.Edit" = "Upravit...";
 "Context.Connect" = "Připojit";
 "Context.SwitchToTab" = "Přepnout na jeho kartu";
+"Context.ReconnectInTab" = "Připojit znovu v jeho kartě";
+"Context.ConnectNewTab" = "Připojit v nové kartě";
 "Context.SFTP" = "Přenos souborů (SFTP)";
 "Context.ExternalToolsSubmenu" = "Externí nástroje";
 "Context.NewConnectionHere" = "Nové připojení sem";
@@ -577,7 +589,16 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Editor.ExternalAppHint" = "Spustí tento externí nástroj s hostitelem, uživatelem, portem a heslem tohoto připojení v kartě terminálu.";
 "Settings.TabHoverPreview" = "Živý náhled, když ukazatel spočine na kartě";
 "Settings.TabHoverPreviewNote" = "Ukáže malý živý obrázek karty, která není na obrazovce, když na ní ukazatel chvíli spočine. Nikdy nepřebírá klávesnici ani kliknutí.";
+"Settings.DoubleClickWithTab" = "Dvojklik na připojení, které už má kartu";
 "Settings.DoubleClickWithTab.NewTab" = "Otevřít novou kartu";
+"Settings.DoubleClickWithTab.Ended" = "Znovu připojit ukončenou kartu, jinak otevřít novou";
+"Settings.DoubleClickWithTab.Go" = "Přepnout na jeho kartu, znovu připojenou, pokud skončila";
+"Settings.DoubleClickWithTabNote" = "Počítá se i karta, jejíž relace skončila. Nabídka připojení v postranním panelu nabízí všechny možnosti bez ohledu na toto nastavení. Přepnutí na jeho kartu drží jednu relaci na připojení: druhé přihlášení RDP jako stejný uživatel vezme relaci Windows první kartě. „Duplikovat kartu“ v nabídce karty vždy otevře novou kartu.";
+"TabLight.Connected" = "Připojeno";
+"TabLight.Connecting" = "Připojování";
+"TabLight.NotConnected" = "Nepřipojeno";
+"TabLight.Running" = "Běží";
+"TabLight.Finished" = "Dokončeno";
 
 /* 1Password */
 "OnePassword.Reading" = "Čtu z 1Password…";

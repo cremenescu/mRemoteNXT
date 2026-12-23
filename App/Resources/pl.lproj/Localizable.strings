@@ -66,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "Zaawansowane RDP";
 "Settings.Page.VNCClipboard" = "Schowek VNC";
 "Settings.Page.VNCAdvanced" = "Zaawansowane VNC";
+"Settings.Page.TerminalDisconnect" = "Rozłączenie SSH i Telnet";
+"Settings.Page.VNCDisconnect" = "Rozłączenie VNC";
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
 "Settings.TerminalTheme" = "Motyw terminala";
@@ -78,6 +80,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Łącz ponownie automatycznie po rozłączeniu z serwerem (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Przenoś na pierwszy plan kartę, która sama połączyła się ponownie (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "Rozłączona karta czeka, aż serwer znów zacznie przyjmować połączenia, na przykład po restarcie, a potem łączy się ponownie. Nie po wylogowaniu się lub samodzielnym rozłączeniu ani gdy logowanie lub certyfikat zostaną odrzucone. Każda karta może to też włączyć lub wyłączyć tam, gdzie pokazuje rozłączenie.";
+"Settings.TerminalCloseOnExit" = "Zamknij kartę po wyjściu (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Zawsze";
+"Settings.TerminalCloseOnExit.Never" = "Nigdy";
+"Settings.TerminalCloseOnExit.Clean" = "Tylko po normalnym wyjściu";
+"Settings.TerminalCloseOnExitNote" = "„Tylko po normalnym wyjściu” zamyka kartę, gdy sesja kończy się normalnie, jak po exit lub logout, i zostawia ją otwartą, gdy nie da się połączyć, połączenie zostanie odrzucone lub zerwane. Telnet nie odróżnia zerwanego połączenia od wylogowania, więc tam każde zakończenie po połączeniu liczy się jako normalne. Karty SFTP działają według tego samego wyboru.";
+"Settings.SSHKeepAlive" = "Zakończ sesję, gdy serwer przestanie odpowiadać (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh co 30 sekund pyta serwer, czy wciąż jest dostępny, i kończy sesję po trzech pytaniach bez odpowiedzi, więc lampka na jej karcie robi się czerwona w ciągu dwóch minut. Wyłączone: połączenie, które zerwie się bez słowa, może wyglądać na połączone przez około dwie godziny. Włączone: dłuższa przerwa, na przykład restart routera, kończy też sesje, które wróciłyby same. Tak samo dla SFTP. Dotyczy sesji otwieranych od teraz.";
+"Settings.VNCCloseTabOnDisconnect" = "Zamknij kartę po rozłączeniu (VNC)";
 "Settings.RestoreSessions" = "Otwórz ponownie połączenia z poprzedniej sesji przy starcie";
 "Settings.Autosave" = "Zapisuj zmiany automatycznie";
 "Settings.AutosaveOff" = "Wyłączone";
@@ -172,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Edytuj...";
 "Context.Connect" = "Połącz";
+"Context.SwitchToTab" = "Przejdź do jej karty";
+"Context.ReconnectInTab" = "Połącz ponownie w jej karcie";
+"Context.ConnectNewTab" = "Połącz w nowej karcie";
 "Context.SFTP" = "Prześlij pliki (SFTP)";
 "Context.ExternalToolsSubmenu" = "Narzędzia zewnętrzne";
 "Context.NewConnectionHere" = "Nowe połączenie tutaj";
@@ -457,6 +470,18 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "Menu.ShowTabBars" = "Pokaż paski kart";
 "Menu.NextTab" = "Pokaż następną kartę";
 "Menu.PreviousTab" = "Pokaż poprzednią kartę";
+"Settings.LeftCommand" = "Lewy klawisz Command (RDP i VNC)";
+"Settings.RightCommand" = "Prawy klawisz Command (RDP i VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Klawisz Windows (RDP)";
+"Settings.CommandKeysNote" = "Mac: klawisz zachowuje skróty Maca i niczego nie wpisuje w sesji. Ctrl: ⌘C, ⌘V i podobne docierają do zdalnego komputera jako Ctrl+C i Ctrl+V. Klawisz Windows: dopóki sesja RDP jest połączona, każda kombinacja z tym klawiszem dociera do Windows jako Win plus ten klawisz, łącznie z Win+R, Win+E i Win+X, i żadna nie trafia do menu aplikacji poza ⌃⌘F, które nadal wychodzi z pełnego ekranu; macOS i tak zachowuje dla siebie ⌘Tab, ⌘Spacja oraz ⌘⇧3, 4 i 5. Przez VNC klawisz Windows działa jak Mac. Ctrl+Option+Delete wysyła Ctrl+Alt+Del. Do Maca przez VNC Command pozostaje Command.";
+"Settings.LoneCommandStart" = "Sam lewy Command otwiera Start";
+"Settings.LoneCommandStartNote" = "Naciśnięcie i puszczenie lewego klawisza Command bez niczego innego wysyła sam klawisz Windows. Nie po klawiszu lub kliknięciu w trakcie naciśnięcia, nawet nie po skrócie, który zachowuje macOS, jak ⌘Tab czy ⌘Spacja. Ctrl+Esc też otwiera Start.";
+"Settings.WinOnlyInFullScreen" = "Klawisz Windows tylko na pełnym ekranie";
+"Settings.WinOnlyInFullScreenNote" = "Włączone: klawisz Command ustawiony na klawisz Windows działa jak Mac, chyba że sesja jest na własnym pełnym ekranie („Pełny ekran” w menu karty albo połączenie z rozdzielczością Pełny ekran). Pełny ekran okna, z jego kartami, liczy się jako karta.";
+"Settings.CommandQQuits" = "⌘Q zamyka aplikację";
+"Settings.CommandQQuitsNote" = "Wyłączone: dopóki sesja RDP jest połączona, ⌘Q z klawisza Command ustawionego na Ctrl dociera do Windows jako Alt+F4, a aplikację zamyka się z jej menu.";
 "Settings.CommandWClosesTab" = "⌘W zamyka kartę";
 "Settings.CommandWClosesTabNote" = "Wyłączone: w sesji RDP ⌘W dociera do Windows jako Ctrl+W, a kartę zamyka się jej przyciskiem lub z menu Plik.";
 "Settings.FullScreenMenuBar" = "Pasek menu na pełnym ekranie";
@@ -564,10 +589,16 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "Editor.ExternalAppHint" = "Uruchamia to narzędzie zewnętrzne z hostem, użytkownikiem, portem i hasłem połączenia, w karcie terminala.";
 "Settings.TabHoverPreview" = "Podgląd na żywo, gdy wskaźnik zatrzyma się na karcie";
 "Settings.TabHoverPreviewNote" = "Pokazuje mały podgląd na żywo karty, która nie jest na ekranie, gdy wskaźnik chwilę na niej postoi. Nigdy nie przejmuje klawiatury ani kliknięcia.";
-"Settings.ReopenOpenConnection" = "Otwieranie połączenia, które jest już otwarte";
-"Settings.ReopenOpenConnection.NewTab" = "Otwórz nową kartę";
-"Settings.ReopenOpenConnection.SwitchToTab" = "Przełącz na jego kartę";
-"Settings.ReopenOpenConnectionNote" = "Przełączenie na jego kartę zachowuje jedną sesję na połączenie. Drugie logowanie RDP jako ten sam użytkownik zabiera sesję Windows pierwszej karcie. „Duplikuj kartę” w menu karty zawsze otwiera nową kartę.";
+"Settings.DoubleClickWithTab" = "Podwójne kliknięcie połączenia, które ma już kartę";
+"Settings.DoubleClickWithTab.NewTab" = "Otwórz nową kartę";
+"Settings.DoubleClickWithTab.Ended" = "Połącz ponownie zakończoną kartę, w przeciwnym razie otwórz nową";
+"Settings.DoubleClickWithTab.Go" = "Przejdź do jej karty, połączonej ponownie, jeśli się zakończyła";
+"Settings.DoubleClickWithTabNote" = "Karta, której sesja się zakończyła, też się liczy. Menu połączenia na pasku bocznym oferuje każdy wybór, niezależnie od ustawienia tutaj. Przejście do jej karty zachowuje jedną sesję na połączenie: drugie logowanie RDP jako ten sam użytkownik odbiera sesję Windows pierwszej karcie. „Duplikuj kartę” w menu karty zawsze otwiera nową kartę.";
+"TabLight.Connected" = "Połączono";
+"TabLight.Connecting" = "Łączenie";
+"TabLight.NotConnected" = "Nie połączono";
+"TabLight.Running" = "Działa";
+"TabLight.Finished" = "Zakończono";
 
 /* 1Password */
 "OnePassword.Reading" = "Odczyt z 1Password…";
