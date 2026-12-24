@@ -23,6 +23,7 @@
 "Menu.CheckForUpdates" = "Vyhledat aktualizace…";
 "Menu.HelpWindow" = "Nápověda mRemoteNXT";
 "Menu.ViewOnGitHub" = "Zobrazit zdrojový kód na GitHubu";
+"Menu.Reddit" = "Navštívit r/mRemoteNXT na Redditu";
 "Menu.ReportIssue" = "Nahlásit problém...";
 "Menu.EmailAuthor" = "Napsat autorovi";
 "Menu.NewFile" = "Nová konfigurace...";
@@ -65,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "Pokročilé RDP";
 "Settings.Page.VNCClipboard" = "Schránka VNC";
 "Settings.Page.VNCAdvanced" = "Pokročilé VNC";
+"Settings.Page.TerminalDisconnect" = "Odpojení SSH a Telnet";
+"Settings.Page.VNCDisconnect" = "Odpojení VNC";
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
 "Settings.TerminalTheme" = "Motiv terminálu";
@@ -77,6 +80,14 @@
 "Settings.RDPReconnectWhenAvailable" = "Po odpojení od serveru se připojit automaticky (RDP)";
 "Settings.RDPReconnectBringsTabToFront" = "Kartu, která se znovu připojila sama, přenést do popředí (RDP)";
 "Settings.RDPReconnectWhenAvailableNote" = "Odpojená karta počká, až server znovu přijímá připojení, třeba po restartu, a pak se připojí. Ne po odhlášení nebo odpojení z vaší strany ani při odmítnutém přihlášení či certifikátu. Každá karta to může zapnout nebo vypnout i sama tam, kde ukazuje odpojení.";
+"Settings.TerminalCloseOnExit" = "Zavřít kartu při ukončení (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Vždy";
+"Settings.TerminalCloseOnExit.Never" = "Nikdy";
+"Settings.TerminalCloseOnExit.Clean" = "Jen při řádném ukončení";
+"Settings.TerminalCloseOnExitNote" = "„Jen při řádném ukončení“ zavře kartu, když relace skončí normálně, jako po exit nebo logout, a nechá ji otevřenou, když se připojení nepodaří, je odmítnuto nebo spadne. Telnet nerozliší spadlé připojení od odhlášení, takže tam se každý konec po připojení počítá jako řádný. Karty SFTP se řídí stejnou volbou.";
+"Settings.SSHKeepAlive" = "Ukončit relaci, když server přestane odpovídat (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh se každých 30 sekund ptá serveru, jestli tam ještě je, a po třech otázkách bez odpovědi relaci ukončí, takže světlo na její kartě do dvou minut zčervená. Vypnuto: připojení, které spadne bez ohlášení, může vypadat připojené zhruba dvě hodiny. Zapnuto: delší výpadek, třeba restart routeru, ukončí i relace, které by se vrátily samy. Totéž pro SFTP. Platí pro relace otevřené od této chvíle.";
+"Settings.VNCCloseTabOnDisconnect" = "Zavřít kartu při odpojení (VNC)";
 "Settings.RestoreSessions" = "Při spuštění znovu otevřít připojení z minula";
 "Settings.Autosave" = "Ukládat změny automaticky";
 "Settings.AutosaveOff" = "Vypnuto";
@@ -86,6 +97,51 @@
 "Settings.BackupKeepOff" = "Nezálohovat";
 "Settings.BackupKeepCount" = "%d kopií";
 "Settings.BackupKeepNote" = "Každé uložení nejdřív zkopíruje soubor do složky backups vedle něj a pak smaže nejstarší kopie nad tento počet — stejně jako mRemoteNG ve Windows, který jich uchovává 10. Se zapnutým automatickým ukládáním sahá historie zhruba tolik intervalů nazpět, kolik je kopií, takže počet zvyšte, pokud chcete víc. Vypnutí zastaví nové kopie; stávající zůstanou.";
+"Settings.SettingsFile" = "Soubor nastavení";
+"Settings.SettingsFolderSave" = "Ukládat nastavení do složky";
+"Settings.SettingsFolderNote" = "Jakmile vyberete složku, nastavení se do ní ukládá jako confSettings.xml: v intervalu automatického ukládání, pokud se nějaké nastavení změnilo, a při ukončení aplikace. Každé uložení nejdřív zkopíruje soubor do složky backups uvnitř ní.";
+"Settings.FolderLabel" = "Složka";
+"Settings.FolderHasSettingsTitle" = "Složka „%@“ už obsahuje nastavení";
+"Settings.FolderKeepMine" = "Ponechat současné nastavení";
+"Settings.ConFiles" = "Soubory připojení";
+"Settings.ConFolderNote" = "Konfigurace z okna v popředí se ukládá do této složky a její kopie do složky backups uvnitř ní; výběrem složky se soubor přesune tam. Odsud začínají také „Nová konfigurace...“ a „Otevřít confCons.xml...“.";
+"Settings.ConFolderHolds" = "Sem se ukládá %@.";
+"Settings.ConFolderMissing" = "Složka není dostupná: konfiguraci do ní nelze uložit, dokud nebude zpět.";
+"Settings.MoveTitle" = "Přesunout „%@“ do složky „%@“?";
+"Settings.MoveBody" = "Z %@ do %@. Zapamatované hlavní heslo, otevřené složky stromu a relace k opětovnému otevření se přesunou s ním; staré kopie zůstanou v %@.";
+"Settings.MoveButton" = "Přesunout";
+"Settings.MoveFailedTitle" = "Soubor se nepodařilo přesunout";
+"Settings.MoveExistsTitle" = "„%@“ už je ve složce „%@“";
+"Settings.MoveExistsBody" = "Otevřete ho, nebo ho nahraďte konfigurací z okna v popředí; nahrazovaný soubor se nejdřív přesune do tamní složky backups.";
+"Settings.MoveExistsInUse" = "Je otevřený v jiném okně, které se přenese do popředí.";
+"Settings.MoveExistsOpen" = "Otevřít";
+"Settings.MoveExistsReplace" = "Nahradit";
+"Settings.SettingsFileMenuNote" = "„Exportovat nastavení…“ a „Importovat nastavení…“ najdete v nabídce Soubor.";
+"Settings.SettingsFileSaved" = "Uloženo %@";
+"Settings.SettingsFileMissing" = "Složka není dostupná. Nastavení se do ní znovu zapíše, jakmile bude zpět.";
+"Settings.SettingsFileFailed" = "Soubor se nepodařilo zapsat: %@";
+"Settings.ImportTitle" = "Importovat nastavení z „%@“?";
+"Settings.ImportSaved" = "Uloženo %@ aplikací mRemoteNXT %@.";
+"Settings.ImportColSetting" = "Nastavení";
+"Settings.ImportColNow" = "Nyní";
+"Settings.ImportColFile" = "V souboru";
+"Settings.ImportNotApplied" = "Nepoužije se";
+"Settings.ImportUnknownSetting" = "V této verzi mRemoteNXT není";
+"Settings.ImportUnknownValue" = "Hodnota, kterou tato verze nezná";
+"Settings.ImportFolderMissing" = "Taková složka na tomto Macu není";
+"Settings.ImportSame" = "Soubor obsahuje nastavení, které teď máte.";
+"Settings.ImportKeepSaving" = "Dál ukládat nastavení do této složky";
+"Settings.ImportButton" = "Importovat";
+"Settings.ImportOn" = "Zapnuto";
+"Settings.ImportOff" = "Vypnuto";
+"Settings.ImportTools" = "Nástrojů: %d";
+"Settings.ImportToolsOne" = "1 nástroj";
+"Settings.ImportEntries" = "Záznamů: %d";
+"Settings.ImportEntriesOne" = "1 záznam";
+"Settings.ImportHistory" = "Historie rychlého připojení";
+"Settings.ImportFailedTitle" = "Nastavení se nepodařilo načíst";
+"Settings.ImportFailedBody" = "„%@“ není soubor nastavení zapsaný aplikací mRemoteNXT.";
+"Settings.ExportFailedTitle" = "Nastavení se nepodařilo exportovat";
 "Settings.RestoreWindows" = "Při spuštění znovu otevřít stejné konfigurační soubory";
 "Settings.RestoreWindowsNote" = "Jedno okno na soubor, tak, jak byla zanechána. Vypnuto znamená jediné okno po spuštění.";
 "Settings.DiagnosticLogging" = "Diagnostické logování (RDP)";
@@ -127,6 +183,8 @@
 "Context.Edit" = "Upravit...";
 "Context.Connect" = "Připojit";
 "Context.SwitchToTab" = "Přepnout na jeho kartu";
+"Context.ReconnectInTab" = "Připojit znovu v jeho kartě";
+"Context.ConnectNewTab" = "Připojit v nové kartě";
 "Context.SFTP" = "Přenos souborů (SFTP)";
 "Context.ExternalToolsSubmenu" = "Externí nástroje";
 "Context.NewConnectionHere" = "Nové připojení sem";
@@ -357,6 +415,9 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.VNCClipboard" = "Sdílet schránku s relacemi VNC (text)";
 "Settings.VNCClipboardNote" = "Text zkopírovaný na Macu jde na server karty VNC na obrazovce a text zkopírovaný tam se vrací na Mac. Pro všechna připojení VNC; soubory a obrázky se nesdílejí.";
 "Settings.VNCDiagnosticLogging" = "Diagnostické logování (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "Zapisuje do ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
+"Settings.VNCLogHideServers" = "Skrýt v logu názvy a adresy serverů (VNC)";
+"Settings.VNCLogHideServersNote" = "Místo nich je v logu <server 1> nebo <private IPv4 1>, se stejným číslem pro stejný server až do ukončení aplikace. Když je volba vypnutá, může název, který si server sám dává, přenést do logu účet, pod kterým běží. Hesla se do logu nedostanou v žádném případě.";
 "Editor.Gateway" = "Brána vzdálené plochy";
 "Editor.Field.GatewayUsage" = "Použití";
 "Editor.Gateway.Never" = "Nikdy";
@@ -387,6 +448,8 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Gateway.Decline" = "Odmítnout";
 "Gateway.OK" = "OK";
 "Menu.ImportRDP" = "Importovat soubory RDP…";
+"Menu.ImportSettings" = "Importovat nastavení…";
+"Menu.ExportSettings" = "Exportovat nastavení…";
 "Import.RDPPrompt" = "Vyberte soubory .rdp k importu";
 "Import.RDPDoneTitle" = "Import RDP dokončen";
 "Import.RDPDoneBodyFolder" = "Importováno %1$d z %2$d souborů do „%3$@“.";
@@ -526,7 +589,16 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Editor.ExternalAppHint" = "Spustí tento externí nástroj s hostitelem, uživatelem, portem a heslem tohoto připojení v kartě terminálu.";
 "Settings.TabHoverPreview" = "Živý náhled, když ukazatel spočine na kartě";
 "Settings.TabHoverPreviewNote" = "Ukáže malý živý obrázek karty, která není na obrazovce, když na ní ukazatel chvíli spočine. Nikdy nepřebírá klávesnici ani kliknutí.";
+"Settings.DoubleClickWithTab" = "Dvojklik na připojení, které už má kartu";
 "Settings.DoubleClickWithTab.NewTab" = "Otevřít novou kartu";
+"Settings.DoubleClickWithTab.Ended" = "Znovu připojit ukončenou kartu, jinak otevřít novou";
+"Settings.DoubleClickWithTab.Go" = "Přepnout na jeho kartu, znovu připojenou, pokud skončila";
+"Settings.DoubleClickWithTabNote" = "Počítá se i karta, jejíž relace skončila. Nabídka připojení v postranním panelu nabízí všechny možnosti bez ohledu na toto nastavení. Přepnutí na jeho kartu drží jednu relaci na připojení: druhé přihlášení RDP jako stejný uživatel vezme relaci Windows první kartě. „Duplikovat kartu“ v nabídce karty vždy otevře novou kartu.";
+"TabLight.Connected" = "Připojeno";
+"TabLight.Connecting" = "Připojování";
+"TabLight.NotConnected" = "Nepřipojeno";
+"TabLight.Running" = "Běží";
+"TabLight.Finished" = "Dokončeno";
 
 /* 1Password */
 "OnePassword.Reading" = "Čtu z 1Password…";
@@ -577,7 +649,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Telnet.NotFound" = "telnet nebyl nalezen. macOS ho už neobsahuje; nainstalujte ho přes Homebrew: brew install telnet. Pak tuto kartu připojte znovu.";
 
 /* RDP certificate verification */
-"Cert.GatewayTarget" = "brána vzdálené plochy %@";
+"Cert.GatewayTarget" = "brány vzdálené plochy %@";
 "Cert.NewTitle" = "Důvěřovat certifikátu %@ (%@)?";
 "Cert.NewBody" = "Tento Mac nemůže ověřit, o jaký počítač jde: jeho certifikát nevydala autorita, které Mac důvěřuje, nebo neobsahuje název, ke kterému jste se připojili. U počítačů s Windows v místní síti je to obvyklé. Než certifikátu začnete důvěřovat, porovnejte otisk s otiskem na serveru.";
 "Cert.ChangedTitle" = "Certifikát %@ (%@) SE ZMĚNIL";
@@ -605,3 +677,9 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Vydán pro %@ · platný do %@ · přijat %@";
 "Settings.CertOlder" = "Přijat dříve, než se začaly ukládat podrobnosti";
+"Settings.RDPNewerGraphics" = "Povolit novější grafické režimy, 10 až 10.7 (RDP)";
+"Settings.RDPNewerGraphicsNote" = "Vypnuto: server použije grafický režim 8 nebo 8.1. Zapnuto: může zvolit i některý z novějších, které přinášejí H.264 v plných barvách (AVC444). Pokud se obraz relace rozpadá, zkuste opačné nastavení. Platí pro relace otevřené po změně.";
+"Settings.RDPLogHideServers" = "Skrýt v logu názvy a adresy serverů (RDP)";
+"Settings.RDPLogHideServersNote" = "Místo nich je v logu <server 1> nebo <private IPv4 1>, se stejným číslem pro stejný server až do ukončení aplikace. Váš účet a hesla se do logu nedostanou v žádném případě.";
+"Settings.RDPLogHideFiles" = "Skrýt v logu názvy souborů a složek (RDP)";
+"Settings.RDPLogHideFilesNote" = "Kopírované soubory, sdílená složka a zvukový výstup se změní na <file 1>, <folder 1> a <sound output 1> a cesta k vaší domovské složce na ~.";

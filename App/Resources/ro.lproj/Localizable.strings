@@ -127,9 +127,9 @@
 "Settings.ImportButton" = "Importa";
 "Settings.ImportOn" = "Pornit";
 "Settings.ImportOff" = "Oprit";
-"Settings.ImportTools" = "%d unelte";
+"Settings.ImportTools" = "Unelte: %d";
 "Settings.ImportToolsOne" = "1 unealta";
-"Settings.ImportEntries" = "%d intrari";
+"Settings.ImportEntries" = "Intrari: %d";
 "Settings.ImportEntriesOne" = "1 intrare";
 "Settings.ImportHistory" = "Istoricul Quick Connect";
 "Settings.ImportFailedTitle" = "Setarile nu au putut fi citite";
@@ -370,7 +370,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 
 /* Terminal: Option as Meta (issue #9 — AltGr layouts) */
 "Settings.OptionAsMeta" = "Foloseste Option ca tasta Meta";
-"Settings.OptionAsMetaNote" = "Dezactivat, Option compune caractere asa cum intentioneaza aranjamentul tau de tastatura — necesar pe aranjamentele unde Option scrie @, [, { si companie. Activat, Option+tasta trimite un prefix ESC, adica ce numesc Emacs si readline Meta. Option+sageata sare peste cuvant in ambele cazuri.";
+"Settings.OptionAsMetaNote" = "Dezactivat, Option compune caractere asa cum intentioneaza aranjamentul tau de tastatura — necesar pe aranjamentele unde Option scrie @, [, { si companie. Activat, Option+tasta trimite un prefix ESC, adica ce numesc Emacs si readline Meta. Dezactivat, Option+sageata sare peste cuvant; activat, se trimite ca Alt+sageata, la fel ca orice alta tasta Meta.";
 
 /* Context menu: move / copy to a folder */
 "Context.MoveTo" = "Muta in";
@@ -472,6 +472,18 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Menu.ShowTabBars" = "Arata barele de taburi";
 "Menu.NextTab" = "Tabul urmator";
 "Menu.PreviousTab" = "Tabul anterior";
+"Settings.LeftCommand" = "Tasta Command din stanga (RDP si VNC)";
+"Settings.RightCommand" = "Tasta Command din dreapta (RDP si VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Tasta Windows (RDP)";
+"Settings.CommandKeysNote" = "Mac: tasta pastreaza scurtaturile Mac-ului si nu scrie nimic in sesiune. Ctrl: ⌘C, ⌘V si celelalte ajung la calculatorul de la distanta ca Ctrl+C si Ctrl+V. Tasta Windows: cat timp o sesiune RDP e conectata, orice combinatie cu tasta ajunge la Windows ca Win plus tasta aceea, inclusiv Win+R, Win+E si Win+X, si niciuna nu merge la meniurile aplicatiei, in afara de ⌃⌘F, care iese in continuare din full screen; macOS pastreaza totusi pentru el ⌘Tab, ⌘Space si ⌘⇧3, 4 si 5. Prin VNC tasta Windows se poarta ca Mac. Ctrl+Option+Delete trimite Ctrl+Alt+Del. Spre un Mac prin VNC, Command ramane Command.";
+"Settings.LoneCommandStart" = "Command din stanga singur deschide Start";
+"Settings.LoneCommandStartNote" = "Apasarea si eliberarea tastei Command din stanga fara nimic altceva trimite tasta Windows singura. Nu si dupa o tasta sau un click in timpul apasarii, nici dupa o scurtatura pe care o pastreaza macOS, ca ⌘Tab sau ⌘Space. Ctrl+Esc deschide si el Start.";
+"Settings.WinOnlyInFullScreen" = "Tasta Windows doar in full screen";
+"Settings.WinOnlyInFullScreenNote" = "Pornit: o tasta Command pusa pe tasta Windows se poarta ca Mac, in afara de cazul in care sesiunea e in full screen-ul ei (Full screen din meniul tab-ului sau o conexiune cu rezolutia Full screen). Full screen-ul ferestrei, cu tab-urile ei, conteaza ca un tab.";
+"Settings.CommandQQuits" = "⌘Q inchide aplicatia";
+"Settings.CommandQQuitsNote" = "Oprit: cat timp o sesiune RDP e conectata, ⌘Q de pe o tasta Command pusa pe Ctrl ajunge la Windows ca Alt+F4, iar aplicatia se inchide din meniul ei.";
 "Settings.CommandWClosesTab" = "⌘W inchide tabul";
 "Settings.CommandWClosesTabNote" = "Oprit: intr-o sesiune RDP, ⌘W ajunge in Windows ca Ctrl+W, iar tabul se inchide din butonul lui sau din meniul File.";
 "Settings.FullScreenMenuBar" = "Bara de meniu in full screen";

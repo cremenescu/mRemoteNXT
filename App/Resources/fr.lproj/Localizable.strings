@@ -23,6 +23,7 @@
 "Menu.CheckForUpdates" = "Rechercher les mises à jour…";
 "Menu.HelpWindow" = "Aide mRemoteNXT";
 "Menu.ViewOnGitHub" = "Voir le code source sur GitHub";
+"Menu.Reddit" = "Visiter r/mRemoteNXT sur Reddit";
 "Menu.ReportIssue" = "Signaler un problème...";
 "Menu.EmailAuthor" = "Écrire à l'auteur";
 "Menu.NewFile" = "Nouvelle configuration...";
@@ -65,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "RDP avancé";
 "Settings.Page.VNCClipboard" = "Presse-papiers VNC";
 "Settings.Page.VNCAdvanced" = "VNC avancé";
+"Settings.Page.TerminalDisconnect" = "Déconnexion SSH et Telnet";
+"Settings.Page.VNCDisconnect" = "Déconnexion VNC";
 "Settings.UIFontSize" = "Taille du texte de l'interface : %d";
 "Settings.TerminalFontSize" = "Taille du texte du terminal : %d";
 "Settings.TerminalTheme" = "Thème du terminal";
@@ -74,6 +77,17 @@
 "Settings.RowHeight" = "Hauteur des lignes : %d";
 "Settings.ShowProtocol" = "Afficher le type de protocole (RDP/SSH) dans la liste";
 "Settings.CloseTabOnDisconnect" = "Fermer l'onglet à la déconnexion (RDP)";
+"Settings.RDPReconnectWhenAvailable" = "Se reconnecter automatiquement après une déconnexion du serveur (RDP)";
+"Settings.RDPReconnectBringsTabToFront" = "Mettre au premier plan un onglet qui s'est reconnecté de lui-même (RDP)";
+"Settings.RDPReconnectWhenAvailableNote" = "L'onglet déconnecté attend que le serveur accepte de nouveau les connexions, par exemple après un redémarrage, puis se reconnecte. Pas après une fermeture de session ou une déconnexion de votre part, ni quand l'ouverture de session ou le certificat est refusé. Chaque onglet peut aussi l'activer ou le désactiver là où il affiche la déconnexion.";
+"Settings.TerminalCloseOnExit" = "Fermer l'onglet à la sortie (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Toujours";
+"Settings.TerminalCloseOnExit.Never" = "Jamais";
+"Settings.TerminalCloseOnExit.Clean" = "Seulement à une sortie normale";
+"Settings.TerminalCloseOnExitNote" = "« Seulement à une sortie normale » ferme l'onglet quand la session se termine normalement, comme après exit ou logout, et le laisse ouvert quand la connexion ne peut pas se faire, est refusée ou se coupe. Telnet ne distingue pas une connexion coupée d'une déconnexion, donc là toute fin après la connexion compte comme normale. Les onglets SFTP suivent le même choix.";
+"Settings.SSHKeepAlive" = "Terminer la session quand le serveur ne répond plus (SSH)";
+"Settings.SSHKeepAliveNote" = "ssh demande au serveur toutes les 30 secondes s'il est toujours là et termine la session après trois questions sans réponse, si bien que le voyant de son onglet passe au rouge en moins de deux minutes. Désactivé, une connexion qui tombe sans prévenir peut sembler connectée pendant environ deux heures. Activé, une coupure plus longue, comme le redémarrage d'un routeur, termine aussi des sessions qui seraient revenues d'elles-mêmes. Pareil pour SFTP. S'applique aux sessions ouvertes à partir de maintenant.";
+"Settings.VNCCloseTabOnDisconnect" = "Fermer l'onglet à la déconnexion (VNC)";
 "Settings.RestoreSessions" = "Rouvrir les connexions de la dernière session au démarrage";
 "Settings.Autosave" = "Enregistrer les modifications automatiquement";
 "Settings.AutosaveOff" = "Désactivé";
@@ -83,6 +97,51 @@
 "Settings.BackupKeepOff" = "Ne pas sauvegarder";
 "Settings.BackupKeepCount" = "%d copies";
 "Settings.BackupKeepNote" = "Chaque enregistrement copie d'abord le fichier dans le dossier backups voisin, puis supprime les copies les plus anciennes au-delà de ce nombre — comme mRemoteNG sous Windows, qui en garde 10. Avec l'enregistrement automatique actif, l'historique remonte à peu près à ce nombre multiplié par l'intervalle ; augmentez-le si vous en voulez davantage. Le désactiver arrête les nouvelles copies ; les copies existantes ne sont pas touchées.";
+"Settings.SettingsFile" = "Fichier de réglages";
+"Settings.SettingsFolderSave" = "Enregistrer les réglages dans un dossier";
+"Settings.SettingsFolderNote" = "Une fois un dossier choisi, les réglages y sont enregistrés sous le nom confSettings.xml : à l'intervalle d'enregistrement automatique quand un réglage a changé, et à la fermeture de l'application. Chaque enregistrement copie d'abord le fichier dans le dossier backups qu'il contient.";
+"Settings.FolderLabel" = "Dossier";
+"Settings.FolderHasSettingsTitle" = "Le dossier « %@ » contient déjà des réglages";
+"Settings.FolderKeepMine" = "Garder les réglages actuels";
+"Settings.ConFiles" = "Fichiers de connexions";
+"Settings.ConFolderNote" = "La configuration de la fenêtre au premier plan est enregistrée dans ce dossier, avec ses copies dans le dossier backups qu'il contient ; choisir un dossier y déplace le fichier. « Nouvelle configuration... » et « Ouvrir confCons.xml... » partent aussi d'ici.";
+"Settings.ConFolderHolds" = "%@ est enregistré ici.";
+"Settings.ConFolderMissing" = "Le dossier n'est pas disponible : la configuration ne peut pas y être enregistrée tant qu'il n'est pas de retour.";
+"Settings.MoveTitle" = "Déplacer « %@ » vers « %@ » ?";
+"Settings.MoveBody" = "De %@ vers %@. Le mot de passe principal mémorisé, les dossiers ouverts de l'arborescence et les sessions à rouvrir le suivent ; les anciennes copies restent dans %@.";
+"Settings.MoveButton" = "Déplacer";
+"Settings.MoveFailedTitle" = "Le fichier n'a pas pu être déplacé";
+"Settings.MoveExistsTitle" = "« %@ » se trouve déjà dans « %@ »";
+"Settings.MoveExistsBody" = "Ouvrez-le, ou remplacez-le par la configuration de la fenêtre au premier plan ; le fichier remplacé est d'abord placé dans le dossier backups de cet emplacement.";
+"Settings.MoveExistsInUse" = "Il est ouvert dans une autre fenêtre, qui passe au premier plan.";
+"Settings.MoveExistsOpen" = "Ouvrir";
+"Settings.MoveExistsReplace" = "Remplacer";
+"Settings.SettingsFileMenuNote" = "« Exporter les réglages… » et « Importer les réglages… » se trouvent dans le menu Fichier.";
+"Settings.SettingsFileSaved" = "Dernier enregistrement : %@";
+"Settings.SettingsFileMissing" = "Le dossier n'est pas disponible. Les réglages y seront de nouveau écrits dès qu'il sera de retour.";
+"Settings.SettingsFileFailed" = "Le fichier n'a pas pu être écrit : %@";
+"Settings.ImportTitle" = "Importer les réglages de « %@ » ?";
+"Settings.ImportSaved" = "Enregistré le %@ par mRemoteNXT %@.";
+"Settings.ImportColSetting" = "Réglage";
+"Settings.ImportColNow" = "Actuel";
+"Settings.ImportColFile" = "Dans le fichier";
+"Settings.ImportNotApplied" = "Non appliqué";
+"Settings.ImportUnknownSetting" = "Absent de cette version de mRemoteNXT";
+"Settings.ImportUnknownValue" = "Une valeur que cette version ne connaît pas";
+"Settings.ImportFolderMissing" = "Ce dossier n'existe pas sur ce Mac";
+"Settings.ImportSame" = "Le fichier contient les réglages que vous avez déjà.";
+"Settings.ImportKeepSaving" = "Continuer à enregistrer les réglages dans ce dossier";
+"Settings.ImportButton" = "Importer";
+"Settings.ImportOn" = "Activé";
+"Settings.ImportOff" = "Désactivé";
+"Settings.ImportTools" = "%d outils";
+"Settings.ImportToolsOne" = "1 outil";
+"Settings.ImportEntries" = "%d entrées";
+"Settings.ImportEntriesOne" = "1 entrée";
+"Settings.ImportHistory" = "Historique de la connexion rapide";
+"Settings.ImportFailedTitle" = "Les réglages n'ont pas pu être lus";
+"Settings.ImportFailedBody" = "« %@ » n'est pas un fichier de réglages écrit par mRemoteNXT.";
+"Settings.ExportFailedTitle" = "Les réglages n'ont pas pu être exportés";
 "Settings.RestoreWindows" = "Rouvrir les mêmes fichiers de configuration au démarrage";
 "Settings.RestoreWindowsNote" = "Une fenêtre par fichier, telles qu'elles ont été laissées. Désactivé, une seule fenêtre s'ouvre au démarrage.";
 "Settings.DiagnosticLogging" = "Journalisation de diagnostic (RDP)";
@@ -123,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Modifier...";
 "Context.Connect" = "Se connecter";
+"Context.SwitchToTab" = "Passer à son onglet";
+"Context.ReconnectInTab" = "Se reconnecter dans son onglet";
+"Context.ConnectNewTab" = "Se connecter dans un nouvel onglet";
 "Context.SFTP" = "Transférer des fichiers (SFTP)";
 "Context.ExternalToolsSubmenu" = "Outils externes";
 "Context.NewConnectionHere" = "Nouvelle connexion ici";
@@ -306,7 +368,7 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 
 /* Terminal: Option as Meta (issue #9 — AltGr layouts) */
 "Settings.OptionAsMeta" = "Utiliser Option comme touche Meta";
-"Settings.OptionAsMetaNote" = "Désactivé, Option compose les caractères comme le prévoit votre disposition clavier — indispensable là où Option sert à taper @, [, { et compagnie. Activé, Option+touche envoie un préfixe ESC, ce que Emacs et readline appellent Meta. Option+flèche se déplace par mot dans les deux cas.";
+"Settings.OptionAsMetaNote" = "Désactivé, Option compose les caractères comme le prévoit votre disposition clavier — indispensable là où Option sert à taper @, [, { et compagnie. Activé, Option+touche envoie un préfixe ESC, ce que Emacs et readline appellent Meta. Désactivé, Option+flèche se déplace par mot ; activé, la combinaison part comme Alt+flèche, à l'instar de toute autre touche Meta.";
 
 /* Context menu: move / copy to a folder */
 "Context.MoveTo" = "Déplacer vers";
@@ -353,6 +415,9 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Settings.VNCClipboard" = "Partager le presse-papiers avec les sessions VNC (texte)";
 "Settings.VNCClipboardNote" = "Le texte copié sur le Mac va au serveur de l'onglet VNC affiché, et le texte copié là-bas revient sur le Mac. Pour toutes les connexions VNC ; les fichiers et les images ne passent pas.";
 "Settings.VNCDiagnosticLogging" = "Journalisation de diagnostic (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "Écrit dans ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
+"Settings.VNCLogHideServers" = "Masquer les noms et adresses des serveurs dans le journal (VNC)";
+"Settings.VNCLogHideServersNote" = "Le journal affiche <server 1> ou <private IPv4 1> à leur place, avec le même numéro pour le même serveur jusqu'à la fermeture de l'application. Quand c'est désactivé, le nom qu'un serveur se donne peut faire entrer dans le journal le compte sous lequel il fonctionne. Les mots de passe sont exclus dans tous les cas.";
 "Editor.Gateway" = "Passerelle Bureau à distance";
 "Editor.Field.GatewayUsage" = "Utiliser";
 "Editor.Gateway.Never" = "Jamais";
@@ -383,6 +448,8 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Gateway.Decline" = "Refuser";
 "Gateway.OK" = "OK";
 "Menu.ImportRDP" = "Importer des fichiers RDP…";
+"Menu.ImportSettings" = "Importer les réglages…";
+"Menu.ExportSettings" = "Exporter les réglages…";
 "Import.RDPPrompt" = "Choisissez les fichiers .rdp à importer";
 "Import.RDPDoneTitle" = "Import RDP terminé";
 "Import.RDPDoneBodyFolder" = "%1$d fichiers sur %2$d importés dans « %3$@ ».";
@@ -403,6 +470,18 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Menu.ShowTabBars" = "Afficher les barres d'onglets";
 "Menu.NextTab" = "Afficher l'onglet suivant";
 "Menu.PreviousTab" = "Afficher l'onglet précédent";
+"Settings.LeftCommand" = "Touche Commande gauche (RDP et VNC)";
+"Settings.RightCommand" = "Touche Commande droite (RDP et VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Touche Windows (RDP)";
+"Settings.CommandKeysNote" = "Mac : la touche garde les raccourcis du Mac et ne tape rien dans la session. Ctrl : ⌘C, ⌘V et les autres arrivent sur l'ordinateur distant comme Ctrl+C et Ctrl+V. Touche Windows : tant qu'une session RDP est connectée, chaque combinaison avec la touche arrive sur Windows comme Win plus cette touche, Win+R, Win+E et Win+X compris, et aucune ne va aux menus de l'app sauf ⌃⌘F, qui quitte toujours le plein écran ; macOS garde quand même ⌘Tab, ⌘Espace et ⌘⇧3, 4 et 5 pour lui. En VNC, la touche Windows agit comme Mac. Ctrl+Option+Suppr envoie Ctrl+Alt+Suppr. Vers un Mac en VNC, Commande reste Commande.";
+"Settings.LoneCommandStart" = "La touche Commande gauche seule ouvre Démarrer";
+"Settings.LoneCommandStartNote" = "Appuyer puis relâcher la touche Commande gauche sans rien d'autre envoie la touche Windows seule. Pas après une touche ou un clic pendant l'appui, ni même un raccourci que macOS garde, comme ⌘Tab ou ⌘Espace. Ctrl+Échap ouvre aussi Démarrer.";
+"Settings.WinOnlyInFullScreen" = "Touche Windows seulement en plein écran";
+"Settings.WinOnlyInFullScreenNote" = "Activé : une touche Commande réglée sur la touche Windows agit comme Mac sauf si la session est dans son propre plein écran (« Plein écran » dans le menu de l'onglet, ou une connexion dont la résolution est Plein écran). Le plein écran de la fenêtre, avec ses onglets, compte comme un onglet.";
+"Settings.CommandQQuits" = "⌘Q quitte l'app";
+"Settings.CommandQQuitsNote" = "Désactivé : tant qu'une session RDP est connectée, ⌘Q depuis une touche Commande réglée sur Ctrl arrive sur Windows comme Alt+F4, et l'app se quitte depuis son menu.";
 "Settings.CommandWClosesTab" = "⌘W ferme l'onglet";
 "Settings.CommandWClosesTabNote" = "Désactivé : dans une session RDP, ⌘W arrive sous Windows comme Ctrl+W, et l'onglet se ferme par son propre bouton ou le menu Fichier.";
 "Settings.FullScreenMenuBar" = "Barre des menus en plein écran";
@@ -430,6 +509,10 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Settings.Interpolation.Sharp" = "Pixels nets";
 "Settings.InterpolationNote" = "Ne compte que lorsque le bureau est dessiné à une autre taille que celle reçue — taille intelligente, résolution fixe ou optimisation Retina désactivée.";
 "RDP.Disconnected" = "Déconnecté.";
+"RDP.ReconnectNow" = "Se reconnecter";
+"RDP.ReconnectWhenAvailable" = "Se reconnecter automatiquement quand le serveur est disponible";
+"RDP.WaitingForServer" = "En attente que %@ accepte les connexions…";
+"RDP.RetryingThroughGateway" = "Nouvelle tentative via la passerelle toutes les %d secondes…";
 "RDP.Reconnecting" = "La connexion à %@ est tombée — reconnexion…";
 "RDP.ReconnectingAttempt" = "Reconnexion à %@ — tentative %d sur %d…";
 "RDP.Reason.ByAdmin" = "La session a été fermée depuis le serveur, par un administrateur ou un outil de gestion.";
@@ -450,10 +533,10 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "RDP.Reason.TLS" = "La connexion sécurisée avec l'ordinateur n'a pas pu être établie.";
 "RDP.Reason.CertificateRejected" = "La connexion a été arrêtée car le certificat de l'ordinateur n'était pas approuvé.";
 "RDP.Reason.Closed" = "Le serveur a fermé la session.";
-"RDP.Reason.ServerShutdown" = "Le serveur s'arrête.";
-"RDP.Reason.ServerReboot" = "Le serveur redémarre. Reconnectez-vous une fois qu'il est de nouveau disponible.";
 "RDP.Reason.NoPassword" = "Le serveur demande un mot de passe, et la connexion n'en a pas.";
 "RDP.Reason.NoUser" = "Le serveur demande un nom d'utilisateur, et la connexion n'en a pas.";
+"RDP.Reason.ServerShutdown" = "Le serveur s'arrête.";
+"RDP.Reason.ServerReboot" = "Le serveur redémarre. Reconnectez-vous une fois qu'il est de nouveau disponible.";
 "VNC.Connecting" = "Connexion à %@…";
 "VNC.Reason.HostNotFound" = "Ce nom d'hôte est introuvable.";
 "VNC.Reason.Unreachable" = "L'ordinateur n'a pas répondu sur son port VNC — il est éteint, aucun serveur VNC ne tourne ou un pare-feu bloque.";
@@ -471,6 +554,10 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Context.VNCScale" = "Ajuster à la fenêtre";
 "Context.VNCViewOnly" = "Affichage seul";
 "Context.ConnectionInfo" = "Infos de connexion…";
+"Context.FullScreen" = "Plein écran";
+"FullScreen.Away" = "En plein écran";
+"FullScreen.AwayNote" = "Cette session a son propre espace. Dans cet espace, ⌃⌘F la ramène dans cet onglet, tout comme le bouton ci-dessous.";
+"FullScreen.BringBack" = "La ramener";
 "Info.Title" = "Infos de connexion — %@";
 "Info.Copy" = "Copier";
 "Info.Computer" = "Ordinateur";
@@ -502,6 +589,16 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Editor.ExternalAppHint" = "Lance cet outil externe avec l'hôte, l'utilisateur, le port et le mot de passe de la connexion, dans un onglet de terminal.";
 "Settings.TabHoverPreview" = "Aperçu en direct quand le pointeur reste sur un onglet";
 "Settings.TabHoverPreviewNote" = "Affiche une petite image en direct d'un onglet qui n'est pas à l'écran, après un court arrêt du pointeur dessus. Ne prend jamais le clavier ni un clic.";
+"Settings.DoubleClickWithTab" = "Double-clic sur une connexion qui a déjà un onglet";
+"Settings.DoubleClickWithTab.NewTab" = "Ouvrir un nouvel onglet";
+"Settings.DoubleClickWithTab.Ended" = "Reconnecter un onglet terminé, sinon en ouvrir un nouveau";
+"Settings.DoubleClickWithTab.Go" = "Passer à son onglet, reconnecté s'il est terminé";
+"Settings.DoubleClickWithTabNote" = "Un onglet dont la session est terminée compte aussi. Le menu de la connexion dans la barre latérale propose tous les choix, quel que soit le réglage ici. Passer à son onglet garde une seule session par connexion : une deuxième ouverture de session RDP avec le même utilisateur enlève la session Windows au premier onglet. « Dupliquer l'onglet », dans le menu de l'onglet, ouvre toujours un nouvel onglet.";
+"TabLight.Connected" = "Connecté";
+"TabLight.Connecting" = "Connexion en cours";
+"TabLight.NotConnected" = "Non connecté";
+"TabLight.Running" = "En cours";
+"TabLight.Finished" = "Terminé";
 
 /* 1Password */
 "OnePassword.Reading" = "Lecture depuis 1Password…";
@@ -547,3 +644,42 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 "Settings.OnePasswordInstall" = "1. Installez op, avec Homebrew ou depuis 1Password :";
 "Settings.OnePasswordIntegrate" = "2. Dans 1Password, Settings › Developer, activez « Integrate with 1Password CLI ».";
 "Settings.OnePasswordAgent" = "3. Pour les éléments qui sont des clés SSH, activez-y aussi l'agent SSH.";
+
+/* Telnet tab when no telnet program is installed */
+"Telnet.NotFound" = "telnet est introuvable. macOS ne l'inclut plus ; installez-le avec Homebrew : brew install telnet. Puis reconnectez cet onglet.";
+
+/* RDP certificate verification */
+"Cert.GatewayTarget" = "la passerelle Bureau à distance %@";
+"Cert.NewTitle" = "Faire confiance au certificat de %@ (%@) ?";
+"Cert.NewBody" = "Ce Mac ne peut pas vérifier l'identité de cet ordinateur : son certificat n'a pas été émis par une autorité approuvée par ce Mac, ou ne porte pas le nom auquel vous vous êtes connecté. C'est habituel pour les ordinateurs Windows d'un réseau local. Comparez l'empreinte avec celle du serveur avant de lui faire confiance.";
+"Cert.ChangedTitle" = "Le certificat de %@ (%@) A CHANGÉ";
+"Cert.ChangedBody" = "Cet ordinateur présente un certificat différent de celui auquel vous avez fait confiance. Cela arrive quand Windows a été réinstallé ou que son certificat a été renouvelé, mais c'est aussi exactement ce que provoquerait quelqu'un qui intercepte la connexion pour lire votre mot de passe. Ne continuez pas si vous ne savez pas pourquoi il a changé.";
+"Cert.Details" = "Délivré à : %@\nDélivré par : %@\nValidité : %@ – %@\nSHA-256 : %@";
+"Cert.SelfSigned" = "Le certificat est auto-signé.";
+"Cert.PreviousFingerprint" = "SHA-256 approuvé précédemment : %@";
+"Cert.TrustAndRemember" = "Faire confiance et se connecter";
+"Cert.ConnectOnce" = "Se connecter une fois";
+"Cert.TrustNew" = "Faire confiance au nouveau certificat";
+"Cert.Cancel" = "Annuler";
+"Settings.CertPolicy" = "Certificats RDP";
+"Settings.CertPolicy.Ask" = "Demander si le certificat n'est pas approuvé (recommandé)";
+"Settings.CertPolicy.Strict" = "Refuser si le certificat n'est pas approuvé";
+"Settings.CertPolicy.AcceptAll" = "Tout accepter sans vérification (non sécurisé)";
+"Settings.CertPolicyNote" = "Un certificat approuvé par ce Mac, ou que vous avez déjà accepté, se connecte sans rien demander. Une connexion dont Server Authentication est réglé sur \"Don't connect if authentication fails\" n'est jamais acceptée sans contrôle : elle demande même avec « Tout accepter ».";
+"Settings.CertPolicyInsecureNote" = "N'importe qui entre ce Mac et le serveur peut se faire passer pour lui et lire le mot de passe avec lequel vous ouvrez la session. À utiliser uniquement sur un réseau que vous contrôlez entièrement.";
+"Settings.CertRemembered" = "Certificats mémorisés : %d";
+"Settings.CertForget" = "Tout oublier";
+"Settings.CertShow" = "Afficher…";
+"Settings.CertSheetTitle" = "Certificats RDP mémorisés";
+"Settings.CertListEmpty" = "Aucun certificat mémorisé";
+"Settings.CertForgetSelected" = "Oublier les certificats sélectionnés";
+"Settings.CertDone" = "OK";
+"Settings.CertFingerprint" = "SHA-256 %@";
+"Settings.CertIssued" = "Délivré à %@ · valide jusqu'au %@ · approuvé le %@";
+"Settings.CertOlder" = "Approuvé avant que les détails ne soient conservés";
+"Settings.RDPNewerGraphics" = "Autoriser les modes graphiques récents, 10 à 10.7 (RDP)";
+"Settings.RDPNewerGraphicsNote" = "Désactivé : le serveur utilise le mode graphique 8 ou 8.1. Activé : il peut aussi choisir l'un des modes plus récents, qui apportent le H.264 en couleurs complètes (AVC444). Si l'image d'une session se désagrège, essayez l'autre réglage. S'applique aux sessions ouvertes ensuite.";
+"Settings.RDPLogHideServers" = "Masquer les noms et adresses des serveurs dans le journal (RDP)";
+"Settings.RDPLogHideServersNote" = "Le journal affiche <server 1> ou <private IPv4 1> à leur place, avec le même numéro pour le même serveur jusqu'à la fermeture de l'application. Votre compte et les mots de passe sont exclus dans tous les cas.";
+"Settings.RDPLogHideFiles" = "Masquer les noms de fichiers et de dossiers dans le journal (RDP)";
+"Settings.RDPLogHideFilesNote" = "Les fichiers copiés, le dossier partagé et la sortie audio deviennent <file 1>, <folder 1> et <sound output 1>, et le chemin de votre dossier personnel devient ~.";

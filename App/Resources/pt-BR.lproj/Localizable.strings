@@ -22,7 +22,8 @@
 "Menu.About" = "Sobre mRemoteNXT";
 "Menu.CheckForUpdates" = "Checar atualizações";
 "Menu.HelpWindow" = "mRemoteNXT Ajuda";
-"Menu.ViewOnGitHub" = "Ver codigo fonte no GitHub";
+"Menu.ViewOnGitHub" = "Ver código-fonte no GitHub";
+"Menu.Reddit" = "Visitar r/mRemoteNXT no Reddit";
 "Menu.ReportIssue" = "Reportar um problema...";
 "Menu.EmailAuthor" = "Enviar email ao Autor";
 "Menu.NewFile" = "Nova Configuração...";
@@ -40,7 +41,7 @@
 "Import.FailedTitle" = "importação Falhou";
 "Menu.Save" = "Salvar";
 "NewDoc.Prompt" = "Escolher onde salvar novo arquivo de configuração.";
-"NewDoc.FailedTitle" = "Não foi possivel criar o arquivo de configuração";
+"NewDoc.FailedTitle" = "Não foi possível criar o arquivo de configuração";
 "Error.SaveFailed" = "Falha ao salvar: %@";
 "Menu.ZoomIn" = "Aumentar texto do terminal";
 "Menu.ZoomOut" = "Diminuir texto do terminal";
@@ -65,6 +66,8 @@
 "Settings.Page.RDPAdvanced" = "RDP avançado";
 "Settings.Page.VNCClipboard" = "Área de transferência VNC";
 "Settings.Page.VNCAdvanced" = "VNC avançado";
+"Settings.Page.TerminalDisconnect" = "Desconexão SSH e Telnet";
+"Settings.Page.VNCDisconnect" = "Desconexão VNC";
 "Settings.UIFontSize" = "Tamanho da fonte da interface: %d";
 "Settings.TerminalFontSize" = "Tamanho da fonte do terminal: %d";
 "Settings.TerminalTheme" = "Tema do terminal";
@@ -74,6 +77,17 @@
 "Settings.RowHeight" = "Altura da linha: %d";
 "Settings.ShowProtocol" = "Mostrar tipo de protocolo (RDP/SSH) na lista";
 "Settings.CloseTabOnDisconnect" = "Fechar aba ao desconectar (RDP)";
+"Settings.RDPReconnectWhenAvailable" = "Reconectar automaticamente ao ser desconectado do servidor (RDP)";
+"Settings.RDPReconnectBringsTabToFront" = "Trazer para a frente uma aba que se reconectou sozinha (RDP)";
+"Settings.RDPReconnectWhenAvailableNote" = "A aba desconectada espera até o servidor voltar a aceitar conexões, por exemplo após uma reinicialização, e então se reconecta. Não depois de você sair ou se desconectar, nem quando o login ou o certificado é recusado. Cada aba também pode ativar ou desativar isso onde mostra a desconexão.";
+"Settings.TerminalCloseOnExit" = "Fechar aba ao sair (SSH, Telnet)";
+"Settings.TerminalCloseOnExit.Always" = "Sempre";
+"Settings.TerminalCloseOnExit.Never" = "Nunca";
+"Settings.TerminalCloseOnExit.Clean" = "Só em saída normal";
+"Settings.TerminalCloseOnExitNote" = "“Só em saída normal” fecha a aba quando a sessão termina normalmente, como depois de exit ou logout, e a deixa aberta quando a conexão não pode ser feita, é recusada ou cai. O Telnet não distingue uma conexão caída de um logout, então ali todo fim depois de conectar conta como normal. As abas SFTP seguem a mesma escolha.";
+"Settings.SSHKeepAlive" = "Encerrar a sessão quando o servidor parar de responder (SSH)";
+"Settings.SSHKeepAliveNote" = "O ssh pergunta ao servidor a cada 30 segundos se ele ainda está lá e encerra a sessão após três perguntas sem resposta, então a luz da sua aba fica vermelha em até dois minutos. Desativado, uma conexão que cai sem aviso pode parecer conectada por cerca de duas horas. Ativado, uma interrupção mais longa, como um roteador reiniciando, também encerra sessões que voltariam sozinhas. O mesmo vale para SFTP. Aplica-se às sessões abertas a partir de agora.";
+"Settings.VNCCloseTabOnDisconnect" = "Fechar aba ao desconectar (VNC)";
 "Settings.RestoreSessions" = "Reabrir as conexões da última sessão ao iniciar";
 "Settings.Autosave" = "Salvar alterações automaticamente";
 "Settings.AutosaveOff" = "Desativado";
@@ -83,6 +97,51 @@
 "Settings.BackupKeepOff" = "Não fazer backup";
 "Settings.BackupKeepCount" = "%d cópias";
 "Settings.BackupKeepNote" = "Cada salvamento primeiro copia o arquivo para a pasta de backups ao lado dele, depois exclui as cópias mais antigas além dessa quantidade — assim como o mRemoteNG no Windows, que mantém 10. Com o salvamento automático ativado, o histórico se estende por aproximadamente essa quantidade de vezes o intervalo, então aumente-a se quiser mais. Desativá-lo interrompe novas cópias; as existentes permanecem intactas.";
+"Settings.SettingsFile" = "Arquivo de ajustes";
+"Settings.SettingsFolderSave" = "Salvar os ajustes em uma pasta";
+"Settings.SettingsFolderNote" = "Depois que uma pasta é escolhida, os ajustes são salvos nela como confSettings.xml: no intervalo do salvamento automático, quando algum ajuste mudou, e ao sair do aplicativo. Cada salvamento primeiro copia o arquivo para a pasta de backups dentro dela.";
+"Settings.FolderLabel" = "Pasta";
+"Settings.FolderHasSettingsTitle" = "A pasta “%@” já contém ajustes";
+"Settings.FolderKeepMine" = "Manter os ajustes atuais";
+"Settings.ConFiles" = "Arquivos de conexões";
+"Settings.ConFolderNote" = "A configuração da janela em primeiro plano é salva nesta pasta, com as cópias na pasta de backups dentro dela; escolher uma pasta move o arquivo para lá. “Nova Configuração...” e “Abrir confCons.xml...” também começam aqui.";
+"Settings.ConFolderHolds" = "%@ é salvo aqui.";
+"Settings.ConFolderMissing" = "A pasta não está disponível: a configuração não pode ser salva nela até que ela volte.";
+"Settings.MoveTitle" = "Mover “%@” para “%@”?";
+"Settings.MoveBody" = "De %@ para %@. A senha mestra memorizada, as pastas abertas da árvore e as sessões a reabrir vão junto; as cópias antigas ficam em %@.";
+"Settings.MoveButton" = "Mover";
+"Settings.MoveFailedTitle" = "Não foi possível mover o arquivo";
+"Settings.MoveExistsTitle" = "“%@” já está em “%@”";
+"Settings.MoveExistsBody" = "Abra-o ou substitua-o pela configuração da janela em primeiro plano; o arquivo substituído vai antes para a pasta de backups de lá.";
+"Settings.MoveExistsInUse" = "Ele está aberto em outra janela, que vem para a frente.";
+"Settings.MoveExistsOpen" = "Abrir";
+"Settings.MoveExistsReplace" = "Substituir";
+"Settings.SettingsFileMenuNote" = "“Exportar ajustes…” e “Importar ajustes…” ficam no menu Arquivo.";
+"Settings.SettingsFileSaved" = "Último salvamento: %@";
+"Settings.SettingsFileMissing" = "A pasta não está disponível. Os ajustes voltam a ser gravados nela assim que ela voltar.";
+"Settings.SettingsFileFailed" = "Não foi possível gravar o arquivo: %@";
+"Settings.ImportTitle" = "Importar os ajustes de “%@”?";
+"Settings.ImportSaved" = "Salvo em %@ pelo mRemoteNXT %@.";
+"Settings.ImportColSetting" = "Ajuste";
+"Settings.ImportColNow" = "Atual";
+"Settings.ImportColFile" = "No arquivo";
+"Settings.ImportNotApplied" = "Não aplicado";
+"Settings.ImportUnknownSetting" = "Não existe nesta versão do mRemoteNXT";
+"Settings.ImportUnknownValue" = "Um valor que esta versão não tem";
+"Settings.ImportFolderMissing" = "Essa pasta não existe neste Mac";
+"Settings.ImportSame" = "O arquivo contém os ajustes que você já tem.";
+"Settings.ImportKeepSaving" = "Continuar salvando os ajustes nesta pasta";
+"Settings.ImportButton" = "Importar";
+"Settings.ImportOn" = "Ativado";
+"Settings.ImportOff" = "Desativado";
+"Settings.ImportTools" = "%d ferramentas";
+"Settings.ImportToolsOne" = "1 ferramenta";
+"Settings.ImportEntries" = "%d entradas";
+"Settings.ImportEntriesOne" = "1 entrada";
+"Settings.ImportHistory" = "Histórico da conexão rápida";
+"Settings.ImportFailedTitle" = "Não foi possível ler os ajustes";
+"Settings.ImportFailedBody" = "“%@” não é um arquivo de ajustes gravado pelo mRemoteNXT.";
+"Settings.ExportFailedTitle" = "Não foi possível exportar os ajustes";
 "Settings.RestoreWindows" = "Reabrir os mesmos arquivos de configuração ao iniciar";
 "Settings.RestoreWindowsNote" = "Uma janela por arquivo, do jeito que foram deixadas. Desativado significa uma única janela na inicialização.";
 "Settings.DiagnosticLogging" = "Registro de diagnóstico (RDP)";
@@ -123,6 +182,9 @@
 /* Context menu */
 "Context.Edit" = "Editar...";
 "Context.Connect" = "Conectar";
+"Context.SwitchToTab" = "Ir para a sua aba";
+"Context.ReconnectInTab" = "Reconectar na sua aba";
+"Context.ConnectNewTab" = "Conectar em nova aba";
 "Context.SFTP" = "Transferir arquivos (SFTP)";
 "Context.ExternalToolsSubmenu" = "Ferramentas externas";
 "Context.NewConnectionHere" = "Nova conexão aqui";
@@ -306,7 +368,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 
 /* Terminal: Option as Meta (issue #9 — AltGr layouts) */
 "Settings.OptionAsMeta" = "Usar Option como tecla Meta";
-"Settings.OptionAsMetaNote" = "Desativado, Option compõe caracteres da forma que seu layout de teclado pretende — necessário em layouts onde Option digita @, [, { e afins. Ativado, Option+tecla envia um prefixo ESC, que é o que Emacs e readline chamam de Meta. Option+seta move por palavra de qualquer forma.";
+"Settings.OptionAsMetaNote" = "Desativado, Option compõe caracteres da forma que seu layout de teclado pretende — necessário em layouts onde Option digita @, [, { e afins. Ativado, Option+tecla envia um prefixo ESC, que é o que Emacs e readline chamam de Meta. Desativado, Option+seta move por palavra; ativado, é enviado como Alt+seta, assim como qualquer outra tecla Meta.";
 
 /* Context menu: move / copy to a folder */
 "Context.MoveTo" = "Mover para";
@@ -353,6 +415,9 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Settings.VNCClipboard" = "Compartilhar a área de transferência com sessões VNC (texto)";
 "Settings.VNCClipboardNote" = "O texto copiado no Mac vai para o servidor da aba VNC na tela, e o texto copiado lá volta para o Mac. Para todas as conexões VNC; arquivos e imagens não passam.";
 "Settings.VNCDiagnosticLogging" = "Registro de diagnóstico (VNC)";
+"Settings.VNCDiagnosticLoggingNote" = "Grava em ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
+"Settings.VNCLogHideServers" = "Ocultar nomes e endereços dos servidores no registro (VNC)";
+"Settings.VNCLogHideServersNote" = "O registro mostra <server 1> ou <private IPv4 1> no lugar deles, com o mesmo número para o mesmo servidor até o aplicativo ser encerrado. Quando isso está desativado, o nome que um servidor dá a si mesmo pode levar para o registro a conta com que ele roda. As senhas ficam de fora em qualquer caso.";
 "Editor.Gateway" = "Gateway de Área de Trabalho Remota";
 "Editor.Field.GatewayUsage" = "Uso";
 "Editor.Gateway.Never" = "Nunca";
@@ -383,6 +448,8 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Gateway.Decline" = "Recusar";
 "Gateway.OK" = "OK";
 "Menu.ImportRDP" = "Importar arquivos RDP…";
+"Menu.ImportSettings" = "Importar ajustes…";
+"Menu.ExportSettings" = "Exportar ajustes…";
 "Import.RDPPrompt" = "Escolha os arquivos .rdp a importar";
 "Import.RDPDoneTitle" = "Importação RDP concluída";
 "Import.RDPDoneBodyFolder" = "%1$d de %2$d arquivos importados em “%3$@”.";
@@ -403,6 +470,18 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Menu.ShowTabBars" = "Mostrar barras de abas";
 "Menu.NextTab" = "Mostrar próxima aba";
 "Menu.PreviousTab" = "Mostrar aba anterior";
+"Settings.LeftCommand" = "Tecla Command esquerda (RDP e VNC)";
+"Settings.RightCommand" = "Tecla Command direita (RDP e VNC)";
+"Settings.CommandKey.Mac" = "Mac";
+"Settings.CommandKey.Ctrl" = "Ctrl";
+"Settings.CommandKey.Win" = "Tecla Windows (RDP)";
+"Settings.CommandKeysNote" = "Mac: a tecla mantém os atalhos do Mac e não digita nada na sessão. Ctrl: ⌘C, ⌘V e afins chegam ao computador remoto como Ctrl+C e Ctrl+V. Tecla Windows: enquanto uma sessão RDP está conectada, toda combinação com a tecla chega ao Windows como Win mais essa tecla, incluindo Win+R, Win+E e Win+X, e nenhuma vai para os menus do app, exceto ⌃⌘F, que continua saindo da tela cheia; o macOS ainda guarda ⌘Tab, ⌘Espaço e ⌘⇧3, 4 e 5 para si. Via VNC a tecla Windows age como Mac. Ctrl+Option+Delete envia Ctrl+Alt+Del. Para um Mac via VNC, Command continua Command.";
+"Settings.LoneCommandStart" = "Command esquerda sozinha abre o Iniciar";
+"Settings.LoneCommandStartNote" = "Pressionar e soltar a tecla Command esquerda sem mais nada envia a tecla Windows sozinha. Não depois de uma tecla ou um clique durante o pressionamento, nem mesmo de um atalho que o macOS guarda, como ⌘Tab ou ⌘Espaço. Ctrl+Esc também abre o Iniciar.";
+"Settings.WinOnlyInFullScreen" = "Tecla Windows só em tela cheia";
+"Settings.WinOnlyInFullScreenNote" = "Ativado: uma tecla Command definida como tecla Windows age como Mac, a menos que a sessão esteja na sua própria tela cheia (“Tela cheia” no menu da aba, ou uma conexão cuja resolução é Tela cheia). A tela cheia da janela, com suas abas, conta como uma aba.";
+"Settings.CommandQQuits" = "⌘Q encerra o app";
+"Settings.CommandQQuitsNote" = "Desativado: enquanto uma sessão RDP está conectada, ⌘Q de uma tecla Command definida como Ctrl chega ao Windows como Alt+F4, e o app é encerrado pelo seu menu.";
 "Settings.CommandWClosesTab" = "⌘W fecha a aba";
 "Settings.CommandWClosesTabNote" = "Desligado: numa sessão RDP, ⌘W chega ao Windows como Ctrl+W, e a aba fecha pelo próprio botão ou pelo menu Arquivo.";
 "Settings.FullScreenMenuBar" = "Barra de menus em tela cheia";
@@ -430,6 +509,10 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Settings.Interpolation.Sharp" = "Pixels nítidos";
 "Settings.InterpolationNote" = "Só importa quando a área de trabalho é desenhada em outro tamanho que o recebido — tamanho inteligente, resolução fixa ou otimização Retina desligada.";
 "RDP.Disconnected" = "Desconectado.";
+"RDP.ReconnectNow" = "Reconectar";
+"RDP.ReconnectWhenAvailable" = "Reconectar automaticamente quando o servidor estiver disponível";
+"RDP.WaitingForServer" = "Aguardando %@ aceitar conexões…";
+"RDP.RetryingThroughGateway" = "Tentando de novo pelo gateway a cada %d segundos…";
 "RDP.Reconnecting" = "A conexão com %@ caiu — reconectando…";
 "RDP.ReconnectingAttempt" = "Reconectando a %@ — tentativa %d de %d…";
 "RDP.Reason.ByAdmin" = "A sessão foi encerrada no servidor, por um administrador ou uma ferramenta de gerenciamento.";
@@ -450,10 +533,10 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "RDP.Reason.TLS" = "Não foi possível estabelecer a conexão segura com o computador.";
 "RDP.Reason.CertificateRejected" = "A conexão foi interrompida porque o certificado do computador não era confiável.";
 "RDP.Reason.Closed" = "O servidor encerrou a sessão.";
-"RDP.Reason.ServerShutdown" = "O servidor está sendo desligado.";
-"RDP.Reason.ServerReboot" = "O servidor está reiniciando. Conecte-se novamente quando ele voltar.";
 "RDP.Reason.NoPassword" = "O servidor pede uma senha, e a conexão não tem nenhuma.";
 "RDP.Reason.NoUser" = "O servidor pede um nome de usuário, e a conexão não tem nenhum.";
+"RDP.Reason.ServerShutdown" = "O servidor está sendo desligado.";
+"RDP.Reason.ServerReboot" = "O servidor está reiniciando. Conecte-se novamente quando ele voltar.";
 "VNC.Connecting" = "Conectando a %@…";
 "VNC.Reason.HostNotFound" = "Esse nome de host não foi encontrado.";
 "VNC.Reason.Unreachable" = "O computador não respondeu na porta VNC — está desligado, não há servidor VNC rodando ou um firewall está bloqueando.";
@@ -471,6 +554,10 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Context.VNCScale" = "Ajustar à janela";
 "Context.VNCViewOnly" = "Somente visualização";
 "Context.ConnectionInfo" = "Informações da conexão…";
+"Context.FullScreen" = "Tela cheia";
+"FullScreen.Away" = "Em tela cheia";
+"FullScreen.AwayNote" = "Esta sessão tem seu próprio space. ⌃⌘F lá a traz de volta para esta aba, assim como o botão abaixo.";
+"FullScreen.BringBack" = "Trazer de volta";
 "Info.Title" = "Informações da conexão — %@";
 "Info.Copy" = "Copiar";
 "Info.Computer" = "Computador";
@@ -502,6 +589,16 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Editor.ExternalAppHint" = "Executa essa ferramenta externa com o host, o usuário, a porta e a senha da conexão, numa aba de terminal.";
 "Settings.TabHoverPreview" = "Pré-visualização ao vivo quando o ponteiro para sobre uma aba";
 "Settings.TabHoverPreviewNote" = "Mostra uma pequena imagem ao vivo de uma aba que não está na tela, depois que o ponteiro para sobre ela por um instante. Nunca toma o teclado nem um clique.";
+"Settings.DoubleClickWithTab" = "Clique duplo em uma conexão que já tem uma aba";
+"Settings.DoubleClickWithTab.NewTab" = "Abrir uma nova aba";
+"Settings.DoubleClickWithTab.Ended" = "Reconectar uma aba encerrada, senão abrir uma nova";
+"Settings.DoubleClickWithTab.Go" = "Ir para a sua aba, reconectada se tiver sido encerrada";
+"Settings.DoubleClickWithTabNote" = "Uma aba cuja sessão foi encerrada também conta. O menu da conexão na barra lateral oferece todas as opções, seja qual for a definição aqui. Ir para a sua aba mantém uma única sessão por conexão: um segundo logon RDP como o mesmo usuário tira a sessão do Windows da primeira aba. “Duplicar aba”, no menu da aba, sempre abre uma nova aba.";
+"TabLight.Connected" = "Conectado";
+"TabLight.Connecting" = "Conectando";
+"TabLight.NotConnected" = "Não conectado";
+"TabLight.Running" = "Em execução";
+"TabLight.Finished" = "Concluído";
 
 /* 1Password */
 "OnePassword.Reading" = "Lendo do 1Password…";
@@ -547,3 +644,42 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Settings.OnePasswordInstall" = "1. Instale o op, com o Homebrew ou a partir do 1Password:";
 "Settings.OnePasswordIntegrate" = "2. No 1Password, em Settings › Developer, ative “Integrate with 1Password CLI”.";
 "Settings.OnePasswordAgent" = "3. Para itens que são chaves SSH, ative também o agente SSH no mesmo lugar.";
+
+/* Telnet tab when no telnet program is installed */
+"Telnet.NotFound" = "O telnet não foi encontrado. O macOS não o inclui mais; instale-o com o Homebrew: brew install telnet. Depois reconecte esta aba.";
+
+/* RDP certificate verification */
+"Cert.GatewayTarget" = "Gateway de Área de Trabalho Remota %@";
+"Cert.NewTitle" = "Confiar no certificado de %@ (%@)?";
+"Cert.NewBody" = "Este Mac não consegue verificar que computador é este: o certificado dele não foi emitido por uma autoridade em que este Mac confia ou não traz o nome ao qual você se conectou. Isso é comum em computadores Windows numa rede local. Compare a impressão digital com a do servidor antes de confiar nele.";
+"Cert.ChangedTitle" = "O certificado de %@ (%@) MUDOU";
+"Cert.ChangedBody" = "Este computador apresenta um certificado diferente daquele em que você confiou antes. Isso acontece quando o Windows foi reinstalado ou o certificado foi renovado, mas é também exatamente o que causaria alguém interceptando a conexão para ler a sua senha. Não continue, a menos que saiba por que ele mudou.";
+"Cert.Details" = "Emitido para: %@\nEmitido por: %@\nVálido: %@ – %@\nSHA-256: %@";
+"Cert.SelfSigned" = "O certificado é autoassinado.";
+"Cert.PreviousFingerprint" = "SHA-256 confiável anterior: %@";
+"Cert.TrustAndRemember" = "Confiar e conectar";
+"Cert.ConnectOnce" = "Conectar uma vez";
+"Cert.TrustNew" = "Confiar no novo certificado";
+"Cert.Cancel" = "Cancelar";
+"Settings.CertPolicy" = "Certificados RDP";
+"Settings.CertPolicy.Ask" = "Perguntar quando não for confiável (recomendado)";
+"Settings.CertPolicy.Strict" = "Recusar quando não for confiável";
+"Settings.CertPolicy.AcceptAll" = "Aceitar todos sem verificar (inseguro)";
+"Settings.CertPolicyNote" = "Um certificado em que este Mac confia, ou que você já aceitou, conecta sem perguntar. Uma conexão com Server Authentication definido como \"Don't connect if authentication fails\" nunca é aceita sem ser vista: ela pergunta mesmo com “Aceitar todos”.";
+"Settings.CertPolicyInsecureNote" = "Qualquer um entre este Mac e o servidor pode se passar por ele e ler a senha com que você faz login. Use apenas numa rede que você controla totalmente.";
+"Settings.CertRemembered" = "Certificados memorizados: %d";
+"Settings.CertForget" = "Esquecer todos";
+"Settings.CertShow" = "Mostrar…";
+"Settings.CertSheetTitle" = "Certificados RDP memorizados";
+"Settings.CertListEmpty" = "Nenhum certificado memorizado";
+"Settings.CertForgetSelected" = "Esquecer os certificados selecionados";
+"Settings.CertDone" = "OK";
+"Settings.CertFingerprint" = "SHA-256 %@";
+"Settings.CertIssued" = "Emitido para %@ · válido até %@ · confiável desde %@";
+"Settings.CertOlder" = "Confiável desde antes de os detalhes serem guardados";
+"Settings.RDPNewerGraphics" = "Permitir os modos gráficos mais novos, 10 a 10.7 (RDP)";
+"Settings.RDPNewerGraphicsNote" = "Desativado: o servidor usa o modo gráfico 8 ou 8.1. Ativado: ele também pode escolher um dos mais novos, que trazem H.264 em cores completas (AVC444). Se a imagem de uma sessão se desfizer, tente a outra opção. Vale para as sessões abertas depois.";
+"Settings.RDPLogHideServers" = "Ocultar nomes e endereços dos servidores no registro (RDP)";
+"Settings.RDPLogHideServersNote" = "O registro mostra <server 1> ou <private IPv4 1> no lugar deles, com o mesmo número para o mesmo servidor até o aplicativo ser encerrado. Sua conta e as senhas ficam de fora em qualquer caso.";
+"Settings.RDPLogHideFiles" = "Ocultar nomes de arquivos e pastas no registro (RDP)";
+"Settings.RDPLogHideFilesNote" = "Os arquivos copiados, a pasta compartilhada e a saída de som viram <file 1>, <folder 1> e <sound output 1>, e o caminho da sua pasta pessoal vira ~.";
