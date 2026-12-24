@@ -202,8 +202,13 @@ extension AppModel {
     /// From the node, not the session's snapshot: after editing the credentials of an open
     /// tab, the snapshot still holds what was used at connect time.
     func copyPassword(_ session: Session) {
+        // One that is not in the file has only what it was given (an .rdp file, Quick Connect).
+        guard !session.temporary else {
+            Self.copy(session.password)
+            return
+        }
         let node = session.node
-        guard !session.temporary, node.usesOnePassword else {
+        guard node.usesOnePassword else {
             Self.copy(decryptedPassword(for: node))
             return
         }
