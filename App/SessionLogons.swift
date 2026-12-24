@@ -55,10 +55,6 @@ extension AppModel {
                                password: logon?.password ?? (usesFile ? decryptedPassword(for: hop) : ""),
                                publicKey: logon?.publicKey ?? "")
         }
-        if let template = session.template {
-            session.command = substituteMacros(template, node: session.node,
-                                               username: session.username, domain: session.domain)
-        }
     }
 
     /// Reads what the session waits for, once it is among the open ones.
