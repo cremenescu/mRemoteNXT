@@ -291,7 +291,16 @@ final class AppModel: ObservableObject {
     /// It used to be saved and restored, but selectedNodeID isn't, so quitting with the
     /// editor open reopened it on an empty selection — a blank sheet with no buttons and
     /// no way out.
-    @Published var editorVisible: Bool = false
+    ///
+    /// Opening it notes the node as it is. Closing it any other way than Apply and close —
+    /// Discard, Escape, Cancel on the empty sheet — puts that back (`editorClosed`). Escape
+    /// closes the sheet without going through the Discard button, so it is handled here.
+    @Published var editorVisible: Bool = false {
+        didSet {
+            guard editorVisible != oldValue else { return }
+            if editorVisible { editorOpened() } else { editorClosed() }
+        }
+    }
     /// The panel switcher and the tab strip, hidden to give the session their room.
     @Published var tabBarsHidden = false
     /// Bound to the split view, so full screen can put the sidebar away and bring it back.
@@ -902,43 +911,87 @@ final class AppModel: ObservableObject {
     /// longer, for files that already have the others.
     static let newConnectionTypes = ["RDP", "VNC", "SSH2", "Telnet", "HTTP", "HTTPS", "IntApp"]
 
-    /// A connection just created, until its editor is closed. Discarding the editor takes
-    /// the connection away again and leaves everything as it was before.
-    private var newConnection: (id: String, dirtyBefore: Bool, savesBefore: Int,
-                                selectedBefore: String?, discarded: Bool)?
+    /// A connection or folder just created and what was there before it, for as long as it
+    /// only exists because of its editor.
+    private typealias NewNode = (id: String, dirtyBefore: Bool, savesBefore: Int, selectedBefore: String?)
+    /// The new node the editor is open on.
+    private var newNode: NewNode?
+    /// A new node whose editor was closed without Apply: taken away once the sheet is gone.
+    private var discardedNode: NewNode?
+    /// The node the editor opened on, as it was then.
+    private var editorOpening: (id: String, attributes: [String: String], dirtyBefore: Bool, savesBefore: Int)?
+    /// Apply and close is what is closing the editor.
+    private var editorApplied = false
 
     /// Adds a connection to the selected folder and opens its editor.
     func addConnection(type: String = "RDP") {
+        addNew(MRNGNode.makeConnection(name: t("Connection.NewConnectionName"), protocolType: type))
+    }
+
+    /// Adds a folder to the selected folder and opens its editor, as for a connection: closed
+    /// without Apply, it is not made after all.
+    func addFolder() {
+        addNew(MRNGNode.makeContainer(name: t("Connection.NewFolderName")))
+    }
+
+    private func addNew(_ node: MRNGNode) {
+        // With no file open there is nothing to add to, and the editor would come up empty.
+        guard doc != nil else { return }
+        // One discarded a moment ago whose sheet is still on its way out.
+        takeAwayDiscarded()
         let before = (dirty, saveCount, selectedNodeID)
-        let node = MRNGNode.makeConnection(name: t("Connection.NewConnectionName"), protocolType: type)
         insertNew(node)
-        newConnection = (node.id, before.0, before.1, before.2, false)
+        newNode = (node.id, before.0, before.1, before.2)
         editorVisible = true
     }
 
-    /// Discard in the editor. False unless the connection only exists because of it.
-    func discardNewConnection(_ nodeID: String) -> Bool {
-        guard newConnection?.id == nodeID else { return false }
-        newConnection?.discarded = true
-        return true
+    /// Apply and close in the editor: what it changed stays, a new node too.
+    func applyEditor() {
+        editorApplied = true
+        editorVisible = false
+    }
+
+    private func editorOpened() {
+        editorApplied = false
+        editorOpening = node(byID: selectedNodeID).map { ($0.id, $0.attributes, dirty, saveCount) }
+    }
+
+    /// Any way out but Apply and close puts back what the editor changed. A new node goes
+    /// away altogether, once the sheet is gone (`editorDismissed`).
+    private func editorClosed() {
+        let opening = editorOpening, applied = editorApplied
+        editorOpening = nil
+        editorApplied = false
+        if let new = newNode {
+            newNode = nil
+            if !applied { discardedNode = new }
+            return
+        }
+        guard !applied, let opening, let node = node(byID: opening.id),
+              node.attributes != opening.attributes else { return }
+        node.attributes = opening.attributes
+        // The sidebar and the open tabs follow the name as it is typed, so they follow it back.
+        markDirty()
+        // Clean again only if it was clean at opening and nothing was written since: a save
+        // in between put the edits being discarded into the file.
+        dirty = opening.dirtyBefore || saveCount != opening.savesBefore
     }
 
     /// Once the editor is off the screen, not while it is closing: it shows the selected
     /// node, and removing that under it would leave it showing another one on the way out.
     func editorDismissed() {
-        guard let new = newConnection else { return }
-        newConnection = nil
-        guard new.discarded, let node = node(byID: new.id) else { return }
+        takeAwayDiscarded()
+    }
+
+    private func takeAwayDiscarded() {
+        guard let gone = discardedNode else { return }
+        discardedNode = nil
+        guard let node = node(byID: gone.id) else { return }
         deleteNode(node)
         // Clean again only if nothing was written while it existed: otherwise the file
         // still has it, and only another save takes it out.
-        dirty = new.dirtyBefore || saveCount != new.savesBefore
-        selectedNodeID = new.selectedBefore
-    }
-
-    func addFolder() {
-        let node = MRNGNode.makeContainer(name: t("Connection.NewFolderName"))
-        insertNew(node)
+        dirty = gone.dirtyBefore || saveCount != gone.savesBefore
+        selectedNodeID = gone.selectedBefore
     }
 
     func duplicateNode(_ node: MRNGNode) {

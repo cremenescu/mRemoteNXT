@@ -86,10 +86,6 @@ struct EditorSheet: View {
     }
 
     @State private var page: Page = .general
-    /// Snapshot taken on open; used by the Discard button.
-    @State private var snapshot: [String: String] = [:]
-    @State private var dirtyAtOpen = false
-    @State private var savesAtOpen = 0
     @State private var passwordPlain = ""
     @State private var passwordRevealed = false
     @State private var gatewayPasswordPlain = ""
@@ -1008,11 +1004,9 @@ struct EditorSheet: View {
 
     // MARK: - Lifecycle
 
+    /// What Discard puts back is noted by the model as the editor opens (`AppModel.editorVisible`).
     private func load() {
         guard let node else { return }
-        snapshot = node.attributes
-        dirtyAtOpen = model.dirty
-        savesAtOpen = model.saveCount
         loadPasswords(node)
     }
 
@@ -1023,24 +1017,15 @@ struct EditorSheet: View {
         gatewayPasswordPlain = model.decryptedGatewayPassword(for: node)
     }
 
+    /// The same as Escape: closing without Apply puts back what was changed, and takes a
+    /// new node away again (`AppModel.editorClosed`).
     private func discard() {
-        if model.discardNewConnection(nodeID) {
-            model.editorVisible = false
-            return
-        }
-        if let node {
-            node.attributes = snapshot
-            // Clean again only if it was clean at opening and nothing was written since:
-            // a save in between put the edits being discarded into the file.
-            model.dirty = dirtyAtOpen || model.saveCount != savesAtOpen
-            model.treeVersion &+= 1
-        }
         model.editorVisible = false
     }
 
     private func apply() {
-        // Changes are already in node.attributes (live binding); we just close.
-        model.editorVisible = false
+        // Changes are already in node.attributes (live binding); they stay.
+        model.applyEditor()
     }
 }
 

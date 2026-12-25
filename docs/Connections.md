@@ -2,7 +2,7 @@
 
 ## The editor
 
-Open it with **Edit connection…** from the context menu, the slider button in the toolbar, or Return on a selected connection. It is laid out like System Settings: pages on the left, their fields on the right.
+Open it with **Edit connection…** from the context menu, the slider button in the toolbar, or Return on a selected connection; **New connection** and **New folder** open it too. It is laid out like System Settings: pages on the left, their fields on the right.
 
 - **General**: name, description, icon, panel.
 - **Connection**: protocol, host, port and, for SSH, the jump host.
@@ -10,7 +10,7 @@ Open it with **Edit connection…** from the context menu, the slider button in 
 - The protocol's own pages: **RDP display**, **RDP local resources**, **RDP gateway** ([RDP](RDP.md)), **VNC display** ([VNC](VNC.md)).
 - **Advanced**: every attribute in the file, read-only, with a search. It shows what the other pages do not.
 
-Changes apply as you make them. **Discard** reverts them, and **Apply and close** keeps them; the file itself is written when you save.
+Changes apply as you make them. **Discard** or Escape reverts them, and a new connection or folder goes away with them; **Apply and close** keeps them. The file itself is written when you save.
 
 Changing the protocol moves the port to the new protocol's default only if it still had the old one's default, and the editor says so.
 
