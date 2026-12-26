@@ -1,19 +1,13 @@
-# What every pull request has to pass, and what runs again once it is merged.
+# The macOS checks, on GitHub's own machines: after a merge, once a week and by hand. On a pull
+# request they run on the maintainer's Mac, because the wait for a macOS runner had come to take
+# longer than the checks; a GitHub App, Mac Checks, shows them there under the names of the jobs
+# below. The Mac has its own copy of these steps, so what a pull request changes in them runs
+# only here: start this workflow by hand on its branch.
 # The weekly run builds main instead: the code of the latest release, against this week's
 # Homebrew and Xcode, so a release that stopped building is found before it needs a fix.
 name: CI
 
 on:
-  # On a pull request nothing runs until the maintainer adds the run-ci label: develop takes
-  # only pull requests that are up to date with it, so a run started when a pull request
-  # opens is wasted on every one but the first merged. The workflow does not start at all
-  # before the label is there, so the checks develop requires stay missing and the merge
-  # stays blocked. Labels added by workflows start nothing. Another label added by hand
-  # runs everything again while run-ci is there, and skips every job when it is not;
-  # CodeQL, skipped with them, then keeps the merge blocked through the code scanning
-  # rule. After Update branch, remove the label and add it again.
-  pull_request:
-    types: [labeled]
   push:
     branches: [develop, main]
   schedule:
@@ -26,7 +20,6 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # The Xcode the releases are built with.
@@ -35,39 +28,8 @@ env:
   HOMEBREW_NO_ENV_HINTS: "1"
 
 jobs:
-  changes:
-    # A pull request that touches only documentation or files under .github skips the
-    # builds and the sanitizers: a job skipped by its if counts as passed for the checks
-    # develop requires. CodeQL runs anyway, since the code scanning rule on develop waits
-    # for its results and a skipped analysis leaves the pull request blocked. Every other run builds, and so does a run where this job
-    # failed, since the jobs below then find no answer here.
-    name: Changed files
-    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.paths.outputs.code }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-
-      # On a pull request the checkout is the merge commit, whose first parent is the base.
-      - id: paths
-        run: |
-          set -o pipefail
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            git diff --name-only HEAD^1 HEAD | scripts/pr-touches-code.sh >> "$GITHUB_OUTPUT"
-          else
-            echo code=true >> "$GITHUB_OUTPUT"
-          fi
-
   build:
     name: Build and test
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -131,8 +93,6 @@ jobs:
 
   analyzer:
     name: Clang analyzer
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -152,8 +112,6 @@ jobs:
 
   sanitizer:
     name: Engine tests under Address Sanitizer
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -180,8 +138,6 @@ jobs:
     # thread that opens, resizes and closes them: TSan reports any memory the two touch
     # without a lock or an atomic between them.
     name: Engine tests under Thread Sanitizer
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -205,7 +161,6 @@ jobs:
 
   translations:
     name: Translations
-    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
@@ -216,67 +171,3 @@ jobs:
 
       - name: Check the translations against English
         run: scripts/check-translations.py
-
-  homebrew:
-    # Always the tree that started the run (develop on the weekly run): the versions the
-    # next release is built with. Only warns: the update is a deps/ pull request before
-    # the next release, not something to chase every week.
-    name: Homebrew versions
-    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Compare FreeRDP, OpenSSL and jpeg-turbo with Homebrew
-        run: scripts/check-homebrew-versions.sh
-
-  links:
-    # Links between the Markdown files of the tree that started the run, anchors included.
-    # Offline: links to websites are not followed, so a site that is down fails nothing.
-    name: Documentation links
-    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Check the links between the documents
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          lycheeVersion: v0.24.2
-          args: >-
-            --offline --include-fragments --no-progress
-            './**/*.md'
-          fail: true
-          jobSummary: true
-
-  workflows:
-    # actionlint checks the workflows against GitHub's syntax and runs shellcheck over the
-    # script of every run step; .github/actionlint.yaml names the runner labels it does not
-    # know yet. zizmor looks for security problems in the workflows and in the Dependabot
-    # settings, and fails the job on a finding instead of filing it in the Security tab.
-    name: Workflow lint
-    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Check the workflows with actionlint
-        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
-        with:
-          args: -color
-
-      - name: Check the workflows with zizmor
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          version: 1.33.1
-          advanced-security: false
-          annotations: true

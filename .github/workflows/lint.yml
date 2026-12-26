@@ -1,0 +1,91 @@
+# The checks that need no Mac, on every pull request that has the run-ci label and again after a
+# merge. The macOS ones are in ci.yml, which also says where they run on a pull request.
+name: Lint
+
+on:
+  # On a pull request nothing runs until the maintainer adds the run-ci label: develop takes
+  # only pull requests that are up to date with it, so a run started when a pull request
+  # opens is wasted on every one but the first merged. While the label is there, every new
+  # commit starts them again, the one of Update branch included. Labels added by workflows
+  # start nothing. Without the label the jobs are skipped, which GitHub counts as passed: what
+  # keeps the merge blocked then is that the macOS checks are missing.
+  pull_request:
+    types: [labeled, synchronize]
+  push:
+    branches: [develop, main]
+  schedule:
+    # Mondays at 05:17 UTC, from the default branch (develop).
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  homebrew:
+    # Always the tree that started the run (develop on the weekly run): the versions the
+    # next release is built with. Only warns: the update is a deps/ pull request before
+    # the next release, not something to chase every week.
+    name: Homebrew versions
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare FreeRDP, OpenSSL and jpeg-turbo with Homebrew
+        run: scripts/check-homebrew-versions.sh
+
+  links:
+    # Links between the Markdown files of the tree that started the run, anchors included.
+    # Offline: links to websites are not followed, so a site that is down fails nothing.
+    name: Documentation links
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the links between the documents
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --offline --include-fragments --no-progress
+            './**/*.md'
+          fail: true
+          jobSummary: true
+
+  workflows:
+    # actionlint checks the workflows against GitHub's syntax and runs shellcheck over the
+    # script of every run step; .github/actionlint.yaml names the runner labels it does not
+    # know yet. zizmor looks for security problems in the workflows and in the Dependabot
+    # settings, and fails the job on a finding instead of filing it in the Security tab.
+    name: Workflow lint
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the workflows with actionlint
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+        with:
+          args: -color
+
+      - name: Check the workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false
+          annotations: true

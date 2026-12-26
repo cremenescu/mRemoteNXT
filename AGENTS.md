@@ -45,7 +45,7 @@ xcodegen generate                               # again whenever files are added
 xcodebuild -project mRemoteNXT.xcodeproj -scheme mRemoteNXT -configuration Debug -derivedDataPath .build-xcode build
 ```
 
-The checks every pull request runs on GitHub; run the ones the change touches before it is
+The checks every pull request runs; run the ones the change touches before it is
 opened:
 
 ```bash
