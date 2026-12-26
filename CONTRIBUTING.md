@@ -35,13 +35,10 @@ you're trying to solve — that's more useful than just a wish-list item.
   app connects or looks (RDP, VNC, SSH, the interface) are also tried in the
   app first; tests, CI and documentation go in once the checks pass.
 - The checks on a pull request start when the maintainer adds the `run-ci`
-  label, usually right before the merge, and again after each Update branch
-  (remove the label and add it back). Until then the pull request shows no
-  checks and cannot be merged.
+  label, usually right before the merge, and start again at every new commit
+  while the label is there. Until then the pull request cannot be merged.
 - A pull request is merged only when it is up to date with `develop` and every
-  check below passes on it. A new CodeQL alert in it blocks the merge too, if
-  it is a security alert rated high or critical, or any alert of severity
-  error.
+  check below passes on it.
 - Pull requests with a tidy history are merged with a merge commit, so every
   commit stays as written; pull requests with a messy history are squashed
   into one commit.
@@ -106,9 +103,9 @@ says the wrong thing.
 - Write the pull request description yourself, with how you tested it: the macOS version, the
   Mac, the servers and the steps.
 
-I ask for this because of what an untested pull request costs. Each one runs the checks below
-on macOS runners, then I review it and try it on my own Macs against real servers, because I
-use mRemoteNXT in production every day. Since May 2026 the project has taken about 115 hours
+I ask for this because of what an untested pull request costs. Each one runs the checks below,
+most of them on my own Mac, then I review it and try it on my Macs against real servers, because
+I use mRemoteNXT in production every day. Since May 2026 the project has taken about 115 hours
 of my time, about 35 of them testing builds on real machines. A pull request that nobody ran
 before opening it wastes CI time, tokens and compute, and hours of mine spent finding what one
 test run would have shown.
@@ -119,12 +116,25 @@ tool, what to check in what it writes, and how to test before you open the pull 
 
 ## Checks on every pull request
 
-GitHub runs these on every pull request once it has the `run-ci` label, and
-again on `develop` and `main` after a merge. A pull request that changes only documentation (Markdown,
-`docs/`, screenshots, the license) or files under `.github` other than the CI and
-CodeQL workflows skips the builds and the sanitizers, which then show as skipped and count as
-passed; `scripts/pr-touches-code.sh` decides. CodeQL runs on every pull
-request: the code scanning rule on `develop` waits for its results.
+These run on every pull request once it has the `run-ci` label, and again on
+`develop` and `main` after a merge.
+
+On a pull request, those that need macOS run on the maintainer's Mac, because
+the wait for one of GitHub's macOS runners had come to take longer than the
+checks. A GitHub App, Mac Checks, shows them on the pull request under the
+names below, with the steps, the end of the log of the one that failed and a
+note on each line where something was found. Homebrew versions, Documentation
+links and Workflow lint run on GitHub, and after a merge so does everything
+else.
+
+Code from a fork runs on that Mac only after the maintainer has read what it
+changes, and every new commit has to be read again. Until then the label
+starts only the three checks on GitHub.
+
+A pull request that changes only documentation (Markdown, `docs/`,
+screenshots, the license) or files under `.github` other than the CI and
+CodeQL workflows skips the checks that build, which then show as skipped and
+count as passed; `scripts/pr-touches-code.sh` decides.
 
 - **Build and test** builds the app, then runs the engine tests (RDP and VNC
   sessions against servers started inside the test process) and the core
@@ -153,8 +163,10 @@ request: the code scanning rule on `develop` waits for its results.
   also runs shellcheck over their scripts, and with zizmor, which looks for
   security problems in them and in the Dependabot settings.
 - **CodeQL** looks for security problems, in two jobs: **Analyze C** over the
-  RDP and VNC engines and LibVNCClient, **Analyze Swift** over the app. Its
-  alerts go to the repository's Security tab.
+  RDP and VNC engines and LibVNCClient, **Analyze Swift** over the app. On a
+  pull request they fail on a new security alert rated high or critical, and
+  on any new alert of severity error. After a merge, the alerts go to the
+  repository's Security tab.
 
 The same checks locally, after `xcodegen generate`:
 
