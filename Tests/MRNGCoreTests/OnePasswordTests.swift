@@ -376,7 +376,8 @@ final class OnePasswordCLITests: XCTestCase {
     func testCancellingStopsOpAndLetsTheNextOneIn() async throws {
         let cli = try fake("echo \"start $1\" >> \"$D/log\"\n[ \"$1\" = slow ] && exec sleep 30\necho ok\n")
         let running = Task { try await cli.run(["slow"]) }
-        try await Task.sleep(nanoseconds: 400_000_000)
+        // On a busy Mac the script can take a while to start.
+        for _ in 0..<100 where (try? read("log"))?.contains("slow") != true { try await Task.sleep(nanoseconds: 50_000_000) }
         let queued = Task { try await cli.run(["queued"]) }
         try await Task.sleep(nanoseconds: 100_000_000)
         let next = Task { try await cli.run(["next"]) }
