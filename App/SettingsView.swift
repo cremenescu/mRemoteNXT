@@ -20,6 +20,8 @@ struct SettingsView: View {
     @ObservedObject private var registry = WindowRegistry.shared
     @State private var page: Page = .general
     @State private var changingMaster = false
+    /// As far as the screen it opens on allows.
+    @State private var least = Self.least(in: NSScreen.main?.visibleFrame.size ?? Self.wholeWindow)
 
     enum Page: String, CaseIterable, Identifiable {
         case general, appearance, keyboard, saving, passwords
@@ -117,6 +119,15 @@ struct SettingsView: View {
         .gap, .page(.tools),
     ]
 
+    /// With its title bar: the size it opens at, and its least.
+    private static let wholeWindow = CGSize(width: 1100, height: 720)
+
+    /// What is left for the content. A screen may have less room than the window wants.
+    static func least(in room: CGSize) -> CGSize {
+        let titleBar = NSWindow.frameRect(forContentRect: .zero, styleMask: .titled).height
+        return CGSize(width: min(wholeWindow.width, room.width), height: min(wholeWindow.height, room.height) - titleBar)
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             sidebar
@@ -125,9 +136,9 @@ struct SettingsView: View {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // Min + ideal only (no max) so the window can be dragged freely larger;
-        // .windowResizability(.contentMinSize) on the scene keeps the min.
-        .frame(minWidth: 760, idealWidth: 900, minHeight: 480, idealHeight: 580)
+        // It opens at its smallest: .windowResizability(.contentMinSize) on the scene keeps
+        // the min. No max, so the window can be dragged freely larger.
+        .frame(minWidth: least.width, idealWidth: least.width, minHeight: least.height, idealHeight: least.height)
         // Rebuilds what reads t(...) without observing the language (the 1Password
         // section); the page shown stays, since it is this view's state.
         .id(lang.choice)
