@@ -480,6 +480,8 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
     }
 
     @objc private func rightClickPaste() {
+        // The Return pressed next is for what was pasted.
+        if window?.firstResponder !== self { window?.makeFirstResponder(self) }
         if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
             pasteIntoTerminal(text)
         }
@@ -726,13 +728,7 @@ struct TerminalContainer: NSViewRepresentable {
         term.optionAsMetaKey = optionAsMetaKey
         // The host sizes the terminal only while it is on screen; tell it which that is.
         host.isActive = isActive
-        // Give the terminal first responder status when its tab becomes active.
-        guard isActive else { return }
-        DispatchQueue.main.async {
-            guard let window = term.window else { return }
-            if window.firstResponder is NSText { return } // user is typing in search etc.
-            if window.firstResponder !== term { window.makeFirstResponder(term) }
-        }
+        if isActive { WindowKeyboard.offer(to: term) }
     }
 
     /// What to spawn, plus the cleanup the parent owes once the child exists.

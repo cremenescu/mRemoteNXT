@@ -748,13 +748,7 @@ struct VNCContainer: NSViewRepresentable {
         // A session out in full screen is on screen whichever tab is picked here.
         view.isActiveTab = isActive || host.isLent
         host.isActive = isActive
-        guard isActive, !host.isLent else { return }
-        DispatchQueue.main.async {
-            guard let w = view.window else { return }
-            // Don't steal focus while the user is typing in a text field (e.g. search).
-            if w.firstResponder is NSText { return }
-            if w.firstResponder !== view { w.makeFirstResponder(view) }
-        }
+        if isActive, !host.isLent { WindowKeyboard.offer(to: view) }
     }
 
     static func dismantleNSView(_ host: SessionHostView<VNCNSView>, coordinator: ()) {
