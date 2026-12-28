@@ -9,6 +9,7 @@
 // does, against a server inside the test process.
 
 #import <XCTest/XCTest.h>
+#include <sys/stat.h>
 
 #include "RDPProbe.h"
 
@@ -311,6 +312,33 @@ static int rotation_of(uint16_t flags) {
         @"key down 0x2E", @"key up 0x2E", @"key down 0x1D ext", @"key up 0x1D ext",
         @"unicode down U+0219", @"unicode up U+0219",
     ]));
+}
+
+// MARK: - Files
+
+/// FreeRDP sets the umask of the whole process with every session, and leaves it there.
+- (void)testASessionDoesNotMakeTheAppsFilesPrivate {
+    const mode_t own = umask(022);
+    [self make:defaults()];
+    XCTAssertEqual(umask(own), 022);
+}
+
+/// What FreeRDP writes by itself, such as the licences servers give it, goes there.
+- (void)testFreeRDPsOwnFolderIsPrivate {
+    NSURL *config = [self folder:@"config"];
+    const char *old = getenv("XDG_CONFIG_HOME");
+    NSString *before = old ? @(old) : nil;
+    setenv("XDG_CONFIG_HOME", config.fileSystemRepresentation, 1);
+    const mode_t own = umask(022);
+    RDPCore *core = [self make:defaults()];
+    umask(own);
+    if (before) setenv("XDG_CONFIG_HOME", before.fileSystemRepresentation, 1);
+    else unsetenv("XDG_CONFIG_HOME");
+    const char *path = rdpprobe_string(core, "FreeRDP_ConfigPath");
+    XCTAssertTrue(path && [@(path) hasPrefix:config.path], @"%s", path);
+    struct stat folder = { 0 };
+    XCTAssertEqual(stat(path, &folder), 0);
+    XCTAssertEqual(folder.st_mode & 0777, 0700);
 }
 
 // MARK: - Settings
