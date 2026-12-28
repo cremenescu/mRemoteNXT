@@ -70,6 +70,14 @@ struct Session: Identifiable {
     var gatewayDomain: String { read[.gateway]?.domain ?? node.gatewayDomain }
     var gatewayPassword: String { read[.gateway]?.password ?? fileGatewayPassword }
 
+    // What there is to do with it, in its tab's menu and in the bar above it.
+
+    /// It shows a desktop, which can have a Space of its own.
+    var showsDesktop: Bool { kind == .rdp || kind == .vnc }
+    /// A desktop that is only watched takes no keys.
+    var takesCtrlAltDel: Bool { kind == .rdp || kind == .vnc && !vncViewOnlyNow }
+    var copiesPassword: Bool { !password.isEmpty || !temporary && node.usesOnePassword }
+
     /// What stands before and after the connection's name in the title, so the tab follows
     /// when the connection is renamed. nil when the title is not the name's (renamed by
     /// hand or by the terminal).
@@ -208,6 +216,8 @@ final class AppModel: ObservableObject {
             persistSessionState()
         }
     }
+    /// The session whose tab is on the screen.
+    var frontSession: Session? { sessions.first { $0.id == selectedSessionID } }
     private var lastSelectedByPanel: [String: UUID] = [:]
     @Published var selectedPanel: String? {
         didSet { persistSessionState() }
@@ -224,6 +234,8 @@ final class AppModel: ObservableObject {
     /// Node id the sidebar should scroll to; consumed (reset to nil) by the list.
     @Published var scrollTarget: String?
     @Published var pendingDelete: MRNGNode?
+    /// Sorting the whole list was asked for and waits for a yes.
+    @Published var asksToSort = false
     /// Tab being dragged in the session bar, the tab it is over, and which side of it.
     /// Driven by a DragGesture rather than the system drag-and-drop: mRemoteNG does the
     /// same on Windows (DockPanelSuite captures the mouse and filters WM_MOUSEMOVE /
@@ -1678,7 +1690,7 @@ final class AppModel: ObservableObject {
         let items = open.map {
             SavedSessionState.Item(nodeID: $0.node.id, sftp: $0.kind == .sftp, panel: $0.panel)
         }
-        let sel = sessions.first { $0.id == selectedSessionID }
+        let sel = frontSession
         let state = SavedSessionState(
             file: file,
             items: items,

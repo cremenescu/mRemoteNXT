@@ -7,7 +7,6 @@
 "Toolbar.Save" = "Salvar (Cmd+S)";
 "Toolbar.ExpandAll" = "Expandir todos";
 "Toolbar.CollapseAll" = "Recolher todos";
-"Toolbar.SortAlphabetical" = "Ordenar Alfabeticamente (conexões, depois pastas)";
 "Toolbar.EditSelected" = "Editar todas as propiedades da conexão selecionada na Barra lateral";
 "QuickConnect.Title" = "Conexão rápida";
 "QuickConnect.Placeholder" = "Conexão rápida: host[:porta]";

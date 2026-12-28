@@ -279,7 +279,7 @@ struct NewConnectionTypeItems: View {
     }
 
     /// Drawn in its color beforehand: a menu shows a plain symbol in the text color.
-    private static func icon(_ type: String) -> NSImage {
+    static func icon(_ type: String) -> NSImage {
         let info = MRNGNode.icon(forProtocol: type)
         let image = NSImage(systemSymbolName: info.symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(paletteColors: [NSColor(info.color)])) ?? NSImage()
@@ -296,6 +296,8 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $model.sidebarVisibility) {
             sidebar
                 .frame(minWidth: 280)
+                // With any item of SwiftUI's own the window would get a toolbar of its making.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
         }
@@ -312,73 +314,6 @@ struct ContentView: View {
                     .offset(x: max(8, preview.anchor.minX), y: preview.anchor.maxY + 6)
                     .allowsHitTesting(false)
             }
-        }
-        // Customizable: every item carries a stable id, so macOS offers View > Customize
-        // Toolbar and remembers what was put where, per window. The default layout is the
-        // one that was hardcoded before, so nothing moves until it is moved on purpose.
-        .toolbar(id: "main") {
-            ToolbarItem(id: "newConnection", placement: .navigation) {
-                // A click makes an RDP connection, as it always has; the arrow has the rest.
-                Menu {
-                    NewConnectionTypeItems { model.addConnection(type: $0) }
-                } label: {
-                    Label(t("Toolbar.NewConnection"), systemImage: "plus.rectangle")
-                } primaryAction: {
-                    model.addConnection()
-                }
-                .help(t("Toolbar.NewConnection"))
-            }
-            ToolbarItem(id: "newFolder", placement: .navigation) {
-                Button { model.addFolder() } label: {
-                    Label(t("Toolbar.NewFolder"), systemImage: "folder.badge.plus")
-                }
-                .help(t("Toolbar.NewFolder"))
-            }
-            ToolbarItem(id: "save", placement: .navigation) {
-                Button { model.save() } label: {
-                    Label(t("Toolbar.Save"),
-                          systemImage: model.dirty ? "square.and.arrow.down.fill" : "square.and.arrow.down")
-                }
-                .help(t("Toolbar.Save"))
-                .disabled(!model.dirty)
-            }
-            ToolbarItem(id: "expandAll", placement: .navigation) {
-                Button { model.expandAll() } label: {
-                    Label(t("Toolbar.ExpandAll"), systemImage: "arrow.up.backward.and.arrow.down.forward")
-                }
-                .help(t("Toolbar.ExpandAll"))
-            }
-            ToolbarItem(id: "collapseAll", placement: .navigation) {
-                Button { model.collapseAll() } label: {
-                    Label(t("Toolbar.CollapseAll"), systemImage: "arrow.down.forward.and.arrow.up.backward")
-                }
-                .help(t("Toolbar.CollapseAll"))
-            }
-            ToolbarItem(id: "sort", placement: .navigation) {
-                Button { model.sortAlphabetical() } label: {
-                    Label(t("Toolbar.SortAlphabetical"), systemImage: "arrow.up.arrow.down")
-                }
-                .help(t("Toolbar.SortAlphabetical"))
-            }
-            ToolbarItem(id: "edit", placement: .navigation) {
-                Button { if model.selectedNodeID != nil { model.editorVisible = true } } label: {
-                    Label(t("Toolbar.EditSelected"), systemImage: "slider.horizontal.3")
-                }
-                .help(t("Toolbar.EditSelected"))
-                .disabled(model.selectedNodeID == nil)
-            }
-            // mRemoteNG's Quick Connect: a host, connected to without saving it. macOS 26 puts
-            // neighbouring items into one shared oval; this one leaves it and gets its own,
-            // apart from the buttons.
-            ToolbarItem(id: "quickConnect", placement: .navigation) {
-                QuickConnectBar()
-                    .fixedSize()
-                    .padding(.horizontal, 8)
-                    // As tall as the shared ovals beside it (37 points).
-                    .padding(.vertical, 6)
-                    .glassEffect(.regular, in: .capsule)
-            }
-            .sharedBackgroundVisibility(.hidden)
         }
         // The window title is SwiftUI's to own. It used to be poked straight onto the
         // NSWindow from WindowChrome, which raced with this modifier — an empty title set
@@ -402,6 +337,13 @@ struct ContentView: View {
             Button(t("Delete.Cancel"), role: .cancel) { model.pendingDelete = nil }
         } message: { node in
             Text(node.isContainer ? t("Delete.Folder") : t("Delete.Connection"))
+        }
+        // Every folder is put in another order at once, and nothing puts it back.
+        .confirmationDialog(t("Sort.Title"), isPresented: $model.asksToSort) {
+            Button(t("Sort.Confirm")) { model.sortAlphabetical() }
+            Button(t("Delete.Cancel"), role: .cancel) {}
+        } message: {
+            Text(t("Sort.Message"))
         }
         // Locked file: ask for the passphrase before anything tries to use a password.
         .sheet(item: $model.needsMasterPassword) { url in
@@ -995,7 +937,7 @@ struct SessionTabView: View {
                     }
                     Button(t("Context.RevealInSidebar")) { model.revealInSidebar(session.node) }
                 }
-                if copiesPassword {
+                if session.copiesPassword {
                     Button(t("Context.CopyPassword")) { model.copyPassword(session) }
                 }
             }
@@ -1009,11 +951,7 @@ struct SessionTabView: View {
         }
     }
 
-    private var copiesPassword: Bool {
-        !session.password.isEmpty || (!session.temporary && session.node.usesOnePassword)
-    }
-
-    private var hasConnectionItems: Bool { !session.temporary || copiesPassword }
+    private var hasConnectionItems: Bool { !session.temporary || session.copiesPassword }
 
     private var hasProtocolItems: Bool {
         [.rdp, .vnc, .ssh].contains(session.kind) || !model.externalTools.isEmpty
@@ -1028,7 +966,7 @@ struct SessionTabView: View {
             fullScreenToggle
         case .vnc:
             Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
-                .disabled(session.vncViewOnlyNow)
+                .disabled(!session.takesCtrlAltDel)
             fullScreenToggle
             // For this tab only; the connection's own value stays in the editor.
             Toggle(t("Context.VNCScale"), isOn: Binding(
