@@ -7,7 +7,6 @@
 "Toolbar.Save" = "Zapisz (Cmd+S)";
 "Toolbar.ExpandAll" = "Rozwiń wszystko";
 "Toolbar.CollapseAll" = "Zwiń wszystko";
-"Toolbar.SortAlphabetical" = "Sortuj alfabetycznie (najpierw połączenia, potem foldery)";
 "Toolbar.EditSelected" = "Edytuj wszystkie właściwości połączenia zaznaczonego na pasku bocznym";
 "QuickConnect.Title" = "Szybkie połączenie";
 "QuickConnect.Placeholder" = "Szybkie połączenie: host[:port]";

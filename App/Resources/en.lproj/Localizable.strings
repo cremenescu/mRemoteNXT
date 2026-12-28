@@ -7,7 +7,6 @@
 "Toolbar.Save" = "Save (Cmd+S)";
 "Toolbar.ExpandAll" = "Expand all";
 "Toolbar.CollapseAll" = "Collapse all";
-"Toolbar.SortAlphabetical" = "Sort alphabetically (connections, then folders)";
 "Toolbar.EditSelected" = "Edit all properties of the connection selected in the sidebar";
 "QuickConnect.Title" = "Quick connect";
 "QuickConnect.Placeholder" = "Quick connect: host[:port]";
@@ -294,6 +293,9 @@
 "Delete.Connection" = "The connection will be deleted.";
 "Delete.Confirm" = "Delete";
 "Delete.Cancel" = "Cancel";
+"Sort.Title" = "Sort the whole list alphabetically?";
+"Sort.Message" = "In every folder, connections and folders are put together in order of their names. This cannot be undone.";
+"Sort.Confirm" = "Sort";
 "Quit.Title" = "Quit mRemoteNXT?";
 "Quit.BodySessions" = "%d connection(s) are still open and will be disconnected.";
 "Quit.BodyUnsaved" = "The configuration has unsaved changes.";
@@ -470,6 +472,8 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Menu.ShowTabBars" = "Show Tab Bars";
 "Menu.NextTab" = "Show Next Tab";
 "Menu.PreviousTab" = "Show Previous Tab";
+"Menu.CustomizeToolbar" = "Customize Toolbar…";
+"Menu.SortAlphabetically" = "Sort alphabetically…";
 "Settings.LeftCommand" = "Left Command key (RDP and VNC)";
 "Settings.RightCommand" = "Right Command key (RDP and VNC)";
 "Settings.CommandKey.Mac" = "Mac";

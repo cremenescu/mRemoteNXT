@@ -23,7 +23,7 @@ mRemoteNG 1.78 opens a fixed size as Smart size, and drops the fixed size when i
 - **Left Command on its own opens Start**, with the left Command key set to the Windows key: pressing and releasing it with nothing else sends the Windows key on its own. Not after a key, a click or a scroll during the press. Off by default.
 - **Windows key only in full screen**: a Command key set to the Windows key acts as Mac unless the session is in its own full screen.
 - **Option key sends Alt**: characters your layout types with Option, such as `@`, always arrive as those characters.
-- **Ctrl+Option+Delete** sends Ctrl+Alt+Del, and so does **Send Ctrl+Alt+Del** in the tab's menu.
+- **Ctrl+Option+Delete** sends Ctrl+Alt+Del, and so does **Send Ctrl+Alt+Del** in the toolbar and in the tab's menu.
 - **⌘W closes the tab**: turn it off and ⌘W reaches Windows as Ctrl+W, from a Command key set to Ctrl.
 - **⌘Q quits the app**: turn it off and ⌘Q from a Command key set to Ctrl reaches Windows as Alt+F4; the app then quits from its menu.
 

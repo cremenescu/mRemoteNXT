@@ -68,7 +68,7 @@ struct MRemoteApp: App {
         // An .rdp file or rdp:// link never makes a window of this scene. `matching:` on a
         // scene names the events SwiftUI opens a NEW instance of it for, and with ["*"] every
         // open made one: a spare document window that found its file already open and closed
-        // itself again. Two windows sharing the "main" toolbar, one appearing and vanishing,
+        // itself again. Two windows sharing one toolbar, one appearing and vanishing,
         // ended in NSToolbar's index-out-of-range exception (a crash) when it happened inside
         // the credentials alert. The open goes to an existing window instead (its view
         // prefers "*"), or with none open to the app delegate, where RDPLaunch makes one.
@@ -98,7 +98,7 @@ struct DocumentWindow: View {
     var body: some View {
         ContentView()
             .environmentObject(model)
-            .background(WindowChrome(fileURL: model.fileURL, model: model))
+            .background(WindowChrome(fileURL: model.fileURL, isEdited: model.dirty, model: model))
             // Publishes this window's model to the menu bar while it is frontmost.
             .focusedSceneValue(\.appModel, model)
             // Observed, unlike the value above: menu titles that follow the model's state.
@@ -184,6 +184,19 @@ struct MRNGCommands: Commands {
                 .disabled(model?.dirty != true)
         }
         CommandGroup(after: .toolbar) {
+            // By hand and not with ToolbarCommands(), whose Hide Toolbar takes the ⌥⌘T below.
+            Button(t("Menu.CustomizeToolbar")) {
+                if let model { WindowRegistry.shared.window(for: model)?.runToolbarCustomizationPalette(nil) }
+            }
+            .disabled(observedModel == nil)
+            Divider()
+            Button(t("Toolbar.ExpandAll")) { model?.expandAll() }
+                .disabled(observedModel?.doc == nil)
+            Button(t("Toolbar.CollapseAll")) { model?.collapseAll() }
+                .disabled(observedModel?.doc == nil)
+            Button(t("Menu.SortAlphabetically")) { model?.asksToSort = true }
+                .disabled(observedModel?.doc == nil)
+            Divider()
             Button(t("Menu.ZoomIn")) { model?.zoomTerminal(+1) }
                 .keyboardShortcut("=", modifiers: .command)
             Button(t("Menu.ZoomOut")) { model?.zoomTerminal(-1) }

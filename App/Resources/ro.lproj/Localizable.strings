@@ -7,7 +7,6 @@
 "Toolbar.Save" = "Salveaza (Cmd+S)";
 "Toolbar.ExpandAll" = "Expandeaza tot";
 "Toolbar.CollapseAll" = "Restrange tot";
-"Toolbar.SortAlphabetical" = "Sorteaza alfabetic (conexiuni, apoi foldere)";
 "Toolbar.EditSelected" = "Editeaza toate proprietatile conexiunii selectate in sidebar";
 "QuickConnect.Title" = "Conectare rapida";
 "QuickConnect.Placeholder" = "Conectare rapida: host[:port]";
@@ -287,6 +286,9 @@
 "Delete.Connection" = "Conexiunea va fi stearsa.";
 "Delete.Confirm" = "Sterge";
 "Delete.Cancel" = "Anuleaza";
+"Sort.Title" = "Sortezi alfabetic toata lista?";
+"Sort.Message" = "In fiecare folder, conexiunile si folderele se pun impreuna in ordinea numelor. Ordinea de acum nu se mai poate aduce inapoi.";
+"Sort.Confirm" = "Sorteaza";
 "Quit.Title" = "Inchizi mRemoteNXT?";
 "Quit.BodySessions" = "%d conexiune(i) sunt inca deschise si vor fi deconectate.";
 "Quit.BodyUnsaved" = "Configuratia are modificari nesalvate.";
@@ -472,6 +474,8 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Menu.ShowTabBars" = "Arata barele de taburi";
 "Menu.NextTab" = "Tabul urmator";
 "Menu.PreviousTab" = "Tabul anterior";
+"Menu.CustomizeToolbar" = "Personalizeaza toolbar-ul…";
+"Menu.SortAlphabetically" = "Sorteaza alfabetic…";
 "Settings.LeftCommand" = "Tasta Command din stanga (RDP si VNC)";
 "Settings.RightCommand" = "Tasta Command din dreapta (RDP si VNC)";
 "Settings.CommandKey.Mac" = "Mac";

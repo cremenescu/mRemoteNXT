@@ -6,16 +6,23 @@ import SwiftUI
 import AppKit
 
 /// Where a window first meets its model: the only place in the SwiftUI tree that can see
-/// the NSWindow, so it registers the pair with WindowRegistry.
+/// the NSWindow, so it registers the pair with WindowRegistry. What SwiftUI has no word for is
+/// told to the window here too: its toolbar, and that something is not saved yet, which macOS
+/// shows as a dot in the red button.
 ///
 /// The title bar itself is set with navigationTitle/Subtitle/Document in ContentView.
 /// Writing it onto the NSWindow from here as well raced with SwiftUI and lost.
 struct WindowChrome: NSViewRepresentable {
     let fileURL: URL?
+    let isEdited: Bool
     let model: AppModel
 
+    func makeCoordinator() -> MainToolbar { MainToolbar(model) }
+
     func makeNSView(context: Context) -> NSView {
-        let v = NSView(frame: .zero)
+        let v = ArrivalView(frame: .zero)
+        // At once, so that the window is never seen without its toolbar.
+        v.onArrival = { [toolbar = context.coordinator] in toolbar.install(in: $0) }
         DispatchQueue.main.async { apply(from: v) }
         return v
     }
@@ -27,6 +34,16 @@ struct WindowChrome: NSViewRepresentable {
     private func apply(from view: NSView) {
         guard let window = view.window else { return }
         WindowRegistry.shared.attach(model: model, to: window)
+        window.isDocumentEdited = isEdited
+    }
+
+    private final class ArrivalView: NSView {
+        var onArrival: ((NSWindow) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { onArrival?(window) }
+        }
     }
 }
 

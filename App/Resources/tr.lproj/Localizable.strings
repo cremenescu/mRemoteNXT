@@ -7,7 +7,6 @@
 "Toolbar.Save" = "Kaydet (Cmd+S)";
 "Toolbar.ExpandAll" = "Tümünü genişlet";
 "Toolbar.CollapseAll" = "Tümünü daralt";
-"Toolbar.SortAlphabetical" = "Alfabetik sırala (önce bağlantılar, sonra klasörler)";
 "Toolbar.EditSelected" = "Kenar çubuğunda seçili bağlantının tüm özelliklerini düzenle";
 "QuickConnect.Title" = "Hızlı bağlantı";
 "QuickConnect.Placeholder" = "Hızlı bağlantı: sunucu[:port]";

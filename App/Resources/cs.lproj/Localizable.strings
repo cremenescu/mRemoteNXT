@@ -7,7 +7,6 @@
 "Toolbar.Save" = "Uložit (Cmd+S)";
 "Toolbar.ExpandAll" = "Rozbalit vše";
 "Toolbar.CollapseAll" = "Sbalit vše";
-"Toolbar.SortAlphabetical" = "Seřadit abecedně (připojení, pak složky)";
 "Toolbar.EditSelected" = "Upravit všechny vlastnosti připojení vybraného v postranním panelu";
 "QuickConnect.Title" = "Rychlé připojení";
 "QuickConnect.Placeholder" = "Rychlé připojení: server[:port]";

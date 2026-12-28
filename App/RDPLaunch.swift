@@ -92,7 +92,7 @@ enum RDPLaunch {
     /// A sheet on the window the connection opens in, not an app-modal runModal(). While an
     /// app-modal loop runs, SwiftUI cannot hand a further .rdp file or rdp:// link to an
     /// open window, so it makes a new one for it; that window finds its file already open
-    /// and closes itself again, and a window with the shared "main" toolbar appearing and
+    /// and closes itself again, and a window with the shared toolbar appearing and
     /// vanishing inside the modal loop throws NSToolbar's index-out-of-range exception and
     /// takes the app down. With a sheet the app is not in a modal session, the next open
     /// goes to the existing window, and AppKit queues its sheet behind this one.
