@@ -585,8 +585,14 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
             keysym = k
         }
         // A press still held (key repeat) is sent again, as keyboards do.
-        pressedKeys[e.keyCode] = keysym
         client?.key(keysym, down: true)
+        // While Command is held, AppKit tells of no key that it was let go of: it would stay
+        // down on the server.
+        if flags.contains(.command) {
+            client?.key(keysym, down: false)
+        } else {
+            pressedKeys[e.keyCode] = keysym
+        }
     }
 
     override func resignFirstResponder() -> Bool {
