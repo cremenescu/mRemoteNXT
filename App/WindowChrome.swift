@@ -7,8 +7,8 @@ import AppKit
 
 /// Where a window first meets its model: the only place in the SwiftUI tree that can see
 /// the NSWindow, so it registers the pair with WindowRegistry. What SwiftUI has no word for is
-/// told to the window here too: its toolbar, and that something is not saved yet, which macOS
-/// shows as a dot in the red button.
+/// told to the window here too: its toolbar, how big it is the first time, and that something is
+/// not saved yet, which macOS shows as a dot in the red button.
 ///
 /// The title bar itself is set with navigationTitle/Subtitle/Document in ContentView.
 /// Writing it onto the NSWindow from here as well raced with SwiftUI and lost.
@@ -22,13 +22,30 @@ struct WindowChrome: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let v = ArrivalView(frame: .zero)
         // At once, so that the window is never seen without its toolbar.
-        v.onArrival = { [toolbar = context.coordinator] in toolbar.install(in: $0) }
+        v.onArrival = { [toolbar = context.coordinator] window in
+            toolbar.install(in: window)
+            Self.setFirstSize(of: window)
+        }
         DispatchQueue.main.async { apply(from: v) }
         return v
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async { apply(from: nsView) }
+    }
+
+    /// The size of a new window: wide enough for the whole toolbar, or as much of that as the
+    /// screen has room for. The window is not placed yet: SwiftUI centres it next, or gives it the
+    /// size and the place that macOS remembers. The scene's defaultSize would show the window
+    /// first and fill it after, with its toolbar arriving in plain sight.
+    private static func setFirstSize(of window: NSWindow) {
+        guard !window.isVisible, window.frameAutosaveName.isEmpty,
+              let room = (NSScreen.main ?? window.screen)?.visibleFrame.size else { return }
+        // Never below what it has now, the least its content needs.
+        window.setFrame(NSRect(x: window.frame.minX, y: window.frame.minY,
+                               width: max(window.frame.width, min(1440, room.width)),
+                               height: max(window.frame.height, min(900, room.height))),
+                        display: false)
     }
 
     private func apply(from view: NSView) {

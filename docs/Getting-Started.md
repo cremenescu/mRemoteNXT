@@ -53,7 +53,7 @@ The icons stand beside the list, before the name of the file. One with nothing t
 - **Connection info** shows what the session in front negotiated. RDP.
 - **New folder**, **Expand all** and **Collapse all** are for the list.
 
-All of it fits in a window about 1270 points wide; with a wider list, the window has to be wider too. In a narrower one the icons at the end move to the **»** menu first. Below about 1150 points Quick connect is not shown, and whatever else does not fit moves to **»** as well.
+All of it fits in a window about 1270 points wide; with a wider list, the window has to be wider too. A new window is 1440 × 900, or as much of that as the screen has room for. In a narrower one the icons at the end move to the **»** menu first. Below about 1150 points Quick connect is not shown, and whatever else does not fit moves to **»** as well.
 
 **View › Customize Toolbar…** moves the icons, takes them out and puts them back. Two of them, Reconnect and Copy password, are not in the toolbar at first. An icon can also stand above the list or, after a **Flexible Space** from the same sheet, at the right end of the toolbar. In both places New folder, Expand all and Collapse all are hidden together with the list.
 
