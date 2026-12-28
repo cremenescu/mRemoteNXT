@@ -754,11 +754,8 @@ struct TerminalContainer: NSViewRepresentable {
             // itself once ssh asks for it — see armPasswordPrompt. sshpass used to do that
             // job from the outside and had to be installed separately; there is no reason to
             // shell out to a second process for a prompt this app can already see.
-            let sshArgs = ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs() + [
-                "-o", "UserKnownHostsFile=\(appKnownHostsPath())",
-                "-o", "StrictHostKeyChecking=accept-new",
-                target,
-            ]
+            let sshArgs = ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
+                + knownHostsArgs() + [target]
             // A Quick Connect typed without a user: ask for one, as PuTTY does. Left to
             // itself ssh would log on as this Mac's account (or ~/.ssh/config's User),
             // which looks as if the app had filled it in. The answer goes to ssh as -l,
@@ -778,12 +775,9 @@ struct TerminalContainer: NSViewRepresentable {
             return Launch(executable: telnet.path, args: [host, "\(port)"])
         case .sftp:
             return Launch(executable: "/usr/bin/sftp",
-                           args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs() + [
-                // SFTP spells the port with an uppercase -P, but reads -J the same way.
-                "-o", "UserKnownHostsFile=\(appKnownHostsPath())",
-                "-o", "StrictHostKeyChecking=accept-new",
-                target,
-            ])
+                          // SFTP spells the port with an uppercase -P, but reads -J the same way.
+                          args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
+                            + knownHostsArgs() + [target])
         case .externalTool:
             // %Password% expanded to $MRNG_PASSWORD upstream in AppModel.substituteMacros;
             // the value travels in the environment so it stays out of the command line.
@@ -846,7 +840,9 @@ struct TerminalContainer: NSViewRepresentable {
 
     /// App-specific known_hosts (separate from ~/.ssh/known_hosts), so we don't
     /// collide with old system entries and we can auto-accept on first connect.
-    static func appKnownHostsPath() -> String {
-        AppSupport.directory.appendingPathComponent("known_hosts").path
+    private static func knownHostsArgs() -> [String] {
+        let file = AppSupport.directory.appendingPathComponent("known_hosts")
+        KnownHosts.bringKeys(to: file)
+        return KnownHosts.options(file)
     }
 }
