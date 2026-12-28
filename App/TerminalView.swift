@@ -129,51 +129,40 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
     // fabricate. Doing it here removes the external dependency, and keeps the password out
     // of another process entirely.
 
-    /// One password still owed, and the machine it belongs to.
-    private struct PendingAnswer {
-        /// Host as ssh will name it in the prompt; "" when there is nothing to match on.
-        let host: String
-        let password: String
-    }
-
-    /// Passwords still owed, in the order ssh will ask for them: the jump hosts as it dials
-    /// them, then the target.
-    private var pendingAnswers: [PendingAnswer] = []
+    /// Passwords still owed, under the number SSHPrompt gives their machine: 0 is the target,
+    /// 1 the jump host in front of it, 2 the one before that.
+    private var pendingAnswers: [Int: String] = [:]
     /// After this, stop watching. Authentication is the first thing that happens; anything
     /// asking for a password later in the session is somebody else's business.
     private var promptDeadline: Date?
     /// Tail of what the remote has written, kept short — only the end of it can be a prompt.
     private var recentOutput = ""
-    /// Hosts already answered, so a re-prompt is recognised as one.
-    private var answeredHosts: [String] = []
 
     /// Arm the answers for one connection attempt. Called at spawn.
     ///
-    /// Entries without a password are dropped rather than kept as placeholders: a hop that
-    /// authenticates by key never prompts at all, and a queue holding its empty slot would
-    /// answer the next machine's prompt with nothing and burn one of its three attempts.
-    func armPasswordPrompts(_ answers: [(host: String, password: String)]) {
+    /// `passwords` has one for every machine, in the order ssh logs on to them: the jump hosts,
+    /// then the target. A machine with none saved keeps its place with an empty one.
+    func armPasswordPrompts(_ passwords: [String]) {
         recentOutput = ""
-        answeredHosts = []
-        pendingAnswers = answers
-            .filter { !$0.password.isEmpty }
-            .map { PendingAnswer(host: $0.host, password: $0.password) }
+        pendingAnswers = [:]
+        for (machine, password) in passwords.reversed().enumerated() where !password.isEmpty {
+            pendingAnswers[machine] = password
+        }
         guard !pendingAnswers.isEmpty else { return }
         promptDeadline = Date().addingTimeInterval(15)
     }
 
-    /// Stop watching, for good. Called once the queue empties, on the first key the user
-    /// types, and whenever a prompt cannot be attributed to a machine with confidence.
+    /// Stop watching, for good. Called on the first key the user types, and when nothing has
+    /// asked for fifteen seconds.
     ///
     /// The keystroke is the guard sshpass cannot have: once you have touched the keyboard,
     /// either you are at a shell or you are answering the prompt yourself, and in both cases
     /// nothing later in this session should be answered for you. It is what keeps a `sudo`
     /// run seconds after connecting from being handed the connection's password.
     func disarmPasswordPrompt() {
-        pendingAnswers = []
+        pendingAnswers = [:]
         promptDeadline = nil
         recentOutput = ""
-        answeredHosts = []
     }
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
@@ -281,7 +270,10 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
         recentOutput += String(decoding: slice, as: UTF8.self)
         if recentOutput.count > 300 { recentOutput = String(recentOutput.suffix(300)) }
 
+        // ssh starts its prompt on a line of its own. What stands above it is no part of it: a
+        // banner about passwords, over a prompt for a code, is not a question for one.
         let tail = recentOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: \.isNewline).last ?? ""
         // A passphrase unlocks a private key and is not this password; answering it with the
         // account's password would hand it to the wrong prompt entirely.
         guard !tail.lowercased().contains("passphrase") else { return }
@@ -289,36 +281,18 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
         // rather than a sentence mentioning one.
         guard tail.contains("assword"), tail.hasSuffix(":") else { return }
 
-        // A wrong password makes ssh ask the same machine again. Answering that from the
-        // queue would hand one server's password to a server it does not belong to, so a
-        // prompt naming a machine already answered ends the watching instead.
-        if answeredHosts.contains(where: { tail.contains($0) }) { disarmPasswordPrompt(); return }
-
-        // OpenSSH writes "user@host's password:", so the prompt normally names the machine
-        // it is for. Going by that beats going in order: a hop that turned out to have a key
-        // never prompts, and strict order would then give its password to the next machine
-        // down the chain. A server printing a bare "Password:" leaves nothing to match on,
-        // and is answered only when the whole attempt owes exactly one password and has not
-        // spent it — a direct connection, where there is no other machine it could be.
-        let index: Int
-        if let matched = pendingAnswers.firstIndex(where: { !$0.host.isEmpty && tail.contains($0.host) }) {
-            index = matched
-        } else if answeredHosts.isEmpty && pendingAnswers.count == 1 {
-            index = 0
-        } else {
-            disarmPasswordPrompt()
-            return
-        }
-
-        let answer = pendingAnswers[index]
-        // Everything before the match is a hop ssh got past without asking.
-        pendingAnswers.removeFirst(index + 1)
-        if !answer.host.isEmpty { answeredHosts.append(answer.host) }
+        // A password goes only to the machine it was saved for, and which one is asking is not
+        // read from the prompt (see SSHPrompt). A machine with none saved is left for the user
+        // to answer, and so is one that asks again, because the password was wrong.
+        guard let machine = SSHPrompt.machineAsking(under: process.shellPid),
+              let password = pendingAnswers[machine] else { return }
+        // The machines before this one are behind: ssh got past them, asking or not.
+        pendingAnswers = pendingAnswers.filter { $0.key < machine }
         recentOutput = ""
         // Each machine in the chain gets its own fifteen seconds; a slow bastion must not
         // eat the budget the target still needs.
         promptDeadline = pendingAnswers.isEmpty ? nil : Date().addingTimeInterval(15)
-        send(txt: answer.password + "\r")
+        send(txt: password + "\r")
     }
 
     override init(frame: CGRect) {
@@ -689,9 +663,7 @@ struct TerminalContainer: NSViewRepresentable {
         term.watchForConnection(of: session)
         // Arm before the process starts: ssh can ask for the password within milliseconds.
         if session.kind == .ssh || session.kind == .sftp {
-            term.armPasswordPrompts(
-                session.hops.map { (host: $0.host, password: $0.password) }
-                    + [(host: session.node.hostname, password: session.password)])
+            term.armPasswordPrompts(session.hops.map(\.password) + [session.password])
         }
         let launch = Self.command(for: session)
         term.startProcess(executable: launch.executable, args: launch.args,

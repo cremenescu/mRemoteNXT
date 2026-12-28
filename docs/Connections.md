@@ -41,7 +41,7 @@ This is mRemoteNG's inheritance, read and written in the same attributes, so a f
 
 ## Jump hosts
 
-An SSH connection can go through another SSH connection in the same file. Under **Connection**, pick it as **Jump host**; the editor shows the route. The app runs `ssh -J` through it. A jump host whose [1Password item](Credentials.md#1password) is an SSH key signs in with that key.
+An SSH connection can go through another SSH connection in the same file. Under **Connection**, pick it as **Jump host**; the editor shows the route. The app runs `ssh -J` through it. A jump host whose [1Password item](Credentials.md#1password) is an SSH key signs in with that key. A password is typed only for the machine it was saved for; a jump host with none saved asks for it in the tab.
 
 If the jump host is later removed from the file, the connection is made directly and the editor says so.
 
