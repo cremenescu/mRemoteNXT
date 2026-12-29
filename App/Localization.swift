@@ -68,6 +68,8 @@ final class LanguageManager: ObservableObject, Observable {
     @Published var choice: Choice {
         didSet {
             UserDefaults.standard.set(choice.rawValue, forKey: "languageChoice")
+            // Or the language picked before is read back as the system's.
+            if choice == .auto { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
             applyChoice()
         }
     }
