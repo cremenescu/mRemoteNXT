@@ -120,6 +120,9 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     }
     /// Set once the session is closed: an answer about its server arriving after that is ignored.
     private var stopped = false
+    /// "Connect Once" was the answer. A server that hung up while it waited for it is connected to
+    /// again, and the same answer holds.
+    private var allowedOnce = false
     /// The question about the server on screen, so a closed session can take it down.
     private weak var serverAlert: NSAlert?
 
@@ -260,6 +263,8 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         case .logOn:
             if verified { servers.remember(key, verified: true) }
             reply(true)
+        case .askNew where allowedOnce:
+            reply(true)
         case .askNew:
             askAboutServer(client.host, key: key, changed: false, reply: reply)
         case .askChanged:
@@ -274,12 +279,13 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
                                 reply: @escaping (Bool) -> Void) {
         let alert = NSAlert()
         if changed {
-            // The dangerous case. Not going on is the default button (Return).
+            // The dangerous case: Return does not go on either.
             alert.alertStyle = .critical
             alert.messageText = String(format: t("VNC.Trust.ChangedTitle"), host, session.node.name)
             alert.informativeText = t("VNC.Trust.ChangedBody")
             alert.addButton(withTitle: t("Cert.Cancel"))
             alert.addButton(withTitle: t("VNC.Trust.ConnectAnyway"))
+            alert.cancelWithFirstButton()
         } else {
             alert.alertStyle = .warning
             alert.messageText = String(format: t("VNC.Trust.NewTitle"), host, session.node.name)
@@ -297,6 +303,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
                 VNCServerTrust.KnownServers.shared.remember(key, verified: false)
                 reply(true)
             case (.alertSecondButtonReturn, false):
+                self.allowedOnce = true
                 reply(true)
             default:
                 reply(false)
@@ -826,5 +833,19 @@ struct VNCContainer: NSViewRepresentable {
 
     static func dismantleNSView(_ host: SessionHostView<VNCNSView>, coordinator: ()) {
         host.content.stop()
+    }
+}
+
+private extension NSAlert {
+    /// Has Return and Escape both press the first button. By itself it answers to one of them, and
+    /// the language decides to which: a button called "Cancel" gets Escape in place of Return.
+    func cancelWithFirstButton() {
+        buttons[0].keyEquivalent = "\r"
+        let escape = NSButton(title: "", target: buttons[0], action: #selector(NSButton.performClick(_:)))
+        escape.keyEquivalent = "\u{1b}"
+        escape.frame = .zero
+        escape.refusesFirstResponder = true
+        escape.setAccessibilityElement(false)
+        window.contentView?.addSubview(escape)
     }
 }

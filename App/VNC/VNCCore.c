@@ -234,7 +234,8 @@ static char *latin1_to_utf8(const char *in, int len) {
 // MARK: - LibVNCClient callbacks (connection thread)
 
 /// Whether the server hung up. Once it is the client's turn to log on it only waits, so there
-/// is nothing to read from it but the end, or the alert TLS says goodbye with.
+/// is nothing to read from it but the end, or the alert TLS says goodbye with: a record of its
+/// own kind up to TLS 1.2, the newest that goes without a certificate.
 static bool server_left(rfbClient *cl) {
     uint8_t first;
     ssize_t n = recv(cl->sock, &first, 1, MSG_PEEK | MSG_DONTWAIT);
@@ -521,10 +522,30 @@ static void deliver_image(VNCCore *c) {
     c->cb.onImage(c->ctx, pixels, c->width, c->height, c->width * 4);
 }
 
+/// Closes the connection and gives back what it held.
+static void close_connection(VNCCore *c) {
+    pthread_mutex_lock(&c->lock);
+    c->sock = -1;
+    c->connected = false;
+    pthread_mutex_unlock(&c->lock);
+    rfbClient *cl = c->client;
+    c->client = NULL;
+    if (cl) {
+        uint8_t *framebuffer = cl->frameBuffer;
+        rfbClientCleanup(cl);  // closes the socket; the framebuffer is ours to free
+        free(framebuffer);
+    }
+    free(c->display);
+    c->display = NULL;
+}
+
 static void *connection_main(void *arg) {
     VNCCore *c = arg;
     const char *reason = NULL;
     char error[512] = "";
+    bool again = false;
+
+connect:
     clear_messages();
 
     rfbClient *cl = c->eightBit ? rfbGetClient(8, 1, 1) : rfbGetClient(8, 3, 4);
@@ -601,6 +622,15 @@ static void *connection_main(void *arg) {
     c->serverIsMac = peek_is_apple(c, cl->sock);
     clear_messages();
     if (!InitialiseRFBConnection(cl)) {
+        // A server waits only so long for a logon (UltraVNC up to 1.6 for 30 seconds), and the
+        // user may take longer to answer. After a yes the connection is made again, once.
+        if (c->serverLeft && !again && !is_stopping(c)) {
+            vnc_log("Connecting again");
+            c->serverLeft = false;
+            again = true;
+            close_connection(c);
+            goto connect;
+        }
         reason = handshake_reason(c, cl);
         // LibVNCClient clears OpenSSL's errors before it returns. After a failed TLS handshake
         // the one line of its log worth showing is the certificate check's verdict; any other
@@ -679,18 +709,7 @@ static void *connection_main(void *arg) {
 
 done:;
     bool byUser = is_stopping(c);
-    pthread_mutex_lock(&c->lock);
-    c->sock = -1;
-    c->connected = false;
-    pthread_mutex_unlock(&c->lock);
-    if (cl) {
-        uint8_t *framebuffer = cl->frameBuffer;
-        rfbClientCleanup(cl);  // closes the socket; the framebuffer is ours to free
-        free(framebuffer);
-    }
-    c->client = NULL;
-    free(c->display);
-    c->display = NULL;
+    close_connection(c);
 
     // Nothing of the core may be touched once this is called: the caller frees it.
     void (*onDisconnected)(void *, const char *, const char *) = c->cb.onDisconnected;

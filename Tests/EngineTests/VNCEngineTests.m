@@ -50,7 +50,7 @@ typedef NS_ENUM(int, LogonReply) {
     int ended;
     NSString *error;
     NSString *reasonKey;
-    LogonReply reply;            // set before the connection starts, like `core`
+    LogonReply reply;            // set before the connection starts, like `core`, or while it waits
     VNCCore *core;
     int asked;
     BOOL askedVerified, askedPasswordSent;
@@ -138,8 +138,9 @@ static void vnc_logon(void *ctx, bool verified, bool passwordSent) {
         e->asked++;
         e->askedVerified = verified;
         e->askedPasswordSent = passwordSent;
+        LogonReply reply = e->reply;
         [e->lock unlock];
-        if (e->reply != REPLY_LATER) vnccore_answer_logon(e->core, e->reply == REPLY_YES);
+        if (reply != REPLY_LATER) vnccore_answer_logon(e->core, reply == REPLY_YES);
     }
 }
 
@@ -1107,27 +1108,106 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
 - (void)testClosingWhileTheQuestionWaits { [self closeDuringTheQuestionAnswering:NO]; }
 - (void)testAnAnswerThatComesAfterClosing { [self closeDuringTheQuestionAnswering:YES]; }
 
-/// The answer may take longer than the server waits for its client.
-- (void)hangUpDuringTheQuestionOf:(uint8_t)type kind:(uint32_t)kind {
+/// The answer may take longer than the server waits for its client. After a yes the connection is
+/// made again, and the account goes to it.
+- (void)testAYesThatComesTooLateConnectsAgain {
+    dispatch_semaphore_t left = dispatch_semaphore_create(0);
+    __block NSString *user, *password;
     [self serve:^(FakeVNC *s) {
-        if (ask_for_logon(s, type, kind)) fakevnc_close_client(s);
+        if (!ask_for_logon(s, VENCRYPT, TLS_PLAIN)) return;
+        fakevnc_close_client(s);
+        dispatch_semaphore_signal(left);
+        NSString *u = nil, *p = nil;
+        if (!fakevnc_next_client(s, 10) || !ask_for_logon(s, VENCRYPT, TLS_PLAIN) ||
+            !plain_read_account(s, &u, &p)) return;
+        user = u;
+        password = p;
+        if (!fakevnc_security_result(s, true, NULL) || !fakevnc_init(s, 32, 32, "Late", NULL)) return;
+        fakevnc_wait_for_close(s, 30);
     }];
     _events->reply = REPLY_LATER;
     [self connect:^(VNCCoreConfig *cfg) {
         cfg->username = "tester";
         cfg->password = "pa55word";
     }];
+    XCTAssertEqual(take(left, 10), 0);
     XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked > 0; } seconds:10]);
-    XCTAssertTrue(fakevnc_wait(_server, 10));
-    XCTAssertFalse([self waitForEnd:0.2], @"the question stays");
+    XCTAssertFalse([self waitForEnd:0.3], @"the question stays");
+    _events->reply = REPLY_YES;   // the connection made again is asked about too
     vnccore_answer_logon(_core, true);
+    XCTAssertTrue([self waitForConnected], @"%@ (%@)", _events->reasonKey, _events->error);
+    XCTAssertEqual(_events->asked, 2);
+    [self closeCleanly];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqualObjects(user, @"tester");
+    XCTAssertEqualObjects(password, @"pa55word");
+}
+
+/// Once more, not for as long as the server hangs up.
+- (void)hangUpTwiceDuringTheQuestionOf:(uint8_t)type kind:(uint32_t)kind {
+    __block bool third = true;
+    [self serve:^(FakeVNC *s) {
+        if (!ask_for_logon(s, type, kind)) return;
+        fakevnc_close_client(s);
+        if (!fakevnc_next_client(s, 10) || !ask_for_logon(s, type, kind)) return;
+        fakevnc_close_client(s);
+        third = fakevnc_next_client(s, 1);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    for (int n = 1; n <= 2; n++) {
+        XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked == n; } seconds:10]);
+        XCTAssertFalse([self waitForEnd:0.3], @"the question stays");
+        vnccore_answer_logon(_core, true);
+    }
     [self expectEnd:@"VNC.Reason.ConnectionLost" errorContaining:nil];
     XCTAssertNil(_events->error);
     XCTAssertEqual(_events->connected, 0);
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertFalse(third);
 }
 
-- (void)testAMacThatHangsUpDuringTheQuestion { [self hangUpDuringTheQuestionOf:APPLE kind:0]; }
-- (void)testAServerThatEndsTLSDuringTheQuestion { [self hangUpDuringTheQuestionOf:VENCRYPT kind:TLS_PLAIN]; }
+- (void)testAMacThatHangsUpDuringTheQuestionTwice { [self hangUpTwiceDuringTheQuestionOf:APPLE kind:0]; }
+- (void)testAServerThatEndsTLSDuringTheQuestionTwice {
+    [self hangUpTwiceDuringTheQuestionOf:VENCRYPT kind:TLS_PLAIN];
+}
+
+/// Without a yes there is nothing to connect again for.
+- (void)hangUpDuringTheQuestionThen:(void (^)(void))answer {
+    dispatch_semaphore_t left = dispatch_semaphore_create(0);
+    __block bool second = true;
+    [self serve:^(FakeVNC *s) {
+        if (!ask_for_logon(s, APPLE, 0)) return;
+        fakevnc_close_client(s);
+        dispatch_semaphore_signal(left);
+        second = fakevnc_next_client(s, 1);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertEqual(take(left, 10), 0);
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked > 0; } seconds:10]);
+    answer();
+    XCTAssertTrue([self waitForEnd:5]);
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertFalse(second);
+    XCTAssertEqual(_events->asked, 1);
+}
+
+- (void)testANoThatComesTooLateEndsTheConnection {
+    [self hangUpDuringTheQuestionThen:^{ vnccore_answer_logon(self->_core, false); }];
+    XCTAssertEqualObjects(_events->reasonKey, @"VNC.Reason.NotTrusted");
+}
+
+- (void)testClosingATabWhoseServerHasHungUp {
+    [self hangUpDuringTheQuestionThen:^{ vnccore_stop(self->_core); }];
+    XCTAssertNil(_events->reasonKey);
+}
 
 /// Without anyone to ask, the password goes only to a server that has proved who it is.
 - (void)testWithNobodyToAskAnUnknownServerGetsNothing {

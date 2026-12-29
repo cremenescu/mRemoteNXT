@@ -49,24 +49,35 @@ static uint64_t now_ms(void) {
     return (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
 }
 
+/// Waits for a client, which becomes the one served. false = none came in time.
+static bool accept_client(FakeVNC *s, int timeoutMs) {
+    struct pollfd p[2] = { { .fd = s->listener, .events = POLLIN }, { .fd = s->wake[0], .events = POLLIN } };
+    if (poll(p, 2, timeoutMs) <= 0 || !(p[0].revents & POLLIN) || atomic_load(&s->stopping)) return false;
+    int c = accept(s->listener, NULL, NULL);
+    if (c < 0) return false;
+    int one = 1;
+    setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+    setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    atomic_store(&s->client, c);
+    // fakevnc_free stores `stopping` before it reads `client`, this thread the other way
+    // round: one of the two sees the other's write, so a client accepted while the server is
+    // being freed is either hung up on there or never served here.
+    return !atomic_load(&s->stopping);
+}
+
 static void *server_main(void *arg) {
     FakeVNC *s = arg;
-    struct pollfd p[2] = { { .fd = s->listener, .events = POLLIN }, { .fd = s->wake[0], .events = POLLIN } };
-    if (poll(p, 2, ACCEPT_TIMEOUT_MS) > 0 && (p[0].revents & POLLIN) && !atomic_load(&s->stopping)) {
-        int c = accept(s->listener, NULL, NULL);
-        if (c >= 0) {
-            int one = 1;
-            setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
-            setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-            atomic_store(&s->client, c);
-            // fakevnc_free stores `stopping` before it reads `client`, this thread the other
-            // way round: one of the two sees the other's write, so a client accepted while
-            // the server is being freed is either hung up on there or never served here.
-            if (!atomic_load(&s->stopping)) s->scenario(s, s->ctx);
-        }
-    }
+    if (accept_client(s, ACCEPT_TIMEOUT_MS)) s->scenario(s, s->ctx);
     atomic_store(&s->finished, true);
     return NULL;
+}
+
+bool fakevnc_next_client(FakeVNC *s, double seconds) {
+    SSL_free(s->tls);
+    s->tls = NULL;
+    int c = atomic_exchange(&s->client, -1);
+    if (c >= 0) close(c);
+    return accept_client(s, (int)(seconds * 1000));
 }
 
 FakeVNC *fakevnc_start(FakeVNCScenario scenario, void *ctx) {
@@ -120,7 +131,7 @@ void fakevnc_free(FakeVNC *s) {
     pthread_join(s->thread, NULL);
     SSL_free(s->tls);
     close(s->listener);
-    if (c >= 0 || (c = atomic_load(&s->client)) >= 0) close(c);
+    if ((c = atomic_load(&s->client)) >= 0) close(c);  // the last one it had, now that the thread is gone
     close(s->wake[0]);
     close(s->wake[1]);
     free(s);

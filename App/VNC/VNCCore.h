@@ -42,6 +42,7 @@ typedef struct {
     /// trustAnchorsFile. passwordSent: this logon hands the server the password itself; the
     /// classic VNC one only an answer worked out from it. NULL = as if refused for a server
     /// that is not verified and would get the password, allowed for any other.
+    /// A server that hung up before a yes is connected to once more, and asked about again.
     void (*onLogon)(void *ctx, bool verified, bool passwordSent);
 } VNCCoreCallbacks;
 

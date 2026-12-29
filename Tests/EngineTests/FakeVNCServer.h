@@ -40,6 +40,8 @@ bool fakevnc_recv(FakeVNC *s, void *bytes, size_t n);
 long fakevnc_wait_for_close(FakeVNC *s, double seconds);
 /// Hangs up on the client; over TLS, with TLS's own goodbye first.
 void fakevnc_close_client(FakeVNC *s);
+/// Done with this client: waits for another one. false = none connected within `seconds`.
+bool fakevnc_next_client(FakeVNC *s, double seconds);
 
 /// Sends the server's 12-byte version string and reads the client's.
 bool fakevnc_version(FakeVNC *s, const char *serverVersion, char clientVersion[13]);
