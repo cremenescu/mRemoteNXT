@@ -775,7 +775,7 @@ struct TerminalContainer: NSViewRepresentable {
             guard let telnet = Executables.telnet() else {
                 return Launch(executable: "/bin/echo", args: [t("Telnet.NotFound")])
             }
-            return Launch(executable: telnet.path, args: [host, "\(port)"])
+            return Launch(executable: telnet.path, args: Executables.telnetArguments(host: host, port: port))
         case .sftp:
             return Launch(executable: "/usr/bin/sftp",
                            args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs() + [
