@@ -82,7 +82,7 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
     /// Looks like a pull-down, opens a menu of its own (showPickerMenu): a pop-up opens with
     /// the chosen item over the button, so near the top of the screen it had to be scrolled
     /// up, and a pull-down's own menu shows no pictures and connects nothing.
-    private let picker = ProtocolButton(frame: .zero, pullsDown: true)
+    private let picker = OwnMenuButton(frame: .zero, pullsDown: true)
     private var currentProtocol = QuickConnectHistory.lastProtocol
     private var history: [QuickConnectHistoryEntry] = QuickConnectHistory.entries
     /// The port the last choice of a protocol wrote into the field, while it is still there.
@@ -300,8 +300,9 @@ final class QuickConnectControl: NSStackView, NSComboBoxDataSource, NSComboBoxDe
     }
 }
 
-/// The protocol button: drawn as a pull-down, but a click opens the menu its owner builds.
-final class ProtocolButton: NSPopUpButton {
+/// Drawn as a pull-down or a pop-up, but a click opens what its owner puts under it: the menu of
+/// protocols here, the list of jump hosts in the editor.
+final class OwnMenuButton: NSPopUpButton {
     var onPress: (() -> Void)?
 
     override func mouseDown(with event: NSEvent) {
@@ -315,5 +316,13 @@ final class ProtocolButton: NSPopUpButton {
     override func performClick(_ sender: Any?) {
         guard let onPress else { return super.performClick(sender) }
         onPress()
+    }
+
+    /// The arrows too: they would open the menu it has as a pop-up, with only its title in it.
+    override func keyDown(with event: NSEvent) {
+        switch event.specialKey {
+        case .upArrow?, .downArrow?: performClick(nil)
+        default: super.keyDown(with: event)
+        }
     }
 }

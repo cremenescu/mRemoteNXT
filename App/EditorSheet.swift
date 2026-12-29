@@ -271,15 +271,7 @@ struct EditorSheet: View {
         if !node.isContainer && isSSH(node) {
             Section {
                 plainRow(t("Editor.Field.JumpHost"), notes: [jumpHint(node)]) {
-                    Picker("", selection: jumpBinding(node)) {
-                        Text(t("Editor.JumpHost.Direct")).tag("")
-                        ForEach(jumpCandidates(for: node), id: \.id) { candidate in
-                            Text(jumpCandidateLabel(candidate)).tag(candidate.id)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .fixedSize()
+                    JumpHostPicker(node: node).layoutPriority(1)
                 }
             } header: {
                 Text(t("Editor.Route"))
@@ -719,37 +711,6 @@ struct EditorSheet: View {
     /// A folder can hold any of them.
     private func hasDomain(_ node: MRNGNode) -> Bool {
         node.isContainer || ["RDP", "VNC", "IntApp"].contains(node.protocolType)
-    }
-
-    /// Connections offered as this one's jump host: every ssh connection in the file except
-    /// itself, and except any that would already have to be reached through it — choosing
-    /// one of those closes a loop, and a loop has no first machine to dial.
-    private func jumpCandidates(for node: MRNGNode) -> [MRNGNode] {
-        guard let doc = model.doc else { return [] }
-        return doc.allNodes()
-            .filter { !$0.isContainer && isSSH($0) && $0 !== node }
-            .filter { candidate in
-                !candidate.jumpChain(resolve: { model.node(byID: $0) }).contains { $0 === node }
-            }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    /// Name plus host: two bastions are often named alike, and the address is what tells
-    /// them apart.
-    private func jumpCandidateLabel(_ node: MRNGNode) -> String {
-        node.hostname.isEmpty ? node.name : "\(node.name) — \(node.hostname)"
-    }
-
-    private func jumpBinding(_ node: MRNGNode) -> Binding<String> {
-        Binding(
-            get: { node.jumpConnectionID },
-            set: { value in
-                // Cleared means the attribute goes away rather than being written empty, so
-                // a file that never used a jump host still saves exactly as it loaded.
-                if value.isEmpty { node.attributes.removeValue(forKey: MRNGNode.jumpConnectionAttribute) }
-                else { node.attributes[MRNGNode.jumpConnectionAttribute] = value }
-                model.markDirty()
-            })
     }
 
     /// Spell the whole route out. A chain of two is easy to build and hard to picture, and
