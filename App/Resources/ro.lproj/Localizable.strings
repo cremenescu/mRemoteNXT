@@ -234,6 +234,10 @@
 "Editor.JumpHostNone" = "Se conecteaza direct la hostul de mai sus.";
 "Editor.JumpHostMissing" = "Saltul ales nu mai exista in fisier, asa ca se conecteaza direct.";
 "Editor.JumpHostChain" = "Traseu: %@";
+"Editor.JumpHost.Search" = "Cauta dupa nume, adresa sau folder";
+"Editor.JumpHost.Used" = "Folosite deja ca salt";
+"Editor.JumpHost.All" = "Toate conexiunile SSH";
+"Editor.JumpHost.NotFound" = "Nicio conexiune SSH nu se potriveste cu „%@”.";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Partajeaza folder (disk redirect)";
 "Editor.Field.RedirectSound" = "Sunet";

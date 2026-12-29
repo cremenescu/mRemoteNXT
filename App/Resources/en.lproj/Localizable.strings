@@ -241,6 +241,10 @@
 "Editor.JumpHostNone" = "Connects straight to the host above.";
 "Editor.JumpHostMissing" = "The chosen jump host is no longer in this file, so the connection is made directly.";
 "Editor.JumpHostChain" = "Route: %@";
+"Editor.JumpHost.Search" = "Search by name, address or folder";
+"Editor.JumpHost.Used" = "Used as jump hosts";
+"Editor.JumpHost.All" = "All SSH connections";
+"Editor.JumpHost.NotFound" = "No SSH connection matches “%@”.";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Share folder (disk redirect)";
 "Editor.Field.RedirectSound" = "Sound";
