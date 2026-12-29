@@ -31,4 +31,12 @@ public enum Executables {
     public static func telnet(path: String? = ProcessInfo.processInfo.environment["PATH"]) -> URL? {
         find("telnet", path: path, fixed: ["/usr/bin"] + homebrewDirectories)
     }
+
+    /// What telnet is given to reach `host` on `port`. The host comes from a file that may have
+    /// been written by anyone, so "--" goes in front of it and telnet reads no option past that
+    /// point. Without it a host such as "-n<path>" is telnet's -n, which empties that file to
+    /// write a trace into it, before connecting and whether or not the connection works.
+    public static func telnetArguments(host: String, port: Int) -> [String] {
+        ["--", host, "\(port)"]
+    }
 }

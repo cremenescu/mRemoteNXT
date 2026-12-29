@@ -22,6 +22,7 @@
 @property (nonatomic) BOOL eightBitColor;
 @property (nonatomic) BOOL windowsLogon;
 - (void)enqueueImage:(CGImageRef)image;
+- (void)answerLogon:(BOOL)allow;
 @end
 
 static void freeImageData(void *info, const void *data, size_t size) { free((void *)data); }
@@ -152,6 +153,18 @@ static void core_onClipboardText(void *ctx, const char *utf8) {
     });
 }
 
+// The connection's thread waits for the answer; closing the connection sets it free as well.
+static void core_onLogon(void *ctx, bool verified, bool passwordSent) {
+    VNCClient *self = (__bridge VNCClient *)ctx;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        void (^reply)(BOOL) = ^(BOOL allow) { [self answerLogon:allow]; };
+        if ([self.delegate respondsToSelector:@selector(vncClient:willLogOnVerified:passwordSent:reply:)])
+            [self.delegate vncClient:self willLogOnVerified:verified passwordSent:passwordSent reply:reply];
+        else
+            reply(verified || !passwordSent);
+    });
+}
+
 static void core_onDisconnected(void *ctx, const char *err, const char *reasonKey) {
     NSString *message = err ? [NSString stringWithUTF8String:err] : nil;
     NSString *reason = reasonKey ? [NSString stringWithUTF8String:reasonKey] : nil;
@@ -197,6 +210,7 @@ static void core_onDisconnected(void *ctx, const char *err, const char *reasonKe
         .onCursorShape = core_onCursorShape,
         .onClipboardText = core_onClipboardText,
         .onDisconnected = core_onDisconnected,
+        .onLogon = core_onLogon,
     };
     NSString *anchors = trustAnchorsFile();
     VNCCoreConfig config = {
@@ -226,6 +240,10 @@ static void core_onDisconnected(void *ctx, const char *err, const char *reasonKe
 - (void)stop {
     _stopping = YES;
     if (_core) vnccore_stop(_core);
+}
+
+- (void)answerLogon:(BOOL)allow {
+    if (_core) vnccore_answer_logon(_core, allow);
 }
 
 - (void)pointerAtX:(int)x y:(int)y buttons:(int)mask {

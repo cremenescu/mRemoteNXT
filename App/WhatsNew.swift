@@ -129,6 +129,8 @@ enum WhatsNewWindow {
                 .environmentObject(WhatsNewStore.shared))
         let w = NSWindow(contentViewController: hosting)
         w.title = t("WhatsNew.Title")
+        // From here on the view gives it, again for another language.
+        hosting.sceneBridgingOptions = .title
         w.setContentSize(NSSize(width: 620, height: 520))
         w.styleMask = [.titled, .closable, .resizable, .miniaturizable]
         w.center()
@@ -186,6 +188,7 @@ struct WhatsNewView: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .navigationTitle(t("WhatsNew.Title"))
         .id(lang.choice)
         .onAppear { store.load() }
     }

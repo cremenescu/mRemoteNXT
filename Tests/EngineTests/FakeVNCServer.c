@@ -10,9 +10,14 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -35,6 +40,7 @@ struct FakeVNC {
     FakeVNCScenario scenario;
     void *ctx;
     FakeVNCPixelFormat format;
+    SSL *tls;               // the scenario's own; NULL = the bytes go as they are
 };
 
 static uint64_t now_ms(void) {
@@ -43,24 +49,35 @@ static uint64_t now_ms(void) {
     return (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
 }
 
+/// Waits for a client, which becomes the one served. false = none came in time.
+static bool accept_client(FakeVNC *s, int timeoutMs) {
+    struct pollfd p[2] = { { .fd = s->listener, .events = POLLIN }, { .fd = s->wake[0], .events = POLLIN } };
+    if (poll(p, 2, timeoutMs) <= 0 || !(p[0].revents & POLLIN) || atomic_load(&s->stopping)) return false;
+    int c = accept(s->listener, NULL, NULL);
+    if (c < 0) return false;
+    int one = 1;
+    setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+    setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    atomic_store(&s->client, c);
+    // fakevnc_free stores `stopping` before it reads `client`, this thread the other way
+    // round: one of the two sees the other's write, so a client accepted while the server is
+    // being freed is either hung up on there or never served here.
+    return !atomic_load(&s->stopping);
+}
+
 static void *server_main(void *arg) {
     FakeVNC *s = arg;
-    struct pollfd p[2] = { { .fd = s->listener, .events = POLLIN }, { .fd = s->wake[0], .events = POLLIN } };
-    if (poll(p, 2, ACCEPT_TIMEOUT_MS) > 0 && (p[0].revents & POLLIN) && !atomic_load(&s->stopping)) {
-        int c = accept(s->listener, NULL, NULL);
-        if (c >= 0) {
-            int one = 1;
-            setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
-            setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-            atomic_store(&s->client, c);
-            // fakevnc_free stores `stopping` before it reads `client`, this thread the other
-            // way round: one of the two sees the other's write, so a client accepted while
-            // the server is being freed is either hung up on there or never served here.
-            if (!atomic_load(&s->stopping)) s->scenario(s, s->ctx);
-        }
-    }
+    if (accept_client(s, ACCEPT_TIMEOUT_MS)) s->scenario(s, s->ctx);
     atomic_store(&s->finished, true);
     return NULL;
+}
+
+bool fakevnc_next_client(FakeVNC *s, double seconds) {
+    SSL_free(s->tls);
+    s->tls = NULL;
+    int c = atomic_exchange(&s->client, -1);
+    if (c >= 0) close(c);
+    return accept_client(s, (int)(seconds * 1000));
 }
 
 FakeVNC *fakevnc_start(FakeVNCScenario scenario, void *ctx) {
@@ -112,8 +129,9 @@ void fakevnc_free(FakeVNC *s) {
     int c = atomic_load(&s->client);
     if (c >= 0) shutdown(c, SHUT_RDWR);
     pthread_join(s->thread, NULL);
+    SSL_free(s->tls);
     close(s->listener);
-    if (c >= 0 || (c = atomic_load(&s->client)) >= 0) close(c);
+    if ((c = atomic_load(&s->client)) >= 0) close(c);  // the last one it had, now that the thread is gone
     close(s->wake[0]);
     close(s->wake[1]);
     free(s);
@@ -121,7 +139,22 @@ void fakevnc_free(FakeVNC *s) {
 
 // MARK: - Bytes
 
+/// poll for something to read, with what TLS has read already counted as well.
+static int wait_readable(FakeVNC *s, int ms) {
+    if (s->tls && SSL_pending(s->tls) > 0) return 1;
+    struct pollfd p = { .fd = s->client, .events = POLLIN };
+    return poll(&p, 1, ms);
+}
+
+/// recv, through TLS once it is on.
+static ssize_t receive(FakeVNC *s, void *bytes, size_t n) {
+    if (!s->tls) return recv(s->client, bytes, n, 0);
+    int got = SSL_read(s->tls, bytes, (int)n);
+    return got > 0 ? got : 0;
+}
+
 bool fakevnc_send(FakeVNC *s, const void *bytes, size_t n) {
+    if (s->tls) return SSL_write(s->tls, bytes, (int)n) == (int)n;
     const uint8_t *p = bytes;
     while (n > 0) {
         ssize_t w = send(s->client, p, n, 0);
@@ -136,11 +169,10 @@ bool fakevnc_send(FakeVNC *s, const void *bytes, size_t n) {
 bool fakevnc_recv(FakeVNC *s, void *bytes, size_t n) {
     uint8_t *p = bytes;
     while (n > 0) {
-        struct pollfd pfd = { .fd = s->client, .events = POLLIN };
-        int r = poll(&pfd, 1, READ_TIMEOUT_MS);
+        int r = wait_readable(s, READ_TIMEOUT_MS);
         if (r < 0 && errno == EINTR) continue;
         if (r != 1) return false;
-        ssize_t got = recv(s->client, p, n, 0);
+        ssize_t got = receive(s, p, n);
         if (got < 0 && errno == EINTR) continue;
         if (got <= 0) return false;
         p += got;
@@ -156,11 +188,10 @@ long fakevnc_wait_for_close(FakeVNC *s, double seconds) {
     for (;;) {
         int64_t left = (int64_t)deadline - (int64_t)now_ms();
         if (left <= 0) return -1;
-        struct pollfd pfd = { .fd = s->client, .events = POLLIN };
-        int r = poll(&pfd, 1, (int)left);
+        int r = wait_readable(s, (int)left);
         if (r < 0 && errno == EINTR) continue;
         if (r == 0) return -1;
-        ssize_t got = recv(s->client, buf, sizeof buf, 0);
+        ssize_t got = receive(s, buf, sizeof buf);
         if (got < 0 && errno == EINTR) continue;
         if (got <= 0) return total;   // closed (or reset)
         total += got;
@@ -168,6 +199,7 @@ long fakevnc_wait_for_close(FakeVNC *s, double seconds) {
 }
 
 void fakevnc_close_client(FakeVNC *s) {
+    if (s->tls) SSL_shutdown(s->tls);
     shutdown(s->client, SHUT_RDWR);
 }
 
@@ -183,6 +215,78 @@ static bool recv_u16(FakeVNC *s, uint16_t *v) {
 static bool recv_u32(FakeVNC *s, uint32_t *v) {
     if (!fakevnc_recv(s, v, 4)) return false;
     *v = ntohl(*v);
+    return true;
+}
+
+// MARK: - TLS
+
+static bool make_certificate(X509 **certificate, EVP_PKEY **certificateKey) {
+    EVP_PKEY *key = EVP_EC_gen("P-256");
+    X509 *x = X509_new();
+    X509_NAME *name = X509_NAME_new();
+    X509_EXTENSION *address = X509V3_EXT_conf_nid(NULL, NULL, NID_subject_alt_name, "IP:127.0.0.1");
+    bool made = key && x && name && address && X509_set_version(x, 2) &&
+        ASN1_INTEGER_set(X509_get_serialNumber(x), 1) &&
+        X509_gmtime_adj(X509_getm_notBefore(x), -3600) &&
+        X509_gmtime_adj(X509_getm_notAfter(x), 24 * 3600) && X509_set_pubkey(x, key) &&
+        X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, (const unsigned char *)"Test server", -1, -1, 0) &&
+        X509_set_subject_name(x, name) && X509_set_issuer_name(x, name) && X509_add_ext(x, address, -1) &&
+        X509_sign(x, key, EVP_sha256()) > 0;
+    X509_EXTENSION_free(address);
+    X509_NAME_free(name);
+    if (!made) {
+        X509_free(x);
+        EVP_PKEY_free(key);
+        return false;
+    }
+    *certificate = x;
+    *certificateKey = key;
+    return true;
+}
+
+static pthread_once_t ownOnce = PTHREAD_ONCE_INIT;
+static X509 *ownCertificate;
+static EVP_PKEY *ownKey;
+
+static void make_own_certificate(void) { make_certificate(&ownCertificate, &ownKey); }
+
+bool fakevnc_write_certificate(const char *path, bool theirs) {
+    X509 *other = NULL;
+    EVP_PKEY *otherKey = NULL;
+    if (theirs) pthread_once(&ownOnce, make_own_certificate);
+    else make_certificate(&other, &otherKey);
+    X509 *certificate = theirs ? ownCertificate : other;
+    FILE *f = certificate ? fopen(path, "w") : NULL;
+    bool written = f && PEM_write_X509(f, certificate) == 1;
+    if (f && fclose(f) != 0) written = false;
+    X509_free(other);
+    EVP_PKEY_free(otherKey);
+    return written;
+}
+
+bool fakevnc_start_tls(FakeVNC *s, bool withCertificate) {
+    SSL_CTX *ctx = SSL_CTX_new(TLS_server_method());
+    if (!ctx) return false;
+    bool ready;
+    if (withCertificate) {
+        pthread_once(&ownOnce, make_own_certificate);
+        ready = ownCertificate && SSL_CTX_use_certificate(ctx, ownCertificate) == 1 &&
+                SSL_CTX_use_PrivateKey(ctx, ownKey) == 1;
+    } else {
+        // Nobody proves who they are: only TLS up to 1.2 can do that.
+        ready = SSL_CTX_set_max_proto_version(ctx, TLS1_2_VERSION) == 1 &&
+                SSL_CTX_set_cipher_list(ctx, "aNULL:@SECLEVEL=0") == 1 && SSL_CTX_set_dh_auto(ctx, 1) == 1;
+    }
+    // A client that goes quiet in the middle of the handshake, or of a record.
+    struct timeval limit = { .tv_sec = READ_TIMEOUT_MS / 1000 };
+    setsockopt(s->client, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof limit);
+    SSL *tls = ready ? SSL_new(ctx) : NULL;
+    SSL_CTX_free(ctx);
+    if (!tls || SSL_set_fd(tls, s->client) != 1 || SSL_accept(tls) != 1) {
+        SSL_free(tls);
+        return false;
+    }
+    s->tls = tls;
     return true;
 }
 
@@ -203,6 +307,18 @@ bool fakevnc_offer(FakeVNC *s, const uint8_t *types, int count, uint8_t *chosen)
 bool fakevnc_refuse(FakeVNC *s, const char *reason) {
     return send_u8(s, 0) && send_u32(s, (uint32_t)strlen(reason)) &&
            fakevnc_send(s, reason, strlen(reason));
+}
+
+bool fakevnc_vencrypt(FakeVNC *s, const uint32_t *kinds, int count, uint32_t *chosen) {
+    const uint8_t version[2] = { 0, 2 };
+    uint8_t theirs[2];
+    if (!fakevnc_send(s, version, 2) || !fakevnc_recv(s, theirs, 2) || !send_u8(s, 0)) return false;
+    if (!send_u8(s, (uint8_t)count)) return false;
+    for (int i = 0; i < count; i++)
+        if (!send_u32(s, kinds[i])) return false;
+    if (!recv_u32(s, chosen)) return false;
+    if (*chosen < 257) return true;   // Plain, and the logons of RFB itself, without TLS
+    return send_u8(s, 1) && fakevnc_start_tls(s, *chosen >= 260);
 }
 
 bool fakevnc_security_result(FakeVNC *s, bool ok, const char *reason) {

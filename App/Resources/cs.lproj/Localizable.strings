@@ -171,7 +171,6 @@
 "Settings.SharedFolderClear" = "Vymazat";
 "Settings.SharedFolderNote" = "V relaci se objeví jako jednotka pod \\\\tsclient, čitelná i zapisovatelná z obou stran. Dokud je prázdná, nic se nesdílí. Platí pro relace otevřené potom.";
 "Settings.LanguagePicker" = "Jazyk rozhraní";
-"Settings.LanguageNote" = "Některé popisky se mohou změnit až při dalším překreslení.";
 "Settings.ToolsMacros" = "Dostupná makra: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Název";
 "Settings.ToolCommandPlaceholder" = "Příkaz (např. ping -c 5 %Host%)";
@@ -547,6 +546,7 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "VNC.Reason.TLSFailed" = "Zabezpečené spojení se serverem se nepodařilo navázat. Server, jehož certifikátu Mac nedůvěřuje, se odmítne.";
 "VNC.Reason.NoPassword" = "Server požaduje heslo a připojení žádné nemá.";
 "VNC.Reason.PlainRefused" = "Server chce dostat uživatelské jméno a heslo nešifrovaně; připojení nebylo navázáno.";
+"VNC.Reason.NotTrusted" = "Připojení bylo zastaveno před odesláním hesla, protože server nemohl prokázat svou totožnost.";
 "VNC.Reason.LogonFailed" = "Přihlášení selhalo: heslo, nebo uživatelské jméno a heslo nebyly přijaty.";
 "VNC.Reason.ConnectionLost" = "Spojení se serverem bylo ztraceno.";
 "VNC.Reason.ProxyUnsupported" = "Toto připojení vede přes proxy nastavenou v mRemoteNG. mRemoteNXT zatím proxy pro VNC nepodporuje a bez ní se nepřipojí.";

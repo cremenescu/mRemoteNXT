@@ -171,7 +171,6 @@
 "Settings.SharedFolderClear" = "Wyczyść";
 "Settings.SharedFolderNote" = "Pojawia się w sesji jako dysk w \\\\tsclient, z odczytem i zapisem po obu stronach. Dopóki pole jest puste, nic nie jest udostępniane. Dotyczy sesji otwartych później.";
 "Settings.LanguagePicker" = "Język interfejsu";
-"Settings.LanguageNote" = "Niektóre etykiety mogą zostać zaktualizowane przy następnym odświeżeniu widoku.";
 "Settings.ToolsMacros" = "Dostępne makra: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Nazwa";
 "Settings.ToolCommandPlaceholder" = "Polecenie (np. ping -c 5 %Host%)";
@@ -547,6 +546,7 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "VNC.Reason.TLSFailed" = "Nie udało się nawiązać bezpiecznego połączenia z serwerem. Serwer z certyfikatem, któremu Mac nie ufa, jest odrzucany.";
 "VNC.Reason.NoPassword" = "Serwer wymaga hasła, a połączenie go nie ma.";
 "VNC.Reason.PlainRefused" = "Serwer chce otrzymać nazwę użytkownika i hasło bez szyfrowania; połączenie nie zostało nawiązane.";
+"VNC.Reason.NotTrusted" = "Połączenie zostało przerwane przed wysłaniem hasła, ponieważ serwer nie mógł potwierdzić swojej tożsamości.";
 "VNC.Reason.LogonFailed" = "Logowanie nie powiodło się: hasło albo nazwa użytkownika i hasło nie zostały przyjęte.";
 "VNC.Reason.ConnectionLost" = "Połączenie z serwerem zostało utracone.";
 "VNC.Reason.ProxyUnsupported" = "To połączenie prowadzi przez serwer proxy ustawiony w mRemoteNG. mRemoteNXT nie obsługuje jeszcze proxy dla VNC i nie łączy się z jego pominięciem.";

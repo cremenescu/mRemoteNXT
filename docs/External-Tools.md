@@ -10,6 +10,8 @@ In **Settings › External tools**, choose **Add tool**, give it a name and a co
 
 For example: `ping -c 5 %Host%`.
 
+A macro can go anywhere in the command, inside quotes or not, as in `echo "%Host%"` or `echo '%Name%'`. The values reach the command through environment variables and are never written into it, so whatever a configuration file holds, one someone else sent you included, is passed on as it is and never runs as a command. A program that runs its arguments as commands is the exception: `ssh` with a command for the server, `sh -c` and `eval` run what a value says, as they run anything you write there.
+
 ## Running one
 
 Right-click a connection and choose the tool under **External tools**. It runs in a terminal tab.

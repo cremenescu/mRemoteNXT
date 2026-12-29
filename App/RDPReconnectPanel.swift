@@ -26,7 +26,8 @@ final class RDPReconnectPanel: NSStackView {
     /// Windows goes down; reconnecting into that would only fail. Wait to see it closed.
     private var mustSeeDown: Bool
 
-    private let checkbox: NSButton
+    private let button = NSButton(title: "", target: nil, action: nil)
+    private let checkbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let status = NSTextField(labelWithString: "")
     private var timer: Timer?
     private var probe: NWConnection?
@@ -41,7 +42,6 @@ final class RDPReconnectPanel: NSStackView {
         self.port = port
         self.viaGateway = viaGateway
         self.mustSeeDown = serverWentDown && !viaGateway
-        checkbox = NSButton(checkboxWithTitle: t("RDP.ReconnectWhenAvailable"), target: nil, action: nil)
         super.init(frame: .zero)
         // White text and controls on the black tab, whatever the system appearance.
         appearance = NSAppearance(named: .darkAqua)
@@ -52,7 +52,8 @@ final class RDPReconnectPanel: NSStackView {
         checkbox.state = waiting ? .on : .off
         checkbox.target = self
         checkbox.action = #selector(checkboxChanged)
-        let button = NSButton(title: t("RDP.ReconnectNow"), target: self, action: #selector(reconnectNow))
+        button.target = self
+        button.action = #selector(reconnectNow)
         button.bezelStyle = .rounded
         status.font = .systemFont(ofSize: 12)
         status.textColor = .secondaryLabelColor
@@ -60,10 +61,20 @@ final class RDPReconnectPanel: NSStackView {
         addArrangedSubview(button)
         addArrangedSubview(checkbox)
         addArrangedSubview(status)
+        writeTexts()
         update()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) unsupported") }
+
+    /// Again when the language changes, with the wait going on.
+    func writeTexts() {
+        button.title = t("RDP.ReconnectNow")
+        checkbox.title = t("RDP.ReconnectWhenAvailable")
+        status.stringValue = viaGateway
+            ? String(format: t("RDP.RetryingThroughGateway"), Int(Self.gatewayInterval))
+            : String(format: t("RDP.WaitingForServer"), host)
+    }
 
     /// Stop probing; nothing happens after this. Called when the tab goes away.
     func cancel() {
@@ -92,11 +103,7 @@ final class RDPReconnectPanel: NSStackView {
         timer = nil
         probe?.cancel()
         probe = nil
-        guard isWaiting else { status.stringValue = ""; status.isHidden = true; return }
-        status.isHidden = false
-        status.stringValue = viaGateway
-            ? String(format: t("RDP.RetryingThroughGateway"), Int(Self.gatewayInterval))
-            : String(format: t("RDP.WaitingForServer"), host)
+        status.isHidden = !isWaiting
         scheduleNext()
     }
 

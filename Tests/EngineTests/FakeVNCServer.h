@@ -38,8 +38,10 @@ bool fakevnc_recv(FakeVNC *s, void *bytes, size_t n);
 /// Waits until the client closes the connection. Returns how many bytes it sent before
 /// closing, or -1 if it was still open after `seconds`.
 long fakevnc_wait_for_close(FakeVNC *s, double seconds);
-/// Hangs up on the client.
+/// Hangs up on the client; over TLS, with TLS's own goodbye first.
 void fakevnc_close_client(FakeVNC *s);
+/// Done with this client: waits for another one. false = none connected within `seconds`.
+bool fakevnc_next_client(FakeVNC *s, double seconds);
 
 /// Sends the server's 12-byte version string and reads the client's.
 bool fakevnc_version(FakeVNC *s, const char *serverVersion, char clientVersion[13]);
@@ -47,6 +49,15 @@ bool fakevnc_version(FakeVNC *s, const char *serverVersion, char clientVersion[1
 bool fakevnc_offer(FakeVNC *s, const uint8_t *types, int count, uint8_t *chosen);
 /// RFB 3.7 and later: offers no security type at all, with the reason why.
 bool fakevnc_refuse(FakeVNC *s, const char *reason);
+/// VeNCrypt, once the client has picked it (security type 19): offers `kinds` and reads the one
+/// the client picks. The kinds with TLS start it: 257-259 without a certificate, 260-262 with
+/// fakevnc_write_certificate's.
+bool fakevnc_vencrypt(FakeVNC *s, const uint32_t *kinds, int count, uint32_t *chosen);
+/// TLS from here on: everything above and below goes through it.
+bool fakevnc_start_tls(FakeVNC *s, bool certificate);
+/// Writes a certificate to a file, as PEM: the one of these servers, self-signed, for
+/// 127.0.0.1, made once a run; or one like it that is not theirs.
+bool fakevnc_write_certificate(const char *path, bool theirs);
 /// SecurityResult. A failure carries a reason, as RFB 3.8 does.
 bool fakevnc_security_result(FakeVNC *s, bool ok, const char *reason);
 /// Reads ClientInit (the shared flag) and sends ServerInit. The server's own pixel format is
