@@ -785,16 +785,16 @@ struct TerminalContainer: NSViewRepresentable {
                 target,
             ])
         case .externalTool:
-            // %Password% expanded to $MRNG_PASSWORD upstream in AppModel.substituteMacros;
-            // the value travels in the environment so it stays out of the command line.
-            var env: [String]? = nil
-            if !session.password.isEmpty {
-                env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
-                    + ["MRNG_PASSWORD=\(session.password)"]
-            }
-            return Launch(executable: "/bin/sh",
-                          args: ["-lc", session.command ?? "echo 'no command'"],
-                          environment: env)
+            // The connection's values reach the shell in the environment, never in the command
+            // line, which only refers to them: see ToolCommand. The user name, the domain and
+            // the password are the session's, so they may come from 1Password.
+            let tool = ToolCommand(template: session.template ?? "echo 'no command'", values: [
+                .host: host, .username: user, .port: "\(port)", .domain: session.domain,
+                .name: node.name, .description: node.descr, .password: session.password,
+            ])
+            return Launch(executable: "/bin/sh", args: ["-lc", tool.command],
+                          environment: Terminal.getEnvironmentVariables(termName: "xterm-256color")
+                              + tool.environment.map { "\($0.key)=\($0.value)" })
         default:
             return Launch(executable: "/bin/echo", args: ["Protocol not implemented in the terminal."])
         }

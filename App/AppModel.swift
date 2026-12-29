@@ -27,9 +27,9 @@ struct Session: Identifiable {
     let kind: Kind
     let node: MRNGNode
     let panel: String
-    /// For .externalTool: its command line, and the same with the macros replaced.
+    /// For .externalTool: its command line, macros and all. They are filled in at launch
+    /// (TerminalView, with ToolCommand).
     var template: String? = nil
-    var command: String? = nil
     /// The connection's password in the file, decrypted. Empty while the connection logs on
     /// from 1Password.
     var filePassword: String = ""
@@ -1743,34 +1743,6 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - External Tools
-
-    /// Wrap a value in single quotes so the shell reads it as one literal word, with the
-    /// only character that can end such a quote spliced out. Without this, a connection
-    /// named `x; rm -rf ~` ran as two commands — and names come from confCons.xml files
-    /// that are routinely handed around between people.
-    private static func shellQuoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-
-    /// Values are substituted already quoted, so a template writes `ping %Host%`, not
-    /// `ping "%Host%"` — quoting a macro yourself now nests quotes instead of protecting it.
-    ///
-    /// The user name and domain are the session's: they may come from 1Password.
-    func substituteMacros(_ template: String, node: MRNGNode, username: String, domain: String) -> String {
-        var s = template
-        let map: [String: String] = [
-            "%Host%": node.hostname, "%Hostname%": node.hostname,
-            "%Username%": username, "%User%": username,
-            "%Port%": "\(node.port)", "%Domain%": domain,
-            "%Name%": node.name, "%Description%": node.descr,
-        ]
-        for (k, v) in map { s = s.replacingOccurrences(of: k, with: Self.shellQuoted(v)) }
-        // The password is the one value that never becomes text: it is passed to the shell
-        // in the environment, and the macro expands to a reference to it. Command lines are
-        // world-readable to this user's processes; environments are not on public display.
-        s = s.replacingOccurrences(of: "%Password%", with: "\"$MRNG_PASSWORD\"")
-        return s
-    }
 
     /// The External Tool an IntApp connection names (its ExtApp), as mRemoteNG matches it:
     /// by display name, ignoring case.
