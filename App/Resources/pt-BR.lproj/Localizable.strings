@@ -546,6 +546,7 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "VNC.Reason.TLSFailed" = "Não foi possível estabelecer a conexão segura com o servidor. Um servidor com um certificado em que o Mac não confia é recusado.";
 "VNC.Reason.NoPassword" = "O servidor pede uma senha, e a conexão não tem nenhuma.";
 "VNC.Reason.PlainRefused" = "O servidor quer receber o nome de usuário e a senha sem criptografia; a conexão não foi feita.";
+"VNC.Reason.NotTrusted" = "A conexão foi interrompida antes do envio da senha porque o servidor não conseguiu comprovar a própria identidade.";
 "VNC.Reason.LogonFailed" = "Falha no login: a senha, ou o nome de usuário e a senha, não foram aceitos.";
 "VNC.Reason.ConnectionLost" = "A conexão com o servidor foi perdida.";
 "VNC.Reason.ProxyUnsupported" = "Esta conexão passa por um proxy, definido no mRemoteNG. O mRemoteNXT ainda não oferece proxy para VNC e não se conecta contornando-o.";

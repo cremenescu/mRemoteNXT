@@ -546,6 +546,7 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "VNC.Reason.TLSFailed" = "Sunucuyla güvenli bağlantı kurulamadı. Mac'in güvenmediği bir sertifikaya sahip sunucu reddedilir.";
 "VNC.Reason.NoPassword" = "Sunucu bir parola istiyor, ancak bağlantıda parola yok.";
 "VNC.Reason.PlainRefused" = "Sunucu kullanıcı adı ve parolanın şifrelenmeden gönderilmesini istiyor; bağlantı kurulmadı.";
+"VNC.Reason.NotTrusted" = "Sunucu kimliğini kanıtlayamadığı için bağlantı parola gönderilmeden durduruldu.";
 "VNC.Reason.LogonFailed" = "Oturum açılamadı: parola ya da kullanıcı adı ve parola kabul edilmedi.";
 "VNC.Reason.ConnectionLost" = "Sunucuyla bağlantı koptu.";
 "VNC.Reason.ProxyUnsupported" = "Bu bağlantı, mRemoteNG'de ayarlanmış bir proxy üzerinden geçiyor. mRemoteNXT henüz VNC için proxy desteklemiyor ve proxy'yi atlayarak bağlanmıyor.";

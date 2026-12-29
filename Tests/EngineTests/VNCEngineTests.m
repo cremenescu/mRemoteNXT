@@ -26,6 +26,14 @@ static const char *const kEncodings = "hextile copyrect tight zrle zlib corre rr
 
 // MARK: - What the app is told
 
+/// What is said when the engine asks whether the server may have the password.
+typedef NS_ENUM(int, LogonReply) {
+    REPLY_YES,
+    REPLY_NO,
+    REPLY_LATER,       // left to the test
+    NOBODY_TO_ASK,     // no callback at all
+};
+
 /// The engine's callbacks, collected. Every field is read and written with `lock` held.
 @interface VNCEvents : NSObject {
 @public
@@ -42,6 +50,10 @@ static const char *const kEncodings = "hextile copyrect tight zrle zlib corre rr
     int ended;
     NSString *error;
     NSString *reasonKey;
+    LogonReply reply;            // set before the connection starts, like `core`, or while it waits
+    VNCCore *core;
+    int asked;
+    BOOL askedVerified, askedPasswordSent;
 }
 @end
 
@@ -116,6 +128,19 @@ static void vnc_ended(void *ctx, const char *error, const char *reasonKey) {
         e->error = err;
         e->reasonKey = reason;
         [e->lock unlock];
+    }
+}
+
+static void vnc_logon(void *ctx, bool verified, bool passwordSent) {
+    @autoreleasepool {
+        VNCEvents *e = (__bridge VNCEvents *)ctx;
+        [e->lock lock];
+        e->asked++;
+        e->askedVerified = verified;
+        e->askedPasswordSent = passwordSent;
+        LogonReply reply = e->reply;
+        [e->lock unlock];
+        if (reply != REPLY_LATER) vnccore_answer_logon(e->core, reply == REPLY_YES);
     }
 }
 
@@ -316,6 +341,63 @@ static void ard_free(ARDKeys *k) {
     BN_clear_free(k->secret);
 }
 
+/// The security types of RFB and of VeNCrypt these tests use.
+enum {
+    VNC_AUTH = 2, TLS_AUTH = 18, VENCRYPT = 19, APPLE = 30, MSLOGON2 = 113,
+    TLS_VNC = 258, TLS_PLAIN = 259, X509_VNC = 261, X509_PLAIN = 262,
+};
+
+static const uint8_t kChallenge[16] = { 0x6b, 0x0e, 0x91, 0x2a, 0xc4, 0x57, 0x13, 0xfe,
+                                        0x80, 0x3d, 0x22, 0x9c, 0x41, 0xa7, 0x05, 0xd8 };
+
+/// A server that takes only the logon `type`, for VeNCrypt of this `kind`: its part of it, up
+/// to where the client would send what it makes from the password.
+static bool ask_for_logon(FakeVNC *s, uint8_t type, uint32_t kind) {
+    char version[13];
+    uint8_t chosen = 0;
+    if (!fakevnc_version(s, "RFB 003.008\n", version)) return false;
+    if (!fakevnc_offer(s, &type, 1, &chosen) || chosen != type) return false;
+    switch (type) {
+    case VENCRYPT: {
+        uint32_t picked = 0;
+        if (!fakevnc_vencrypt(s, &kind, 1, &picked) || picked != kind) return false;
+        return kind == TLS_PLAIN || kind == X509_PLAIN || fakevnc_send(s, kChallenge, 16);
+    }
+    case TLS_AUTH: {
+        const uint8_t inside[] = { VNC_AUTH };
+        return fakevnc_start_tls(s, false) && fakevnc_offer(s, inside, 1, &chosen) && chosen == VNC_AUTH &&
+               fakevnc_send(s, kChallenge, 16);
+    }
+    case APPLE: {
+        ARDKeys keys = { 0 };
+        bool sent = ard_send_keys(s, &keys);
+        ard_free(&keys);
+        return sent;
+    }
+    case MSLOGON2: {
+        uint8_t numbers[24];
+        put_be64(numbers, 5);
+        put_be64(numbers + 8, 0xFFFFFFFFFFFFFFC5ull);
+        put_be64(numbers + 16, 25);
+        return fakevnc_send(s, numbers, sizeof numbers);
+    }
+    default:
+        return fakevnc_send(s, kChallenge, 16);
+    }
+}
+
+/// VeNCrypt's Plain logons, inside TLS: two lengths, then the user name and the password.
+static bool plain_read_account(FakeVNC *s, NSString **user, NSString **password) {
+    uint32_t lengths[2];
+    uint8_t name[64], pass[64];
+    if (!fakevnc_recv(s, lengths, sizeof lengths)) return false;
+    uint32_t n = ntohl(lengths[0]), p = ntohl(lengths[1]);
+    if (n > sizeof name || p > sizeof pass || !fakevnc_recv(s, name, n) || !fakevnc_recv(s, pass, p)) return false;
+    *user = [[NSString alloc] initWithBytes:name length:n encoding:NSUTF8StringEncoding];
+    *password = [[NSString alloc] initWithBytes:pass length:p encoding:NSUTF8StringEncoding];
+    return true;
+}
+
 /// A colour as an 8-bit desktop shows it: the server cuts it to BGR233 (3 bits of red and
 /// green, 2 of blue, rounded), and the engine widens each back to 0-255.
 static uint32_t bgr233_round_trip(uint32_t rgb) {
@@ -383,9 +465,11 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
         .trustAnchorsFile = NULL,
     };
     if (adjust) adjust(&cfg);
-    VNCCoreCallbacks cb = { vnc_connected, vnc_image, vnc_cursor, vnc_clipboard, vnc_ended };
+    VNCCoreCallbacks cb = { vnc_connected, vnc_image, vnc_cursor, vnc_clipboard, vnc_ended,
+                            _events->reply == NOBODY_TO_ASK ? NULL : vnc_logon };
     _core = vnccore_create(&cfg, cb, (__bridge void *)_events);
     XCTAssert(_core != NULL);
+    _events->core = _core;
     vnccore_start(_core);
 }
 
@@ -422,6 +506,13 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertTrue([self waitForEnd:20], @"the connection did not end");
     XCTAssertEqualObjects(_events->reasonKey, reasonKey, @"error: %@", _events->error);
     if (text) XCTAssertTrue([_events->error containsString:text], @"error: %@", _events->error);
+}
+
+/// The engine asked once whether the server may have the password, and said this about it.
+- (void)expectAskedVerified:(BOOL)verified passwordSent:(BOOL)sent {
+    XCTAssertEqual(_events->asked, 1);
+    XCTAssertEqual(_events->askedVerified, verified);
+    XCTAssertEqual(_events->askedPasswordSent, sent);
 }
 
 /// Closes the session as the user's close does, and checks it ended as one.
@@ -516,6 +607,7 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertNotNil(response);
     // Only the first eight characters count, as with every VNC server.
     XCTAssertEqualObjects(response, vnc_response("secret12", challenge));
+    [self expectAskedVerified:NO passwordSent:NO];
 }
 
 - (void)testOldServerWithPassword {
@@ -658,6 +750,7 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertEqualObjects(password, @"pa55word");
     XCTAssertGreaterThan(clientHalf, 1ull, @"the client's secret exponent came out as 0");
     XCTAssertLessThan(clientHalf, mod);
+    [self expectAskedVerified:NO passwordSent:YES];
 }
 
 /// A modulus of 0 or 1 makes the exchange meaningless (0 would divide by zero): the client
@@ -733,6 +826,7 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertTrue(fakevnc_wait(_server, 10));
     XCTAssertEqualObjects(user, @"admin");
     XCTAssertEqualObjects(password, @"s3cret");
+    [self expectAskedVerified:NO passwordSent:YES];
 }
 
 - (void)testAppleLogonWithoutPasswordAnswersNothing {
@@ -750,6 +844,7 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     [self expectEnd:@"VNC.Reason.NoPassword" errorContaining:nil];
     XCTAssertTrue(fakevnc_wait(_server, 10));
     XCTAssertEqual(sentAfterKeys, 0L);
+    XCTAssertEqual(_events->asked, 0, @"there is no password to ask about");
 }
 
 - (void)testMacIsToldFromItsProtocolVersion {
@@ -786,6 +881,358 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertEqual((int)chosen, 19);
     XCTAssertEqual(subtype, 256u, @"VeNCrypt Plain, the account in clear text");
     XCTAssertEqual(sentAfter, 0L, @"the account must not go out unencrypted");
+    XCTAssertEqual(_events->asked, 0, @"never, whatever the answer would be");
+}
+
+// MARK: Whether the server may have the password
+
+/// The file a connection finds the trusted certificates in, with the test servers' in it, or
+/// with another one.
+- (NSString *)anchorsWithTheServers:(BOOL)theirs {
+    NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                      [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"pem"]];
+    XCTAssertTrue(fakevnc_write_certificate(file.fileSystemRepresentation, theirs));
+    [self addTeardownBlock:^{ [NSFileManager.defaultManager removeItemAtPath:file error:NULL]; }];
+    return file;
+}
+
+/// A whole session with a server that takes only this logon, inside TLS.
+- (void)logOnTo:(uint8_t)type kind:(uint32_t)kind trusting:(NSString *)anchors {
+    BOOL plain = kind == TLS_PLAIN || kind == X509_PLAIN;
+    __block NSString *user, *password;
+    __block NSData *response;
+    [self serve:^(FakeVNC *s) {
+        if (!ask_for_logon(s, type, kind)) return;
+        if (plain) {
+            NSString *u = nil, *p = nil;
+            if (!plain_read_account(s, &u, &p)) return;
+            user = u;
+            password = p;
+        } else {
+            uint8_t got[16];
+            if (!fakevnc_recv(s, got, 16)) return;
+            response = [NSData dataWithBytes:got length:16];
+        }
+        if (!fakevnc_security_result(s, true, NULL) || !fakevnc_init(s, 32, 32, "TLS", NULL)) return;
+        fakevnc_wait_for_close(s, 30);
+    }];
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+        cfg->trustAnchorsFile = anchors.fileSystemRepresentation;
+    }];
+    BOOL up = [self waitForConnected];
+    XCTAssertTrue(up, @"%@ (%@)", _events->reasonKey, _events->error);
+    if (up) [self closeCleanly];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    if (plain) {
+        XCTAssertEqualObjects(user, @"tester");
+        XCTAssertEqualObjects(password, @"pa55word");
+    } else {
+        XCTAssertEqualObjects(response, vnc_response("pa55word", kChallenge));
+    }
+}
+
+/// TLS keeps others from reading along. Without a certificate it says nothing about who is at
+/// the other end.
+- (void)testTLSWithoutACertificateProvesNothing {
+    [self logOnTo:VENCRYPT kind:TLS_PLAIN trusting:nil];
+    [self expectAskedVerified:NO passwordSent:YES];
+}
+
+- (void)testVNCPasswordInsideTLSWithoutACertificate {
+    [self logOnTo:VENCRYPT kind:TLS_VNC trusting:nil];
+    [self expectAskedVerified:NO passwordSent:NO];
+}
+
+/// The older TLS security type, which never has a certificate.
+- (void)testVNCPasswordInsideTheOlderTLS {
+    [self logOnTo:TLS_AUTH kind:0 trusting:nil];
+    [self expectAskedVerified:NO passwordSent:NO];
+}
+
+- (void)testATrustedCertificateProvesTheServer {
+    [self logOnTo:VENCRYPT kind:X509_PLAIN trusting:[self anchorsWithTheServers:YES]];
+    [self expectAskedVerified:YES passwordSent:YES];
+}
+
+- (void)testATrustedCertificateProvesTheServerForAVNCPasswordToo {
+    [self logOnTo:VENCRYPT kind:X509_VNC trusting:[self anchorsWithTheServers:YES]];
+    [self expectAskedVerified:YES passwordSent:NO];
+}
+
+/// A certificate that does not hold ends the connection: there is nothing left to ask.
+- (void)expectNoLogonWithHost:(const char *)host trusting:(NSString *)anchors error:(NSString *)error {
+    __block NSString *user, *password;
+    [self serve:^(FakeVNC *s) {
+        // With TLS 1.3 the server's side is through before the client has looked.
+        NSString *u = nil, *p = nil;
+        if (!ask_for_logon(s, VENCRYPT, X509_PLAIN) || !plain_read_account(s, &u, &p)) return;
+        user = u;
+        password = p;
+    }];
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->host = host;
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+        cfg->trustAnchorsFile = anchors.fileSystemRepresentation;
+    }];
+    [self expectEnd:@"VNC.Reason.TLSFailed" errorContaining:error];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertNil(user);
+    XCTAssertNil(password);
+    XCTAssertEqual(_events->asked, 0);
+}
+
+- (void)testACertificateThatIsNotTrustedIsNotAskedAbout {
+    [self expectNoLogonWithHost:"127.0.0.1" trusting:[self anchorsWithTheServers:NO]
+                          error:@"Could not verify server certificate"];
+}
+
+/// The certificate names 127.0.0.1, and that is not the name the connection has.
+- (void)testATrustedCertificateOfAnotherServerIsNotAskedAbout {
+    [self expectNoLogonWithHost:"localhost" trusting:[self anchorsWithTheServers:YES]
+                          error:@"Could not verify server certificate"];
+}
+
+/// Without the list of trusted certificates none can be checked.
+- (void)testNoCertificateHoldsWithoutTheTrustedOnes {
+    [self expectNoLogonWithHost:"127.0.0.1" trusting:nil error:nil];
+}
+
+/// A server that asks for this logon and is not to have the password.
+- (void)refuse:(uint8_t)type kind:(uint32_t)kind {
+    __block long sentAfter = -2;
+    [self serve:^(FakeVNC *s) {
+        if (ask_for_logon(s, type, kind)) sentAfter = fakevnc_wait_for_close(s, 10);
+    }];
+    _events->reply = REPLY_NO;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->auth = type == MSLOGON2 ? VNCCORE_AUTH_WINDOWS : VNCCORE_AUTH_VNC;
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    [self expectEnd:@"VNC.Reason.NotTrusted" errorContaining:nil];
+    XCTAssertNil(_events->error, @"the library's own line is about a password it did not get");
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqual(sentAfter, 0L, @"nothing made from the password may go out");
+    XCTAssertEqual(_events->connected, 0);
+}
+
+- (void)testARefusedMacGetsNothing { [self refuse:APPLE kind:0]; }
+- (void)testARefusedWindowsLogonGetsNothing { [self refuse:MSLOGON2 kind:0]; }
+- (void)testARefusedServerInsideTLSGetsNothing { [self refuse:VENCRYPT kind:TLS_PLAIN]; }
+- (void)testARefusedServerGetsNoAnswerToItsChallenge { [self refuse:VNC_AUTH kind:0]; }
+
+/// The account goes out only once the answer is there, however long that takes.
+- (void)testTheAccountWaitsForTheAnswer {
+    dispatch_semaphore_t received = dispatch_semaphore_create(0);
+    __block NSString *user, *password;
+    [self serve:^(FakeVNC *s) {
+        NSString *u = nil, *p = nil;
+        if (!ask_for_logon(s, VENCRYPT, TLS_PLAIN) || !plain_read_account(s, &u, &p)) return;
+        user = u;
+        password = p;
+        dispatch_semaphore_signal(received);
+        if (!fakevnc_security_result(s, true, NULL) || !fakevnc_init(s, 32, 32, "Patient", NULL)) return;
+        fakevnc_wait_for_close(s, 30);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked > 0; } seconds:10]);
+    XCTAssertNotEqual(take(received, 0.5), 0, @"the account went out before the answer");
+    vnccore_answer_logon(_core, true);
+    XCTAssertEqual(take(received, 10), 0);
+    XCTAssertTrue([self waitForConnected]);
+    [self closeCleanly];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqualObjects(user, @"tester");
+    XCTAssertEqualObjects(password, @"pa55word");
+    [self expectAskedVerified:NO passwordSent:YES];
+}
+
+/// Only the first answer to the question counts: not one given before it, nor a second one.
+- (void)testOnlyTheFirstAnswerCounts {
+    dispatch_semaphore_t accepted = dispatch_semaphore_create(0), go = dispatch_semaphore_create(0);
+    __block long sentAfter = -2;
+    [self serve:^(FakeVNC *s) {
+        dispatch_semaphore_signal(accepted);
+        if (dispatch_semaphore_wait(go, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) != 0) return;
+        if (ask_for_logon(s, APPLE, 0)) sentAfter = fakevnc_wait_for_close(s, 10);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertEqual(take(accepted, 10), 0);
+    vnccore_answer_logon(_core, true);
+    dispatch_semaphore_signal(go);
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked > 0; } seconds:10]);
+    XCTAssertFalse([self waitForEnd:0.3], @"it is waiting for its answer");
+    vnccore_answer_logon(_core, false);
+    vnccore_answer_logon(_core, true);
+    [self expectEnd:@"VNC.Reason.NotTrusted" errorContaining:nil];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqual(sentAfter, 0L);
+    vnccore_answer_logon(_core, true);   // the sheet may be answered after the end, too
+}
+
+/// The user closes the tab with the question still in it.
+- (void)closeDuringTheQuestionAnswering:(BOOL)answering {
+    __block long sentAfter = -2;
+    [self serve:^(FakeVNC *s) {
+        if (ask_for_logon(s, APPLE, 0)) sentAfter = fakevnc_wait_for_close(s, 10);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked > 0; } seconds:10]);
+    usleep(100000);   // the connection now waits for the answer
+    NSDate *asked = [NSDate date];
+    vnccore_stop(_core);
+    if (answering) vnccore_answer_logon(_core, true);
+    XCTAssertTrue([self waitForEnd:5]);
+    XCTAssertLessThan(-asked.timeIntervalSinceNow, 2.0, @"closing a tab must not wait for the answer");
+    XCTAssertNil(_events->error);
+    XCTAssertNil(_events->reasonKey);
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqual(sentAfter, 0L);
+}
+
+- (void)testClosingWhileTheQuestionWaits { [self closeDuringTheQuestionAnswering:NO]; }
+- (void)testAnAnswerThatComesAfterClosing { [self closeDuringTheQuestionAnswering:YES]; }
+
+/// The answer may take longer than the server waits for its client. After a yes the connection is
+/// made again, and the account goes to it.
+- (void)testAYesThatComesTooLateConnectsAgain {
+    dispatch_semaphore_t left = dispatch_semaphore_create(0);
+    __block NSString *user, *password;
+    [self serve:^(FakeVNC *s) {
+        if (!ask_for_logon(s, VENCRYPT, TLS_PLAIN)) return;
+        fakevnc_close_client(s);
+        dispatch_semaphore_signal(left);
+        NSString *u = nil, *p = nil;
+        if (!fakevnc_next_client(s, 10) || !ask_for_logon(s, VENCRYPT, TLS_PLAIN) ||
+            !plain_read_account(s, &u, &p)) return;
+        user = u;
+        password = p;
+        if (!fakevnc_security_result(s, true, NULL) || !fakevnc_init(s, 32, 32, "Late", NULL)) return;
+        fakevnc_wait_for_close(s, 30);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertEqual(take(left, 10), 0);
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked > 0; } seconds:10]);
+    XCTAssertFalse([self waitForEnd:0.3], @"the question stays");
+    _events->reply = REPLY_YES;   // the connection made again is asked about too
+    vnccore_answer_logon(_core, true);
+    XCTAssertTrue([self waitForConnected], @"%@ (%@)", _events->reasonKey, _events->error);
+    XCTAssertEqual(_events->asked, 2);
+    [self closeCleanly];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqualObjects(user, @"tester");
+    XCTAssertEqualObjects(password, @"pa55word");
+}
+
+/// Once more, not for as long as the server hangs up.
+- (void)hangUpTwiceDuringTheQuestionOf:(uint8_t)type kind:(uint32_t)kind {
+    __block bool third = true;
+    [self serve:^(FakeVNC *s) {
+        if (!ask_for_logon(s, type, kind)) return;
+        fakevnc_close_client(s);
+        if (!fakevnc_next_client(s, 10) || !ask_for_logon(s, type, kind)) return;
+        fakevnc_close_client(s);
+        third = fakevnc_next_client(s, 1);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    for (int n = 1; n <= 2; n++) {
+        XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked == n; } seconds:10]);
+        XCTAssertFalse([self waitForEnd:0.3], @"the question stays");
+        vnccore_answer_logon(_core, true);
+    }
+    [self expectEnd:@"VNC.Reason.ConnectionLost" errorContaining:nil];
+    XCTAssertNil(_events->error);
+    XCTAssertEqual(_events->connected, 0);
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertFalse(third);
+}
+
+- (void)testAMacThatHangsUpDuringTheQuestionTwice { [self hangUpTwiceDuringTheQuestionOf:APPLE kind:0]; }
+- (void)testAServerThatEndsTLSDuringTheQuestionTwice {
+    [self hangUpTwiceDuringTheQuestionOf:VENCRYPT kind:TLS_PLAIN];
+}
+
+/// Without a yes there is nothing to connect again for.
+- (void)hangUpDuringTheQuestionThen:(void (^)(void))answer {
+    dispatch_semaphore_t left = dispatch_semaphore_create(0);
+    __block bool second = true;
+    [self serve:^(FakeVNC *s) {
+        if (!ask_for_logon(s, APPLE, 0)) return;
+        fakevnc_close_client(s);
+        dispatch_semaphore_signal(left);
+        second = fakevnc_next_client(s, 1);
+    }];
+    _events->reply = REPLY_LATER;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertEqual(take(left, 10), 0);
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return e->asked > 0; } seconds:10]);
+    answer();
+    XCTAssertTrue([self waitForEnd:5]);
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertFalse(second);
+    XCTAssertEqual(_events->asked, 1);
+}
+
+- (void)testANoThatComesTooLateEndsTheConnection {
+    [self hangUpDuringTheQuestionThen:^{ vnccore_answer_logon(self->_core, false); }];
+    XCTAssertEqualObjects(_events->reasonKey, @"VNC.Reason.NotTrusted");
+}
+
+- (void)testClosingATabWhoseServerHasHungUp {
+    [self hangUpDuringTheQuestionThen:^{ vnccore_stop(self->_core); }];
+    XCTAssertNil(_events->reasonKey);
+}
+
+/// Without anyone to ask, the password goes only to a server that has proved who it is.
+- (void)testWithNobodyToAskAnUnknownServerGetsNothing {
+    __block long sentAfter = -2;
+    [self serve:^(FakeVNC *s) {
+        if (ask_for_logon(s, APPLE, 0)) sentAfter = fakevnc_wait_for_close(s, 10);
+    }];
+    _events->reply = NOBODY_TO_ASK;
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    [self expectEnd:@"VNC.Reason.NotTrusted" errorContaining:nil];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqual(sentAfter, 0L);
+}
+
+- (void)testWithNobodyToAskAProvedServerGetsTheAccount {
+    _events->reply = NOBODY_TO_ASK;
+    [self logOnTo:VENCRYPT kind:X509_PLAIN trusting:[self anchorsWithTheServers:YES]];
+}
+
+- (void)testWithNobodyToAskAChallengeIsAnswered {
+    _events->reply = NOBODY_TO_ASK;
+    [self logOnTo:VENCRYPT kind:TLS_VNC trusting:nil];
 }
 
 // MARK: Ways a connection fails or ends
@@ -1127,6 +1574,14 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
         [self expectEnd:@"VNC.Reason.ServerRefused" errorContaining:@"Too many attempts from 10.0.0.5"];
     }];
     XCTAssertTrue([messages containsObject:@"VNC connection failed: Too many attempts from <private IPv4 1>"], @"%@", messages);
+}
+
+- (void)testTheLogSaysThatThePasswordDidNotGoOut {
+    NSArray<NSString *> *messages = [self logged:^{ [self refuse:APPLE kind:0]; }];
+    XCTAssertTrue([messages containsObject:@"The password was not sent: the server has not proved who it is"],
+                  @"%@", messages);
+    NSString *log = [messages componentsJoinedByString:@"\n"];
+    XCTAssertFalse([log containsString:@"tester"] || [log containsString:@"pa55word"], @"%@", messages);
 }
 
 - (void)testEightBitColourIsShownThroughTheBGR233Table {
