@@ -234,7 +234,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var generalPage: some View {
         Section {
-            noted(t("Settings.LanguageNote")) {
+            noted(t("Settings.LanguageMenusNote")) {
                 Picker(t("Settings.LanguagePicker"), selection: $lang.choice) {
                     ForEach(LanguageManager.Choice.allCases) { c in
                         Text(c.displayName).tag(c)

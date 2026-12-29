@@ -171,7 +171,7 @@
 "Settings.SharedFolderClear" = "Clear";
 "Settings.SharedFolderNote" = "Appears in the session as a drive under \\\\tsclient, readable and writable from both sides. Nothing is shared while this is empty. Applies to sessions opened afterwards.";
 "Settings.LanguagePicker" = "Interface language";
-"Settings.LanguageNote" = "Some labels may update on next view redraw.";
+"Settings.LanguageMenusNote" = "The standard macOS menus change the next time mRemoteNXT starts.";
 "Settings.ToolsMacros" = "Available macros: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Name";
 "Settings.ToolCommandPlaceholder" = "Command (e.g. ping -c 5 %Host%)";

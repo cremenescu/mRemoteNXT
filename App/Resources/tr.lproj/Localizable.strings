@@ -171,7 +171,6 @@
 "Settings.SharedFolderClear" = "Temizle";
 "Settings.SharedFolderNote" = "Oturum içinde \\\\tsclient altında hem okunabilir hem de yazılabilir bir sürücü olarak görünür. Burası boşken hiçbir şey paylaşılmaz. Daha sonra açılan oturumlar için geçerlidir.";
 "Settings.LanguagePicker" = "Arayüz dili";
-"Settings.LanguageNote" = "Bazı etiketler görünüm yeniden çizildiğinde güncellenebilir.";
 "Settings.ToolsMacros" = "Kullanılabilir makrolar: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Ad";
 "Settings.ToolCommandPlaceholder" = "Komut (örn. ping -c 5 %Host%)";
