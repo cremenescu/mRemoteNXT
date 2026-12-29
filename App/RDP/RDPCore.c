@@ -22,6 +22,7 @@
 #include <winpr/clipboard.h>
 #include <winpr/shell.h>
 #include <winpr/file.h>
+#include <winpr/path.h>
 #include <freerdp/client/cmdline.h>   // freerdp_client_add_device_channel
 #include <freerdp/channels/rdpsnd.h>  // RDPSND_CHANNEL_NAME
 #include <freerdp/gdi/gdi.h>
@@ -1081,6 +1082,19 @@ static char *dupstr(const char *s) {
     return p;
 }
 
+/// freerdp_new sets the umask of the whole process to 077 and leaves it there: from the first
+/// session on, what the app saved, and what the shells it started made, could be read by this
+/// account alone. It is put back here. FreeRDP's own folder, where it keeps the licences
+/// servers give it, is made before that, so that it stays private.
+static rdpContext *new_context(const RDP_CLIENT_ENTRY_POINTS *ep) {
+    const mode_t mask = umask(S_IRWXG | S_IRWXO);
+    rdpContext *context = freerdp_client_context_new(ep);
+    const char *folder = context ? freerdp_settings_get_string(context->settings, FreeRDP_ConfigPath) : NULL;
+    if (folder && !winpr_PathFileExists(folder)) (void)winpr_PathMakePath(folder, NULL);
+    umask(mask);
+    return context;
+}
+
 RDPCore *rdpcore_create(const char *host, int port, const char *user,
                         const char *domain, const char *pass,
                         int width, int height, int scalePercent,
@@ -1128,7 +1142,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     ep.ClientStart = mrng_client_start;
     ep.ClientStop = mrng_client_stop;
 
-    rdpContext *context = freerdp_client_context_new(&ep);
+    rdpContext *context = new_context(&ep);
     if (!context) {
         free(core->host); free(core->user); free(core->domain); free(core->pass);
         free(core);
