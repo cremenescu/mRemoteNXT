@@ -539,6 +539,9 @@ struct SettingsView: View {
 
     @ViewBuilder private var vncAdvancedPage: some View {
         Section {
+            noted(t("Settings.VNCServersNote")) { RememberedVNCServersRow() }
+        }
+        Section {
             loggingRow(t("Settings.VNCDiagnosticLogging"), isOn: $prefs.vncDiagnosticLogging,
                        note: t("Settings.VNCDiagnosticLoggingNote"))
             // As at RDP, it keeps its value while there is no log.
@@ -697,52 +700,104 @@ struct SettingsView: View {
 /// How many RDP certificates have been accepted, the list of them, and a way to forget them
 /// all — after which every untrusted certificate is asked about again.
 private struct RememberedCertificatesRow: View {
-    @State private var count = RDPCertificateTrust.DefaultsStore.shared.count
+    var body: some View {
+        let store = RDPCertificateTrust.DefaultsStore.shared
+        RememberedRow(things: Remembered(
+            count: t("Settings.CertRemembered"), title: t("Settings.CertSheetTitle"),
+            empty: t("Settings.CertListEmpty"), forgetSelected: t("Settings.CertForgetSelected"),
+            entries: store.entries, key: \.key, forget: store.forget, forgetAll: store.forgetAll,
+            row: RememberedCertificateRow.init))
+    }
+}
+
+/// The same for the VNC servers that may have the password without showing a certificate, and
+/// for those that have shown one.
+private struct RememberedVNCServersRow: View {
+    var body: some View {
+        let servers = VNCServerTrust.KnownServers.shared
+        RememberedRow(things: Remembered(
+            count: t("Settings.VNCServersRemembered"), title: t("Settings.VNCServersTitle"),
+            empty: t("Settings.VNCServersEmpty"), forgetSelected: t("Settings.VNCServersForget"),
+            entries: servers.entries, key: \.key, forget: servers.forget, forgetAll: servers.forgetAll,
+            row: RememberedVNCServerRow.init))
+    }
+}
+
+/// What was remembered about servers, one entry for each: the texts around the list of them,
+/// where they are kept, and how one is shown.
+private struct Remembered<Entry, Row: View> {
+    /// How many there are, with a %d.
+    let count: String
+    let title: String
+    let empty: String
+    let forgetSelected: String
+    let entries: () -> [Entry]
+    let key: KeyPath<Entry, String>
+    let forget: (Set<String>) -> Void
+    let forgetAll: () -> Void
+    let row: (Entry) -> Row
+}
+
+/// How many of them there are, the list, and a way to forget them all.
+private struct RememberedRow<Entry, Row: View>: View {
+    let things: Remembered<Entry, Row>
+    @State private var count: Int
     @State private var showingList = false
+
+    init(things: Remembered<Entry, Row>) {
+        self.things = things
+        _count = State(initialValue: things.entries().count)
+    }
 
     var body: some View {
         HStack {
-            Text(String(format: t("Settings.CertRemembered"), count))
+            Text(String(format: things.count, count))
                 .font(.caption).foregroundStyle(.secondary)
             Spacer()
             Button(t("Settings.CertShow")) { showingList = true }
                 .disabled(count == 0)
             Button(t("Settings.CertForget")) {
-                RDPCertificateTrust.DefaultsStore.shared.forgetAll()
+                things.forgetAll()
                 count = 0
             }
             .disabled(count == 0)
         }
-        // A certificate trusted while Settings is open counts too.
-        .onAppear { count = RDPCertificateTrust.DefaultsStore.shared.count }
+        // One accepted while Settings is open counts too.
+        .onAppear { count = things.entries().count }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: DispatchQueue.main)) { _ in
-            count = RDPCertificateTrust.DefaultsStore.shared.count
+            count = things.entries().count
         }
-        .sheet(isPresented: $showingList) { RememberedCertificatesList() }
+        .sheet(isPresented: $showingList) { RememberedList(things: things) }
     }
 }
 
-/// The remembered certificates, to forget some of them: select them (⌘ and ⇧ as in Finder,
-/// ⌘A for all) and press − or Delete.
-private struct RememberedCertificatesList: View {
+/// The list, to forget some of them: select them (⌘ and ⇧ as in Finder, ⌘A for all) and press
+/// − or Delete.
+private struct RememberedList<Entry, Row: View>: View {
+    let things: Remembered<Entry, Row>
     @Environment(\.dismiss) private var dismiss
-    @State private var entries = RDPCertificateTrust.DefaultsStore.shared.entries()
+    @State private var entries: [Entry]
     @State private var selection = Set<String>()
     @FocusState private var listFocused: Bool
 
+    init(things: Remembered<Entry, Row>) {
+        self.things = things
+        _entries = State(initialValue: things.entries())
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(t("Settings.CertSheetTitle")).font(.headline)
-            List(entries, id: \.key, selection: $selection) { entry in
-                RememberedCertificateRow(entry: entry)
+            Text(things.title).font(.headline)
+            List(entries, id: things.key, selection: $selection) { entry in
+                things.row(entry)
             }
             .listStyle(.bordered)
             .focused($listFocused)
             .onDeleteCommand(perform: forgetSelected)
             .overlay {
                 if entries.isEmpty {
-                    Text(t("Settings.CertListEmpty")).foregroundStyle(.secondary)
+                    Text(things.empty).foregroundStyle(.secondary)
                 }
             }
             .frame(minHeight: 240, idealHeight: 320)
@@ -752,8 +807,8 @@ private struct RememberedCertificatesList: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(selection.isEmpty)
-                .help(t("Settings.CertForgetSelected"))
-                .accessibilityLabel(t("Settings.CertForgetSelected"))
+                .help(things.forgetSelected)
+                .accessibilityLabel(things.forgetSelected)
                 Spacer()
                 Button(t("Settings.CertDone")) { dismiss() }
                     .keyboardShortcut(.defaultAction)
@@ -763,7 +818,7 @@ private struct RememberedCertificatesList: View {
         .frame(width: 560)
         .defaultFocus($listFocused, true)
         .onExitCommand { dismiss() }
-        // A certificate trusted while the list is open shows up in it.
+        // One accepted while the list is open shows up in it.
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: DispatchQueue.main)) { _ in
             reload()
@@ -772,13 +827,13 @@ private struct RememberedCertificatesList: View {
 
     private func forgetSelected() {
         guard !selection.isEmpty else { return }
-        RDPCertificateTrust.DefaultsStore.shared.forget(selection)
+        things.forget(selection)
         reload()
     }
 
     private func reload() {
-        entries = RDPCertificateTrust.DefaultsStore.shared.entries()
-        selection.formIntersection(entries.map(\.key))
+        entries = things.entries()
+        selection.formIntersection(entries.map { $0[keyPath: things.key] })
     }
 }
 
@@ -808,5 +863,29 @@ private struct RememberedCertificateRow: View {
         df.timeStyle = .none
         return String(format: t("Settings.CertIssued"), d.subject,
                       d.notAfter.map(df.string(from:)) ?? "?", df.string(from: d.trusted))
+    }
+}
+
+/// One VNC server: its address and port, and whether it has shown a certificate or was accepted
+/// without one, and when.
+private struct RememberedVNCServerRow: View {
+    let server: VNCServerTrust.Server
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(server.key)
+            Text(details)
+                .font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1).truncationMode(.tail)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var details: String {
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .none
+        return String(format: t(server.verified ? "Settings.VNCServerVerified" : "Settings.VNCServerAccepted"),
+                      df.string(from: server.since))
     }
 }

@@ -11,6 +11,24 @@ Under **VNC display › Authentication**:
 
 VeNCrypt with TLS is supported. A server whose certificate the Mac does not trust is refused. QEMU's anonymous TLS needs a `dh-params.pem` in its credentials folder.
 
+### A server without a certificate
+
+Apple's sign-in, UltraVNC's Windows logon and TLS without a certificate do not say who is at the other end: another computer that answers in the server's place gets the user name and password. The first time a connection is about to send them to such a server, the app asks:
+
+- **Trust and Connect** sends them and remembers the server, so the next connections do not ask.
+- **Connect Once** sends them this time only.
+- **Cancel** ends the connection with nothing sent.
+
+A server is remembered by its address and port, whatever network the Mac is on: the same address can be another computer on another network.
+
+A server that has shown a certificate the Mac trusts is remembered as well. If it comes without one later, the app warns before it goes on. That happens when the server's settings were changed, and it is also what an intercepted connection looks like.
+
+The VNC password is not asked about: it stays on the Mac, and the server gets only an answer worked out from it.
+
+The remembered servers are in Settings, under **VNC › Advanced**, where they can be forgotten.
+
+UltraVNC's Windows logon also encrypts weakly. Someone who can record the connection can work out the password, so use it only on a network you trust or through a VPN.
+
 ## Display
 
 - **Scaling**: fit to the tab keeping proportions, free, or none (one remote pixel per point).

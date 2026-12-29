@@ -547,6 +547,7 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "VNC.Reason.TLSFailed" = "Nie udało się nawiązać bezpiecznego połączenia z serwerem. Serwer z certyfikatem, któremu Mac nie ufa, jest odrzucany.";
 "VNC.Reason.NoPassword" = "Serwer wymaga hasła, a połączenie go nie ma.";
 "VNC.Reason.PlainRefused" = "Serwer chce otrzymać nazwę użytkownika i hasło bez szyfrowania; połączenie nie zostało nawiązane.";
+"VNC.Reason.NotTrusted" = "Połączenie zostało przerwane przed wysłaniem hasła, ponieważ serwer nie mógł potwierdzić swojej tożsamości.";
 "VNC.Reason.LogonFailed" = "Logowanie nie powiodło się: hasło albo nazwa użytkownika i hasło nie zostały przyjęte.";
 "VNC.Reason.ConnectionLost" = "Połączenie z serwerem zostało utracone.";
 "VNC.Reason.ProxyUnsupported" = "To połączenie prowadzi przez serwer proxy ustawiony w mRemoteNG. mRemoteNXT nie obsługuje jeszcze proxy dla VNC i nie łączy się z jego pominięciem.";

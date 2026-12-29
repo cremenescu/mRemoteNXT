@@ -179,9 +179,9 @@ extension SettingsFileEntry {
 }
 
 /// What the settings file holds: every setting in the Settings window, page by page in the
-/// order of the window, the remembered RDP certificates with their page, then the external
-/// tools and the Quick Connect history. Master passwords are not in it (they are in the
-/// Keychain, one per configuration file).
+/// order of the window, the remembered RDP certificates and VNC servers with their pages, then
+/// the external tools and the Quick Connect history. Master passwords are not in it (they are
+/// in the Keychain, one per configuration file).
 @MainActor
 enum SettingsFileTable {
     // BEGIN settings-file coverage. Tests/MRNGCoreTests/SettingsFileTests.swift checks that
@@ -282,6 +282,10 @@ enum SettingsFileTable {
     /// was trusted and until when it is valid.
     static var certificates: RDPCertificateTrust.DefaultsStore { .shared }
 
+    /// The remembered VNC servers, a Server element each under VNCAdvanced › Remembered: the
+    /// address, whether it has shown a certificate or was accepted without one, and when.
+    static var vncServers: VNCServerTrust.KnownServers { .shared }
+
     /// What the Command key pickers offer, as SettingsView names them.
     private static var commandRoles: [(CommandKeyRole, String)] {
         [(.mac, t("Settings.CommandKey.Mac")),
@@ -300,6 +304,7 @@ enum SettingsFileTable {
     static let stores: [String: String] = [
         "LanguageManager": "in the file: General, Language",
         "DefaultsStore": "in the file: the remembered RDP certificates (certificates above)",
+        "KnownServers": "in the file: the remembered VNC servers (vncServers above)",
         "AppModel": "left out: the configuration in the front window, whose master password is in the Keychain",
         "WindowRegistry": "left out: which window is in front",
         "SettingsFileStore": "left out: whether the last save of this file worked",
@@ -324,14 +329,15 @@ enum SettingsFileTable {
             let mine = all.filter { $0.page == page }
             guard let name = mine.first?.element else { continue }
             let attributes: [SettingsFile.Attribute] = mine.map { .init($0.attribute, $0.current()) }
-            if page == .rdpCerts {
-                // An empty Remembered says there are none; a file without it leaves them as they are.
-                out.append(SettingsFile.Element(name, attributes, children: [
-                    SettingsFile.Element("Remembered", children: certificates.entries().map(certificateElement)),
-                ]))
-                continue
+            let remembered: [SettingsFile.Element]? = switch page {
+            case .rdpCerts: certificates.entries().map(certificateElement)
+            case .vncAdvanced: vncServers.entries().map(vncServerElement)
+            default: nil
             }
-            out.append(SettingsFile.Element(name, attributes))
+            // An empty Remembered says there are none; a file without it leaves them as they are.
+            out.append(SettingsFile.Element(name, attributes, children: remembered.map {
+                [SettingsFile.Element("Remembered", children: $0)]
+            } ?? []))
         }
         out.append(SettingsFile.Element("QuickConnect", [.init("Protocol", QuickConnectHistory.lastProtocol)],
                                         children: QuickConnectHistory.entries.map { e in
@@ -356,8 +362,7 @@ enum SettingsFileTable {
     /// A Certificate element of a file, nil unless it names a server ("host:port") and a
     /// fingerprint. Details count only complete, as the store keeps them.
     static func certificate(_ e: SettingsFile.Element) -> RDPCertificateTrust.RememberedCertificate? {
-        guard let server = e.value("Server")?.trimmingCharacters(in: .whitespaces).lowercased(),
-              server.range(of: #"^[^\s:][^\s]*:\d{1,5}$"#, options: .regularExpression) != nil,
+        guard let server = storeKey(e.value("Server")),
               let fingerprint = e.value("Fingerprint")?.trimmingCharacters(in: .whitespaces).uppercased(),
               fingerprint.range(of: #"^[0-9A-F]{2}(:[0-9A-F]{2})+$"#, options: .regularExpression) != nil
         else { return nil }
@@ -367,6 +372,27 @@ enum SettingsFileTable {
             details = .init(subject: subject, notAfter: e.value("NotAfter").flatMap(dates.date(from:)), trusted: trusted)
         }
         return .init(key: server, fingerprint: fingerprint, details: details)
+    }
+
+    private static func vncServerElement(_ s: VNCServerTrust.Server) -> SettingsFile.Element {
+        SettingsFile.Element("Server", [.init("Address", s.key), .init("Certificate", s.verified ? "true" : "false"),
+                                        .init("Since", SettingsFile.timestamp(s.since))])
+    }
+
+    /// A Server element of a file, nil unless all three are in it: a server that is taken for
+    /// an accepted one gets the password without asking.
+    static func vncServer(_ e: SettingsFile.Element) -> VNCServerTrust.Server? {
+        guard let server = storeKey(e.value("Address")),
+              let verified = e.value("Certificate").flatMap(SettingsFileEntry.bool),
+              let since = e.value("Since").flatMap(ISO8601DateFormatter().date(from:)) else { return nil }
+        return .init(key: server, verified: verified, since: since)
+    }
+
+    /// A server as both stores name it, "host:port"; nil for anything else.
+    private static func storeKey(_ value: String?) -> String? {
+        guard let key = value?.trimmingCharacters(in: .whitespaces).lowercased(),
+              key.range(of: #"^[^\s:][^\s]*:\d{1,5}$"#, options: .regularExpression) != nil else { return nil }
+        return key
     }
 }
 
@@ -580,6 +606,7 @@ struct SettingsImportPlan {
     private var settings: [(SettingsFileEntry, String)] = []
     private var tools: [ExternalTool]?
     private var certificates: [RDPCertificateTrust.RememberedCertificate]?
+    private var vncServers: [VNCServerTrust.Server]?
     private var history: [QuickConnectHistoryEntry]?
     private var historyProtocol: String?
 
@@ -640,20 +667,34 @@ struct SettingsImportPlan {
                         settings.append((entry, a.value))
                     }
                 }
-                if element.name == "RDPCertificates",
-                   let remembered = element.children.first(where: { $0.name == "Remembered" }) {
+                guard let remembered = element.children.first(where: { $0.name == "Remembered" }) else { continue }
+                // Whether the file's list goes in place of the one kept here: it does when it
+                // names other servers, or keeps something else about one of them. A server named
+                // twice keeps the last of the two, as replaceAll does.
+                func replaces<Entry, Kept: Equatable>(_ now: [Entry], with list: [Entry], on page: SettingsView.Page,
+                                                      _ label: String, _ kept: (Entry) -> (String, Kept)) -> Bool {
+                    func byServer(_ l: [Entry]) -> [String: Kept] {
+                        Dictionary(l.map(kept), uniquingKeysWith: { _, last in last })
+                    }
+                    guard byServer(list) != byServer(now) else { return false }
+                    let number = LanguageManager.shared.number
+                    changes[page, default: []].append(Row(label: SettingsFileEntry.rowLabel(label),
+                                                          now: number(now.count), file: number(list.count)))
+                    return true
+                }
+                switch element.name {
+                case "RDPCertificates":
                     let list = remembered.children.filter { $0.name == "Certificate" }
                         .compactMap(SettingsFileTable.certificate)
-                    let now = SettingsFileTable.certificates.entries()
-                    // A server named twice keeps its last fingerprint, as replaceAll does.
-                    func pins(_ l: [RDPCertificateTrust.RememberedCertificate]) -> [String: String] {
-                        Dictionary(l.map { ($0.key, $0.fingerprint) }, uniquingKeysWith: { _, last in last })
-                    }
-                    guard pins(list) != pins(now) else { continue }
-                    let number = LanguageManager.shared.number
-                    changes[.rdpCerts, default: []].append(Row(label: SettingsFileEntry.rowLabel("Settings.CertRemembered"),
-                                                               now: number(now.count), file: number(list.count)))
-                    certificates = list
+                    if replaces(SettingsFileTable.certificates.entries(), with: list, on: .rdpCerts,
+                                "Settings.CertRemembered", { ($0.key, $0.fingerprint) }) { certificates = list }
+                case "VNCAdvanced":
+                    let list = remembered.children.filter { $0.name == "Server" }
+                        .compactMap(SettingsFileTable.vncServer)
+                    if replaces(SettingsFileTable.vncServers.entries(), with: list, on: .vncAdvanced,
+                                "Settings.VNCServersRemembered", { ($0.key, $0.verified) }) { vncServers = list }
+                default:
+                    break
                 }
             }
         }
@@ -672,6 +713,7 @@ struct SettingsImportPlan {
         for (entry, value) in settings { entry.apply(value) }
         if let tools { Preferences.shared[keyPath: SettingsFileTable.tools] = tools }
         if let certificates { SettingsFileTable.certificates.replaceAll(with: certificates) }
+        if let vncServers { SettingsFileTable.vncServers.replaceAll(with: vncServers) }
         if let history { QuickConnectHistory.replace(with: history) }
         if let historyProtocol { QuickConnectHistory.lastProtocol = historyProtocol }
     }

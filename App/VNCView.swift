@@ -112,9 +112,20 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     }
 
     func stop() {
+        stopped = true
+        dismissServerQuestion()
         clipboardTimer?.invalidate()
         clipboardTimer = nil
         client?.stop()
+    }
+    /// Set once the session is closed: an answer about its server arriving after that is ignored.
+    private var stopped = false
+    /// The question about the server on screen, so a closed session can take it down.
+    private weak var serverAlert: NSAlert?
+
+    private func dismissServerQuestion() {
+        guard let sheet = serverAlert?.window, let parent = sheet.sheetParent else { return }
+        parent.endSheet(sheet, returnCode: .cancel)
     }
 
     func previewImage() -> CGImage? { lastImage }
@@ -235,8 +246,70 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         lastPasteboardChange = pb.changeCount
     }
 
+    /// The connection is about to log on. A server that has proved who it is gets the password,
+    /// and so does one the user let have it before; about any other the user is asked first.
+    /// See VNCServerTrust for the order of the checks.
+    @objc(vncClient:willLogOnVerified:passwordSent:reply:)
+    func vncClient(_ client: VNCClient, willLogOnVerified verified: Bool, passwordSent: Bool,
+                   reply: @escaping (Bool) -> Void) {
+        guard !stopped else { reply(false); return }
+        let servers = VNCServerTrust.KnownServers.shared
+        let key = VNCServerTrust.key(host: client.host, port: Int(client.port))
+        switch VNCServerTrust.evaluate(verified: verified, passwordSent: passwordSent,
+                                       remembered: servers.server(for: key)) {
+        case .logOn:
+            if verified { servers.remember(key, verified: true) }
+            reply(true)
+        case .askNew:
+            askAboutServer(client.host, key: key, changed: false, reply: reply)
+        case .askChanged:
+            askAboutServer(client.host, key: key, changed: true, reply: reply)
+        }
+    }
+
+    /// Whether a server that cannot prove who it is may have the password, as a sheet on this
+    /// window. The tab may not be the one on screen, so the title names the connection.
+    /// `changed`: it did prove it before.
+    private func askAboutServer(_ host: String, key: String, changed: Bool,
+                                reply: @escaping (Bool) -> Void) {
+        let alert = NSAlert()
+        if changed {
+            // The dangerous case. Not going on is the default button (Return).
+            alert.alertStyle = .critical
+            alert.messageText = String(format: t("VNC.Trust.ChangedTitle"), host, session.node.name)
+            alert.informativeText = t("VNC.Trust.ChangedBody")
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.addButton(withTitle: t("VNC.Trust.ConnectAnyway"))
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = String(format: t("VNC.Trust.NewTitle"), host, session.node.name)
+            alert.informativeText = t("VNC.Trust.NewBody")
+            alert.addButton(withTitle: t("Cert.TrustAndRemember"))
+            alert.addButton(withTitle: t("Cert.ConnectOnce"))
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.buttons[2].keyEquivalent = "\u{1b}"
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            // The session was closed while the question was up: nobody to log on any more.
+            guard let self, !self.stopped else { reply(false); return }
+            switch (response, changed) {
+            case (.alertFirstButtonReturn, false), (.alertSecondButtonReturn, true):
+                VNCServerTrust.KnownServers.shared.remember(key, verified: false)
+                reply(true)
+            case (.alertSecondButtonReturn, false):
+                reply(true)
+            default:
+                reply(false)
+            }
+        }
+        guard let window else { finish(alert.runModal()); return }
+        serverAlert = alert
+        alert.beginSheetModal(for: window, completionHandler: finish)
+    }
+
     func vncClient(_ client: VNCClient, didDisconnectWithError error: String?, reason: String?) {
         connected = false
+        dismissServerQuestion()
         clipboardTimer?.invalidate()
         clipboardTimer = nil
         // The explanation first; LibVNCClient's own wording under it.
