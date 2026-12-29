@@ -171,7 +171,6 @@
 "Settings.SharedFolderClear" = "Vymazat";
 "Settings.SharedFolderNote" = "V relaci se objeví jako jednotka pod \\\\tsclient, čitelná i zapisovatelná z obou stran. Dokud je prázdná, nic se nesdílí. Platí pro relace otevřené potom.";
 "Settings.LanguagePicker" = "Jazyk rozhraní";
-"Settings.LanguageNote" = "Některé popisky se mohou změnit až při dalším překreslení.";
 "Settings.ToolsMacros" = "Dostupná makra: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Název";
 "Settings.ToolCommandPlaceholder" = "Příkaz (např. ping -c 5 %Host%)";

@@ -93,6 +93,8 @@ enum HelpWindow {
             rootView: HelpView().environmentObject(LanguageManager.shared))
         let w = NSWindow(contentViewController: hosting)
         w.title = t("Help.WindowTitle")
+        // From here on the view gives it, again for another language.
+        hosting.sceneBridgingOptions = .title
         w.setContentSize(NSSize(width: 680, height: 560))
         w.styleMask = [.titled, .closable, .resizable, .miniaturizable]
         w.center()
@@ -122,6 +124,7 @@ struct HelpView: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .navigationTitle(t("Help.WindowTitle"))
         // Re-render when the user switches language while the window is open.
         .id(lang.choice)
     }

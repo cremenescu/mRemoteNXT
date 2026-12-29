@@ -164,7 +164,7 @@
 "Settings.SharedFolderClear" = "Sterge";
 "Settings.SharedFolderNote" = "Apare in sesiune ca disc sub \\\\tsclient, cu citire si scriere din ambele parti. Cat timp e gol nu se partajeaza nimic. Se aplica la sesiunile deschise dupa modificare.";
 "Settings.LanguagePicker" = "Limba interfetei";
-"Settings.LanguageNote" = "Unele etichete se vor actualiza la urmatoarea redesenare.";
+"Settings.LanguageMenusNote" = "Meniurile standard macOS se schimba la urmatoarea pornire a aplicatiei.";
 "Settings.ToolsMacros" = "Macro-uri disponibile: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Nume";
 "Settings.ToolCommandPlaceholder" = "Comanda (ex: ping -c 5 %Host%)";

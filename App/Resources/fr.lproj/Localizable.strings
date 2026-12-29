@@ -171,7 +171,6 @@
 "Settings.SharedFolderClear" = "Effacer";
 "Settings.SharedFolderNote" = "Apparaît dans la session comme un disque sous \\\\tsclient, lisible et modifiable des deux côtés. Rien n'est partagé tant que ce champ est vide. S'applique aux sessions ouvertes ensuite.";
 "Settings.LanguagePicker" = "Langue de l'interface";
-"Settings.LanguageNote" = "Certains libellés se mettront à jour au prochain rafraîchissement de la vue.";
 "Settings.ToolsMacros" = "Macros disponibles : %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Nom";
 "Settings.ToolCommandPlaceholder" = "Commande (par ex. ping -c 5 %Host%)";

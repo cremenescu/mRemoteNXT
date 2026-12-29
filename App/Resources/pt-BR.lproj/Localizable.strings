@@ -171,7 +171,6 @@
 "Settings.SharedFolderClear" = "Limpar";
 "Settings.SharedFolderNote" = "Aparece na sessão como uma unidade em \\\\tsclient, com leitura e escrita em ambos os lados. Nada é compartilhado enquanto isso estiver vazio. Aplica-se às sessões abertas posteriormente.";
 "Settings.LanguagePicker" = "Idioma da interface";
-"Settings.LanguageNote" = "Alguns rótulos podem ser atualizados apenas na próxima renderização da tela.";
 "Settings.ToolsMacros" = "Macros disponíveis: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Nome";
 "Settings.ToolCommandPlaceholder" = "Comando (ex.: ping -c 5 %Host%)";

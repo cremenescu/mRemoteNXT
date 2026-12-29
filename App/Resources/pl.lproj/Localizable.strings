@@ -171,7 +171,6 @@
 "Settings.SharedFolderClear" = "Wyczyść";
 "Settings.SharedFolderNote" = "Pojawia się w sesji jako dysk w \\\\tsclient, z odczytem i zapisem po obu stronach. Dopóki pole jest puste, nic nie jest udostępniane. Dotyczy sesji otwartych później.";
 "Settings.LanguagePicker" = "Język interfejsu";
-"Settings.LanguageNote" = "Niektóre etykiety mogą zostać zaktualizowane przy następnym odświeżeniu widoku.";
 "Settings.ToolsMacros" = "Dostępne makra: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Nazwa";
 "Settings.ToolCommandPlaceholder" = "Polecenie (np. ping -c 5 %Host%)";

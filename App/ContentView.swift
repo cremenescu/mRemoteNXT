@@ -290,7 +290,6 @@ struct NewConnectionTypeItems: View {
 
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var lang: LanguageManager
 
     var body: some View {
         NavigationSplitView(columnVisibility: $model.sidebarVisibility) {
@@ -326,7 +325,6 @@ struct ContentView: View {
         // Gives the proxy icon, so Cmd- or right-clicking the title shows the full path —
         // the quick way to tell apart several confCons.xml files in different folders.
         .navigationDocument(model.fileURL ?? URL(fileURLWithPath: "/"))
-        .id(lang.choice) // force whole tree rebuild on language switch
         .confirmationDialog(
             String(format: t("Delete.Title"), model.pendingDelete?.name ?? ""),
             isPresented: Binding(get: { model.pendingDelete != nil },
