@@ -139,6 +139,8 @@ struct SettingsView: View {
         // It opens at its smallest: .windowResizability(.contentMinSize) on the scene keeps
         // the min. No max, so the window can be dragged freely larger.
         .frame(minWidth: least.width, idealWidth: least.width, minHeight: least.height, idealHeight: least.height)
+        // The scene's own title stays in the language the window was opened in.
+        .navigationTitle(t("Settings.Title"))
         // Made anew for another language; the page shown stays, since it is this view's state.
         .id(lang.choice)
     }
