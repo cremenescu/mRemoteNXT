@@ -2,7 +2,9 @@
 
 ## How sessions run
 
-SSH and Telnet tabs run the system's own `ssh` and `telnet` in a terminal inside the tab, so your `~/.ssh/config`, known hosts, keys and agent all apply as they do in Terminal.
+SSH and Telnet tabs run the system's own `ssh` and `telnet` in a terminal inside the tab, so your `~/.ssh/config`, keys and agent all apply as they do in Terminal.
+
+The keys of the servers are kept apart from Terminal's, in `~/Library/Application Support/mRemoteNXT/known_hosts`. A server the app has not been to before is taken without a question. One whose key has changed is refused, and `ssh` says which line of the file to delete if you know why it changed. Jump hosts are checked as in Terminal, against `~/.ssh/known_hosts`, and `ssh` asks about a new one.
 
 macOS no longer includes `telnet`; install it with `brew install telnet`. The app finds it where Homebrew puts it, and a Telnet tab says so when it is missing.
 
