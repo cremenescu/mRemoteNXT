@@ -273,6 +273,8 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         }
     }
 
+    /// Asked by the timer, and before a key or a button goes down: what is copied and pasted
+    /// at once has to get there before its Paste.
     private func sendPasteboardIfChanged() {
         guard canSendInput, Self.clipboardEnabled, isActiveTab, window?.isKeyWindow == true else { return }
         let pb = NSPasteboard.general
@@ -481,6 +483,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     func mouse(_ e: NSEvent, press: Int32 = 0, release: Int32 = 0) {
         guard canSendInput else { buttons = 0; return }
         guard let p = remotePoint(e) else { return }
+        if press != 0 { sendPasteboardIfChanged() }
         buttons = (buttons | press) & ~release
         lastPointer = p
         client?.pointerAt(x: p.x, y: p.y, buttons: buttons)
@@ -533,6 +536,8 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     /// stands in for Ctrl, both Command keys or the one chosen in Settings, as in RDP.
     override func flagsChanged(with event: NSEvent) {
         guard canSendInput else { return }
+        // Before Ctrl or Command, not only before the V: the server needs a moment for it.
+        sendPasteboardIfChanged()
         let flags = event.modifierFlags
         let ctrl = flags.contains(.control) || (!serverIsMac && RDPNSView.redirectedCommandHeld(flags))
         send(&sentCtrl, ctrl, Keysym.controlL)
@@ -556,6 +561,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
             if let keysym = pressedKeys.removeValue(forKey: e.keyCode) { client?.key(keysym, down: false) }
             return
         }
+        sendPasteboardIfChanged()
         let flags = e.modifierFlags
         let commandToServer = serverIsMac ? flags.contains(.command) : RDPNSView.redirectedCommandHeld(flags)
         // A Command key that stays with the Mac: whatever reaches us with it held was not a
@@ -592,8 +598,14 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
             keysym = k
         }
         // A press still held (key repeat) is sent again, as keyboards do.
-        pressedKeys[e.keyCode] = keysym
         client?.key(keysym, down: true)
+        // While Command is held, AppKit tells of no key that it was let go of: it would stay
+        // down on the server.
+        if flags.contains(.command) {
+            client?.key(keysym, down: false)
+        } else {
+            pressedKeys[e.keyCode] = keysym
+        }
     }
 
     override func resignFirstResponder() -> Bool {

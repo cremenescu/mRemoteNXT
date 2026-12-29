@@ -104,11 +104,12 @@ void vnccore_set_diagnostic_logging(bool enabled, const char *dir) {
 
 // MARK: - State
 
-enum { EV_POINTER = 1, EV_KEY = 2 };
+enum { EV_POINTER = 1, EV_KEY = 2, EV_CLIPBOARD = 3 };
 
 typedef struct {
     int type;
     int a, b, c;   // pointer: x, y, mask — key: keysym, down
+    char *text;    // clipboard: the text, freed once it is sent or dropped
 } VNCEvent;
 
 #define QUEUE_SIZE 1024
@@ -135,7 +136,6 @@ struct VNCCore {
     int wake[2];        // self-pipe: input is waiting, or the connection is asked to end
     VNCEvent events[QUEUE_SIZE];
     int head, count;
-    char *clipboard;    // the latest text to put on the server's clipboard
 
     // The connection thread's own.
     rfbClient *client;
@@ -442,20 +442,19 @@ static bool send_input(VNCCore *c) {
     for (int i = 0; i < n; i++) batch[i] = c->events[(c->head + i) % QUEUE_SIZE];
     c->head = 0;
     c->count = 0;
-    char *clip = c->clipboard;
-    c->clipboard = NULL;
     pthread_mutex_unlock(&c->lock);
 
     rfbClient *cl = c->client;
     bool ok = true;
-    for (int i = 0; i < n && ok; i++) {
-        if (batch[i].type == EV_POINTER)
+    for (int i = 0; i < n; i++) {
+        if (ok && batch[i].type == EV_POINTER)
             ok = SendPointerEvent(cl, batch[i].a, batch[i].b, batch[i].c);
-        else if (batch[i].type == EV_KEY)
+        else if (ok && batch[i].type == EV_KEY)
             ok = SendKeyEvent(cl, (uint32_t)batch[i].a, batch[i].b ? TRUE : FALSE);
+        else if (ok && batch[i].type == EV_CLIPBOARD)
+            ok = send_clipboard(cl, batch[i].text);
+        free(batch[i].text);
     }
-    if (ok && clip) ok = send_clipboard(cl, clip);
-    free(clip);
     return ok;
 }
 
@@ -718,7 +717,7 @@ void vnccore_free(VNCCore *c) {
     if (c->wake[0] >= 0) close(c->wake[0]);
     if (c->wake[1] >= 0) close(c->wake[1]);
     pthread_mutex_destroy(&c->lock);
-    free(c->clipboard);
+    for (int i = 0; i < c->count; i++) free(c->events[(c->head + i) % QUEUE_SIZE].text);
     if (c->password) memset(c->password, 0, strlen(c->password));
     free(c->host);
     free(c->username);
@@ -732,47 +731,43 @@ static void push_event(VNCCore *c, VNCEvent ev) {
     pthread_mutex_lock(&c->lock);
     if (!c->connected || c->stopping) {
         pthread_mutex_unlock(&c->lock);
+        free(ev.text);
         return;
     }
-    if (ev.type == EV_POINTER && c->count > 0) {
-        // A newer position with the same buttons replaces one not sent yet.
+    if (c->count > 0) {
+        // A newer position with the same buttons replaces one not sent yet, a newer text one
+        // that nothing typed or clicked after it could have used.
         VNCEvent *last = &c->events[(c->head + c->count - 1) % QUEUE_SIZE];
-        if (last->type == EV_POINTER && last->c == ev.c) {
+        if (last->type == ev.type
+            && (ev.type == EV_CLIPBOARD || (ev.type == EV_POINTER && last->c == ev.c))) {
+            free(last->text);
             *last = ev;
             pthread_mutex_unlock(&c->lock);
             return;
         }
     }
-    if (c->count < QUEUE_SIZE) {
+    bool full = c->count == QUEUE_SIZE;
+    if (!full) {
         c->events[(c->head + c->count) % QUEUE_SIZE] = ev;
         c->count++;
     }
     pthread_mutex_unlock(&c->lock);
+    if (full) free(ev.text);
     wake_thread(c);
 }
 
 void vnccore_pointer(VNCCore *c, int x, int y, int buttonMask) {
     if (!c) return;
-    push_event(c, (VNCEvent){ EV_POINTER, x, y, buttonMask });
+    push_event(c, (VNCEvent){ EV_POINTER, x, y, buttonMask, NULL });
 }
 
 void vnccore_key(VNCCore *c, uint32_t keysym, bool down) {
     if (!c) return;
-    push_event(c, (VNCEvent){ EV_KEY, (int)keysym, down ? 1 : 0, 0 });
+    push_event(c, (VNCEvent){ EV_KEY, (int)keysym, down ? 1 : 0, 0, NULL });
 }
 
 void vnccore_clipboard(VNCCore *c, const char *utf8) {
     if (!c || !utf8) return;
     char *copy = strdup(utf8);
-    if (!copy) return;
-    pthread_mutex_lock(&c->lock);
-    if (!c->connected || c->stopping) {
-        pthread_mutex_unlock(&c->lock);
-        free(copy);
-        return;
-    }
-    free(c->clipboard);
-    c->clipboard = copy;
-    pthread_mutex_unlock(&c->lock);
-    wake_thread(c);
+    if (copy) push_event(c, (VNCEvent){ EV_CLIPBOARD, 0, 0, 0, copy });
 }

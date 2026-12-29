@@ -76,7 +76,8 @@ void vnccore_free(VNCCore *core);
 void vnccore_pointer(VNCCore *core, int x, int y, int buttonMask);
 /// An X11 keysym, pressed or released.
 void vnccore_key(VNCCore *core, uint32_t keysym, bool down);
-/// Puts text on the server's clipboard. Only the latest text waiting is sent.
+/// Puts text on the server's clipboard, in its turn among the keys and the clicks: a Paste
+/// sent after it is for this text.
 void vnccore_clipboard(VNCCore *core, const char *utf8);
 
 #ifdef __cplusplus

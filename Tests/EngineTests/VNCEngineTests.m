@@ -929,6 +929,46 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertEqualObjects(seen, (@[ @"2,2 0", @"4,4 1", @"5,5 0" ]));
 }
 
+/// A Paste typed after the copying is for the new text, one typed before it for the old.
+- (void)testClipboardKeepsItsPlaceAmongTheKeys {
+    enum { W = 16, H = 16 };
+    NSMutableArray<NSString *> *seen = [NSMutableArray array];
+    dispatch_semaphore_t held = dispatch_semaphore_create(0), go = dispatch_semaphore_create(0),
+                         collected = dispatch_semaphore_create(0);
+    [self serve:^(FakeVNC *s) {
+        FakeVNCMessage m;
+        if (!open_session(s, "RFB 003.008\n", W, H, "Busy", NULL, NULL, NULL)) return;
+        // As above: the client's thread sends nothing while it waits for the last bytes.
+        const uint8_t head[16] = { 0, 0, 0, 1, 0, 0, 0, 0, 0, W, 0, H, 0, 0, 0, 0 };
+        uint8_t pixels[W * H * 4] = { 0 };
+        if (!fakevnc_send(s, head, sizeof head) || !fakevnc_send(s, pixels, sizeof pixels - 4)) return;
+        dispatch_semaphore_signal(held);
+        if (dispatch_semaphore_wait(go, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) != 0) return;
+        if (!fakevnc_send(s, pixels, 4)) return;
+        while (seen.count < 4 && fakevnc_next(s, &m)) {
+            if (m.type == FAKEVNC_KEY) [seen addObject:[NSString stringWithFormat:@"key %x", m.key]];
+            else if (m.type == FAKEVNC_CUT_TEXT) [seen addObject:[NSString stringWithFormat:@"text %s", m.text]];
+        }
+        dispatch_semaphore_signal(collected);
+        fakevnc_wait_for_close(s, 30);
+    }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForConnected]);
+    XCTAssertEqual(take(held, 10), 0);
+    usleep(300000);   // the client's thread is now inside the update
+    vnccore_clipboard(_core, "one");
+    vnccore_key(_core, 0x61, true);
+    vnccore_clipboard(_core, "two");
+    vnccore_clipboard(_core, "three");
+    vnccore_key(_core, 0x62, true);
+    dispatch_semaphore_signal(go);
+    XCTAssertEqual(take(collected, 10), 0);
+    [self closeCleanly];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    // A text still waiting gives way to the next one only when nothing was typed in between.
+    XCTAssertEqualObjects(seen, (@[ @"text one", @"key 61", @"text three", @"key 62" ]));
+}
+
 - (void)testClipboardTravelsAsLatin1 {
     __block NSData *received;
     [self serve:^(FakeVNC *s) {
