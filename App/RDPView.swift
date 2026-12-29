@@ -4,6 +4,7 @@
 
 import SwiftUI
 import AppKit
+import Combine
 import Carbon.HIToolbox
 import MRNGCore
 
@@ -39,6 +40,9 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     private var client: RDPClient?
     private var desktop = CGSize(width: 1280, height: 800)
     private var statusLayer: CATextLayer?
+    /// What stands there, to be written again when the language changes.
+    private var statusText: (() -> String)?
+    private var languageNews: AnyCancellable?
     private var didConnectOnce = false
     /// Modifiers as the server last heard them. Tracked apart from the Mac's flags because
     /// they don't map one to one: a Command key can be Ctrl or Win, Option can be kept away
@@ -106,7 +110,13 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
         layer?.contentsGravity = .resizeAspect
-        showStatus("Connecting to \(session.node.hostname)...")
+        let host = session.node.hostname
+        showStatus(String(format: t("VNC.Connecting"), host))
+        languageNews = LanguageManager.shared.objectWillChange.sink { [weak self] in
+            self?.writeStatus()
+            self?.reconnectPanel?.writeTexts()
+            self?.layoutReconnectPanel()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) unsupported") }
@@ -493,7 +503,13 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 
     // MARK: - Status overlay
 
-    private func showStatus(_ text: String) {
+    private func showStatus(_ text: @autoclosure @escaping () -> String) {
+        statusText = text
+        writeStatus()
+    }
+
+    private func writeStatus() {
+        guard let text = statusText?() else { return }
         let tl = statusLayer ?? CATextLayer()
         tl.string = text
         tl.fontSize = 14
@@ -509,7 +525,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         tl.frame = CGRect(x: 0, y: bounds.midY - h / 2, width: max(1, bounds.width), height: h)
         if statusLayer == nil { layer?.addSublayer(tl); statusLayer = tl }
     }
-    private func clearStatus() { statusLayer?.removeFromSuperlayer(); statusLayer = nil }
+    private func clearStatus() { statusLayer?.removeFromSuperlayer(); statusLayer = nil; statusText = nil }
 
     /// A strip across the top of the desktop that goes away by itself. It sits over the
     /// remote image rather than taking room from it, so the desktop size never changes for

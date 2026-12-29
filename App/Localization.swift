@@ -13,13 +13,16 @@ func t(_ key: String, _ comment: String = "") -> String {
 
 /// Manages the user's language preference. macOS resolves `AppleLanguages`
 /// at app launch — we re-implement bundle lookup at runtime so the language
-/// switch in Settings takes effect immediately (no restart required for
-/// 99% of UI; views holding stale strings will refresh on next redraw).
+/// switch in Settings takes effect immediately, without a restart.
+///
+/// A SwiftUI view whose body asks for a text with t() is written again by itself for another
+/// language, and nothing around it is made anew: the sessions in a window stay connected. What
+/// AppKit draws has no such luck, and listens to objectWillChange.
 ///
 /// Nothing here names a language. The list comes from the `.lproj` folders that
 /// are actually in the bundle, so adding a translation is adding one folder —
 /// no enum to extend, no array to remember, no Swift to touch at all.
-final class LanguageManager: ObservableObject {
+final class LanguageManager: ObservableObject, Observable {
     static let shared = LanguageManager()
 
     /// Language codes shipped in this build, discovered from the bundle.
@@ -77,10 +80,15 @@ final class LanguageManager: ObservableObject {
     /// The language the strings come from, `auto` resolved to one in the bundle.
     private(set) var language = "en"
 
+    /// Which views have asked for a text. By hand, and not with @Observable, which would have
+    /// t() read a property that says so: texts are asked for off the main thread too.
+    private let readers = ObservationRegistrar()
+
     /// A whole number grouped the way the active language writes it: 1,000 in English,
     /// 1 000 in French, 1.000 in Romanian.
     func number(_ n: Int) -> String {
-        n.formatted(.number.locale(Locale(identifier: language)))
+        readers.access(self, keyPath: \.language)
+        return n.formatted(.number.locale(Locale(identifier: language)))
     }
 
     private init() {
@@ -101,6 +109,7 @@ final class LanguageManager: ObservableObject {
     /// interface showed raw identifiers like `Settings.MasterPasswordNote` — which is a
     /// hard thing to ask of someone contributing an evening of their time.
     func localized(_ key: String, comment: String) -> String {
+        readers.access(self, keyPath: \.language)
         let value = bundle.localizedString(forKey: key, value: Self.missing, table: nil)
         if value != Self.missing { return value }
         return fallbackBundle?.localizedString(forKey: key, value: key, table: nil) ?? key
@@ -127,16 +136,13 @@ final class LanguageManager: ObservableObject {
         } else {
             lang = choice.rawValue
         }
-        language = lang
         // Sync AppleLanguages too, so newly-spawned strings (alerts via OS) pick it up.
         UserDefaults.standard.set([lang], forKey: "AppleLanguages")
-        if let path = Bundle.main.path(forResource: lang, ofType: "lproj"),
-           let b = Bundle(path: path) {
-            bundle = b
-        } else {
-            bundle = .main
+        readers.withMutation(of: self, keyPath: \.language) {
+            language = lang
+            bundle = Bundle.main.path(forResource: lang, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
         }
-        // Nudge observers so SwiftUI views re-render with new strings.
+        // Once more now that the texts are the new ones, for those who listen.
         objectWillChange.send()
     }
 }

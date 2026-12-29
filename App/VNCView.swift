@@ -4,6 +4,7 @@
 
 import SwiftUI
 import AppKit
+import Combine
 import MRNGCore
 
 /// A VNC session's tab: the remote desktop, fitted into the tab or shown at one remote pixel
@@ -36,6 +37,9 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     private let imageLayer = CALayer()
     private let overlay = VNCOverlayView()
     private var statusLayer: CATextLayer?
+    /// What stands there, to be written again when the language changes.
+    private var statusText: (() -> String)?
+    private var languageNews: AnyCancellable?
 
     private var cadObserver: NSObjectProtocol?
     private var resignKeyObserver: NSObjectProtocol?
@@ -99,7 +103,9 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         addSubview(overlay)
 
         applyMode()
-        showStatus(String(format: t("VNC.Connecting"), session.node.hostname))
+        let host = session.node.hostname
+        showStatus(String(format: t("VNC.Connecting"), host))
+        languageNews = LanguageManager.shared.objectWillChange.sink { [weak self] in self?.writeStatus() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) unsupported") }
@@ -339,7 +345,13 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
 
     // MARK: - Status overlay
 
-    private func showStatus(_ text: String) {
+    private func showStatus(_ text: @autoclosure @escaping () -> String) {
+        statusText = text
+        writeStatus()
+    }
+
+    private func writeStatus() {
+        guard let text = statusText?() else { return }
         let tl = statusLayer ?? CATextLayer()
         tl.string = text
         tl.fontSize = 14
@@ -371,6 +383,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     private func clearStatus() {
         statusLayer?.removeFromSuperlayer()
         statusLayer = nil
+        statusText = nil
     }
 
     // MARK: - Remote pointer

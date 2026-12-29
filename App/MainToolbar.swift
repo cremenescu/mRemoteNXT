@@ -133,8 +133,8 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidation, N
         self.window = window
         window.toolbar = toolbar
         update()
-        // Whatever can change an icon: the model, the language, Customize Toolbar (a sheet), and
-        // the list, made anew for another language.
+        // Whatever can change an icon: the model, the language, Customize Toolbar (a sheet) and
+        // the list.
         let center = NotificationCenter.default
         watching = []
         for news in [model.objectWillChange.eraseToAnyPublisher(),
