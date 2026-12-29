@@ -890,6 +890,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     }
 
     private func clicked(_ e: NSEvent) {
+        // AppKit gives a view the keyboard for a click of the left button only.
+        if window?.firstResponder !== self { window?.makeFirstResponder(self) }
         refreshKeySettings()
         send(keys.click(held: Self.held(e.modifierFlags)))
     }
@@ -1208,13 +1210,7 @@ struct RDPContainer: NSViewRepresentable {
         view.isActiveTab = isActive || host.isLent
         // The host sizes the desktop view only while it is on screen; tell it which that is.
         host.isActive = isActive
-        guard isActive, !host.isLent else { return }
-        DispatchQueue.main.async {
-            guard let w = view.window else { return }
-            // Don't steal focus while the user is typing in a text field (e.g. search).
-            if w.firstResponder is NSText { return }
-            if w.firstResponder !== view { w.makeFirstResponder(view) }
-        }
+        if isActive, !host.isLent { WindowKeyboard.offer(to: view) }
     }
 
     static func dismantleNSView(_ host: SessionHostView<RDPNSView>, coordinator: ()) {

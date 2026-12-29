@@ -13,7 +13,7 @@
 | ⇧⌘] / ⇧⌘[ | Next / previous tab |
 | ⌥⌘T | Show or hide the tab bars |
 | ⌃⌘F | Full screen |
-| Return | Edit the selected connection |
+| Return | Edit the connection selected in the list. A click in the list takes the keyboard from the session; a click in the session or on its tab gives it back |
 | Double-click | Open the connection; [Settings](Settings.md#general) has what it does when the connection already has a tab |
 
 ## Inside RDP and VNC sessions

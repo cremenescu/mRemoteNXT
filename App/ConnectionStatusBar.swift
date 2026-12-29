@@ -386,7 +386,7 @@ struct ConnectionStatusBar: View {
 }
 
 /// Ends the edit in a field of the panel when the mouse goes down anywhere else in its
-/// window, and not only in the tree, whose clicks end any edit (EndsTextEditingOnClick).
+/// window, and not only in the tree, whose clicks end any edit (ListKeyboard).
 /// A field left in edit shows the next connection selected and takes the typing for it.
 private final class PanelEditEnder: ObservableObject {
     private var monitor: Any?

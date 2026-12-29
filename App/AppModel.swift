@@ -1450,8 +1450,7 @@ final class AppModel: ObservableObject {
         prepare(&session)
         sessionStates[session.id] = session.kind.hasLight ? .connecting : nil
         sessions.append(session)
-        selectedSessionID = session.id
-        selectedPanel = session.panel
+        bringForward(session)
         startReading(session)
         if opensInFullScreen(session) { SessionFullScreen.request(session.id, model: self) }
     }
@@ -1504,8 +1503,19 @@ final class AppModel: ObservableObject {
     /// Brings a session's tab forward, in its panel.
     func showSession(_ id: UUID) {
         guard let session = sessions.first(where: { $0.id == id }) else { return }
-        selectedSessionID = id
+        bringForward(session)
+    }
+
+    /// A tab that was picked or opened, and with it the keyboard, which the list keeps when a
+    /// tab comes to the front by itself.
+    private func bringForward(_ session: Session) {
+        selectedSessionID = session.id
         selectedPanel = session.panel
+        keyboardToFrontSession()
+    }
+
+    private func keyboardToFrontSession() {
+        WindowKeyboard.passFromList(to: selectedSessionID, in: WindowRegistry.shared.window(for: self))
     }
 
     /// The next or previous tab, in the order the tab bars show them, panels included —
@@ -1514,9 +1524,7 @@ final class AppModel: ObservableObject {
         let ordered = panels().flatMap { sessions(inPanel: $0) }
         guard !ordered.isEmpty else { return }
         let current = ordered.firstIndex { $0.id == selectedSessionID } ?? (delta > 0 ? -1 : 0)
-        let next = ordered[((current + delta) % ordered.count + ordered.count) % ordered.count]
-        selectedPanel = next.panel
-        selectedSessionID = next.id
+        bringForward(ordered[((current + delta) % ordered.count + ordered.count) % ordered.count])
     }
 
     func selectPanel(_ panel: String) {
@@ -1528,6 +1536,7 @@ final class AppModel: ObservableObject {
         } else if let first = inPanel.first {
             selectedSessionID = first.id
         }
+        keyboardToFrontSession()
     }
 
     /// A tab closing by itself because its session ended and Settings says so. Not while
@@ -1556,8 +1565,7 @@ final class AppModel: ObservableObject {
         for other in sessions(inPanel: session.panel) where other.id != session.id {
             closeSession(other.id)
         }
-        selectedPanel = session.panel
-        selectedSessionID = session.id
+        bringForward(session)
     }
 
     /// Reconnect: replace the session with a new one (fresh id) -> the view is
@@ -1595,6 +1603,7 @@ final class AppModel: ObservableObject {
         if select || selectedSessionID == session.id {
             selectedSessionID = fresh.id
             selectedPanel = fresh.panel
+            if select { keyboardToFrontSession() }
         }
         startReading(fresh)
         if wasOut || opensInFullScreen(fresh) { SessionFullScreen.request(fresh.id, model: self) }
@@ -1808,6 +1817,8 @@ final class AppModel: ObservableObject {
     /// Send Ctrl+Alt+Del to the given RDP or VNC session.
     func sendCtrlAltDel(_ session: Session) {
         NotificationCenter.default.post(name: .mrngSendCAD, object: session.id)
+        // The password is typed next.
+        if session.id == selectedSessionID { keyboardToFrontSession() }
     }
 
     func promptAndRename(_ session: Session) {

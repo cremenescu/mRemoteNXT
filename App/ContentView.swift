@@ -380,9 +380,11 @@ struct ContentView: View {
                     .scrollContentBackground(.hidden)
                     .environment(\.defaultMinListRowHeight, model.rowHeight)
                     // The rows take their clicks with a tap gesture and never the keyboard:
-                    // without this the search, Quick Connect or a field of the panel kept
-                    // the caret through a click on the tree.
-                    .background(EndsTextEditingOnClick())
+                    // without this the search, Quick Connect, a field of the panel or the
+                    // session kept it through a click on the tree.
+                    .background(ListKeyboard(session: model.selectedSessionID) {
+                        if model.selectedNodeID != nil { model.editorVisible = true }
+                    })
                     // "Reveal in sidebar" sets scrollTarget; FlatRow.id is the node id, so
                     // the proxy can reach it. Cleared async so revealing the same node twice
                     // still registers as a change.
@@ -581,7 +583,8 @@ struct TreeRow: View {
             model.selectedNodeID = node.id
             model.editorVisible = true
         }
-        .keyboardShortcut(.return)
+        // Only shown here: a closed menu hears no shortcut (ListKeyboard does).
+        .keyboardShortcut(.return, modifiers: [])
         Divider()
         if !node.isContainer {
             connectItems(node)
@@ -902,7 +905,7 @@ struct SessionTabView: View {
         .modifier(TabHoverPreview(sessionID: session.id, enabled: model.tabHoverPreview))
         .onTapGesture {
             model.hideTabPreview()
-            model.selectedSessionID = session.id
+            model.showSession(session.id)
         }
         .gesture(
             DragGesture(minimumDistance: 6, coordinateSpace: .named(SessionTabBar.space))
