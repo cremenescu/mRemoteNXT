@@ -565,10 +565,11 @@ struct SettingsView: View {
     /// The external tools: a name and a command line each, the macros said above them.
     @ViewBuilder private var toolsPage: some View {
         Section {
-            ForEach($prefs.externalTools) { $tool in
+            ForEach(prefs.externalTools) { tool in
+                let edited = binding(to: tool)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        TextField(t("Settings.ToolNamePlaceholder"), text: $tool.name,
+                        TextField(t("Settings.ToolNamePlaceholder"), text: edited.name,
                                   prompt: Text(t("Settings.ToolNamePlaceholder")))
                         Button(role: .destructive) {
                             prefs.externalTools.removeAll { $0.id == tool.id }
@@ -577,7 +578,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.borderless)
                     }
-                    TextField(t("Settings.ToolCommandPlaceholder"), text: $tool.commandLine,
+                    TextField(t("Settings.ToolCommandPlaceholder"), text: edited.commandLine,
                               prompt: Text(t("Settings.ToolCommandPlaceholder")))
                         .font(.system(.callout, design: .monospaced))
                 }
@@ -599,6 +600,18 @@ struct SettingsView: View {
             } label: {
                 Label(t("Settings.ToolAdd"), systemImage: "plus")
             }
+        }
+    }
+
+    /// The tool with this id, wherever it stands. A binding out of `ForEach($…)` goes by the place in
+    /// the list, and the field that has the keyboard reads its text once more after its tool is deleted:
+    /// with the last tool that place is gone, and the app with it.
+    private func binding(to tool: ExternalTool) -> Binding<ExternalTool> {
+        Binding {
+            prefs.externalTools.first { $0.id == tool.id } ?? tool
+        } set: { changed in
+            guard let at = prefs.externalTools.firstIndex(where: { $0.id == tool.id }) else { return }
+            prefs.externalTools[at] = changed
         }
     }
 
