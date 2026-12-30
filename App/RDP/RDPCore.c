@@ -450,6 +450,7 @@ static SSIZE_T mrng_retry_dialog(freerdp *instance, const char *what, size_t cur
     (void)what; (void)userarg;
     RDPCore *core = coreFromContext(instance->context);
     if (!core || mrng_stopping(core)) return -1;
+    if (core->certificateRejected) return -1; // turned down by the app, not a network that failed
     (void)current; // counted here: FreeRDP versions disagree on whether it starts at 0 or 1
     const UINT32 tries = freerdp_settings_get_uint32(instance->context->settings,
                                                      FreeRDP_AutoReconnectMaxRetries);

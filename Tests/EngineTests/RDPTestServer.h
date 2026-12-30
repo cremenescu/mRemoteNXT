@@ -45,6 +45,9 @@ void rdptest_free(RDPTestServer *server);
 /// From the next connection on the server offers no TLS: how it looks to a client when
 /// someone in between answers in its place.
 void rdptest_drop_tls(RDPTestServer *server);
+/// From the next connection on the server shows another certificate, as after it was installed
+/// again, or when another computer answers in its place.
+void rdptest_change_certificate(RDPTestServer *server);
 
 // MARK: - What the server saw
 

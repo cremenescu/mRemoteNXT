@@ -90,7 +90,8 @@ struct RDPTestServer {
     pthread_t listenerThread;
     atomic_bool stopping;
     atomic_bool listenerFinished;
-    atomic_bool noTLS;          // for the connections from now on
+    atomic_bool noTLS;              // for the connections from now on
+    atomic_bool otherCertificate;   // the same
 
     pthread_mutex_t lock;       // everything below
     Session *sessions;          // every one, newest first
@@ -124,11 +125,10 @@ static char *bio_text(BIO *bio) {
     return text;
 }
 
-static char *gCertificatePem, *gKeyPem;
+static char *gCertificatePem[2], *gKeyPem[2];   // the second is for rdptest_change_certificate
 
-// A self-signed RSA certificate for localhost, made once per test run: nothing is read from
-// or written to disk.
-static void make_certificate(void) {
+// A self-signed RSA certificate for localhost.
+static void make_certificate(char **certificatePem, char **keyPem) {
     EVP_PKEY *key = EVP_RSA_gen(2048);
     X509 *cert = X509_new();
     // A name of its own, set as both subject and issuer: OpenSSL 4 hands out the
@@ -143,14 +143,19 @@ static void make_certificate(void) {
         X509_set_subject_name(cert, name) && X509_set_issuer_name(cert, name) &&
         X509_sign(cert, key, EVP_sha256()) > 0 && PEM_write_bio_X509(certBio, cert) &&
         PEM_write_bio_PrivateKey(keyBio, key, NULL, NULL, 0, NULL, NULL)) {
-        gCertificatePem = bio_text(certBio);
-        gKeyPem = bio_text(keyBio);
+        *certificatePem = bio_text(certBio);
+        *keyPem = bio_text(keyBio);
     }
     BIO_free(certBio);
     BIO_free(keyBio);
     X509_NAME_free(name);
     X509_free(cert);
     EVP_PKEY_free(key);
+}
+
+// Once per test run: nothing is read from or written to disk.
+static void make_certificates(void) {
+    for (int i = 0; i < 2; i++) make_certificate(&gCertificatePem[i], &gKeyPem[i]);
 }
 
 // MARK: - What the client sends
@@ -381,8 +386,9 @@ static void *session_main(void *arg) {
     if (freerdp_peer_context_new(peer)) {
         ((PeerContext *)peer->context)->session = session;
         rdpSettings *settings = peer->context->settings;
-        rdpCertificate *certificate = freerdp_certificate_new_from_pem(gCertificatePem);
-        rdpPrivateKey *key = freerdp_key_new_from_pem(gKeyPem);
+        const int shown = atomic_load(&server->otherCertificate) ? 1 : 0;
+        rdpCertificate *certificate = freerdp_certificate_new_from_pem(gCertificatePem[shown]);
+        rdpPrivateKey *key = freerdp_key_new_from_pem(gKeyPem[shown]);
         // The settings own them from here.
         const bool keys = certificate && key &&
                           freerdp_settings_set_pointer_len(settings, FreeRDP_RdpServerCertificate, certificate, 1) &&
@@ -486,13 +492,14 @@ static void *listener_main(void *arg) {
 
 RDPTestServer *rdptest_start(RDPTestServerOptions options) {
     static pthread_once_t once = PTHREAD_ONCE_INIT;
-    pthread_once(&once, make_certificate);
-    if (!gCertificatePem || !gKeyPem) return NULL;
+    pthread_once(&once, make_certificates);
+    for (int i = 0; i < 2; i++) if (!gCertificatePem[i] || !gKeyPem[i]) return NULL;
 
     RDPTestServer *server = calloc(1, sizeof *server);
     if (!server) return NULL;
     server->options = options;
     atomic_init(&server->noTLS, options.noTLS);
+    atomic_init(&server->otherCertificate, false);
     pthread_mutex_init(&server->lock, NULL);
 
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -538,6 +545,7 @@ RDPTestServer *rdptest_start(RDPTestServerOptions options) {
 int rdptest_port(const RDPTestServer *server) { return server->port; }
 
 void rdptest_drop_tls(RDPTestServer *server) { atomic_store(&server->noTLS, true); }
+void rdptest_change_certificate(RDPTestServer *server) { atomic_store(&server->otherCertificate, true); }
 
 static void poll_until(atomic_bool *flag, double seconds) {
     const uint64_t deadline = now_ms() + (uint64_t)(seconds * 1000);

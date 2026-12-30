@@ -771,6 +771,25 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     XCTAssertEqual(connected, 0);
 }
 
+/// The same when a dropped session comes back to another certificate: the refusal is an answer,
+/// not a network that failed, so nothing is tried again.
+- (void)testACertificateRefusedAfterADropIsTheEnd {
+    rdpprobe_shorten_reconnect_timing(20, 30000);
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    [_events->lock lock];
+    _events->refuseCertificate = YES;
+    [_events->lock unlock];
+    rdptest_change_certificate(_server);
+    XCTAssertTrue(rdptest_hang_up(_server));
+    XCTAssertTrue([self waitForEnd:20], @"the session did not end");
+    XCTAssertEqualObjects(_events->reasonKey, @"RDP.Reason.CertificateRejected", @"error: %@", _events->error);
+    XCTAssertEqual(_events->certificatesAsked, 2);
+    XCTAssertEqualObjects(_events->reconnecting, (@[ @0, @1 ]));
+    XCTAssertEqual(rdptest_activations(_server), 1, @"signed in after the refusal");
+}
+
 // MARK: - A server without TLS
 
 /// X.224 Connection Confirm without a word about protocols, as a Windows from before TLS in
