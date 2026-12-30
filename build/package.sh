@@ -9,11 +9,13 @@
 #  2. Recursively copy every /opt/homebrew/... and /usr/local/... dylib into
 #     mRemoteNXT.app/Contents/Frameworks/, rewriting install names with
 #     install_name_tool so the bundle has no external Homebrew dependency.
-#  3. Sign every bundled dylib AND the main app with Developer ID + hardened
+#  3. Take the debug information, with the folders of this Mac in it, out of what
+#     is built here. The .dSYM files that go with it stay next to the .dmg.
+#  4. Sign every bundled dylib AND the main app with Developer ID + hardened
 #     runtime + secure timestamp + entitlements. Falls back to ad-hoc signing
 #     when the Developer ID cert is not present (local dev builds).
-#  4. Wrap into a drag-to-Applications .dmg via hdiutil.
-#  5. Sign the .dmg, submit to Apple notary service, staple the ticket and
+#  5. Wrap into a drag-to-Applications .dmg via hdiutil.
+#  6. Sign the .dmg, submit to Apple notary service, staple the ticket and
 #     verify Gatekeeper acceptance. Skipped on ad-hoc builds.
 #
 # Usage: ./build/package.sh [version]
@@ -67,6 +69,10 @@ mkdir -p "$DIST_DIR"
 echo "==> Generating Xcode project"
 xcodegen generate >/dev/null
 
+# FreeRDP's log macros put the path of the source file (__FILE__) into the program. With
+# this flag it is App/RDP/RDPCore.c, not where that file is on this Mac.
+SOURCE_PATHS='"-fmacro-prefix-map=$(SRCROOT)/="'
+
 echo "==> Building Release (sign mode: $SIGN_MODE)"
 if [ "$SIGN_MODE" = "developer-id" ]; then
     # Build unsigned; we sign by hand after install_name_tool surgery anyway.
@@ -75,12 +81,12 @@ if [ "$SIGN_MODE" = "developer-id" ]; then
     # Hardened Runtime is enabled at codesign time via --options runtime.
     xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
       -configuration Release -derivedDataPath "$BUILD_DIR" -skipPackagePluginValidation \
-      CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES \
+      CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES OTHER_CFLAGS="\$(inherited) $SOURCE_PATHS" \
       build >/dev/null
 else
     xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
       -configuration Release -derivedDataPath "$BUILD_DIR" -skipPackagePluginValidation \
-      CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES \
+      CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES OTHER_CFLAGS="\$(inherited) $SOURCE_PATHS" \
       build >/dev/null
 fi
 
@@ -214,7 +220,29 @@ if ! echo "$EXISTING_RPATHS" | grep -q "@executable_path/../Frameworks"; then
   install_name_tool -add_rpath "@executable_path/../Frameworks" "$MAIN_BIN"
 fi
 
-# Sanity check before signing.
+echo "==> Taking the debug information out"
+# A Release build still lists the folder of every object file it was linked from. strip -S
+# takes that list out and leaves the names of the functions, so a crash report that somebody
+# attaches to an issue can be read as it is. The .dSYM files add the file and the line. They
+# are kept for that and never published: they hold the same folders.
+APPEX="$APP/Contents/PlugIns/RemoteClipboard.appex"
+for bundle in "$APP" "$APPEX"; do
+  name="$(basename "$bundle")"
+  cp -R "$BUILD_DIR/Build/Products/Release/$name.dSYM" "$DIST_DIR/"
+  SAID="$(xcrun strip -S "$bundle/Contents/MacOS/${name%.*}" 2>&1)" \
+    || { echo "ERROR: strip failed on $name: $SAID"; exit 1; }
+done
+
+# Sanity checks before signing. (Xcode writes /private/tmp as /tmp.)
+echo "==> Verifying no folder of this Mac is named"
+NAMED="$(LC_ALL=C grep -rlaF -e "${PROJECT_ROOT#/private}" -e "$HOME/" "$APP" || true)"
+if [ -n "$NAMED" ]; then
+  echo "ERROR: these files say where the app was built:"
+  echo "$NAMED"
+  exit 1
+fi
+echo "    OK — nothing in the bundle says where it was built"
+
 echo "==> Verifying no Homebrew leaks"
 LEAKS="$(otool -L "$MAIN_BIN" | tail -n +2 | awk '{print $1}' | grep -E '^/opt/|^/usr/local/' || true)"
 if [ -n "$LEAKS" ]; then
@@ -267,7 +295,6 @@ if [ "$SIGN_MODE" = "developer-id" ]; then
 
     # The File Provider extension carries its own entitlements (sandbox + the app group it
     # shares with the app), so it is signed on its own and before the app that contains it.
-    APPEX="$APP/Contents/PlugIns/RemoteClipboard.appex"
     if [ -d "$APPEX" ]; then
         echo "    Signing RemoteClipboard.appex"
         codesign --force --sign "$DEVELOPER_ID" --options runtime --timestamp \
@@ -390,5 +417,6 @@ SIZE="$(du -h "$DIST_DIR/$DMG_NAME" | cut -f1)"
 echo ""
 echo "==> Done (sign mode: $SIGN_MODE)"
 echo "    DMG: $DIST_DIR/$DMG_NAME ($SIZE)"
+echo "    Debug files, for reading crash reports, not for upload: $DIST_DIR/*.dSYM"
 echo "    Upload to GitHub release with:"
 echo "      gh release upload $VERSION $DIST_DIR/$DMG_NAME --repo cremenescu/mRemoteNXT"
