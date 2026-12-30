@@ -29,7 +29,7 @@ A server that is switched off, or a network that drops, does not tell `ssh`, and
 
 ### The Option key
 
-By default Option types the characters your keyboard layout puts on it, which matters on layouts where Option gives `@`, `[` or `{`. **Use Option as Meta key** makes Option send an ESC prefix instead, as Emacs and readline expect. Option with an arrow moves by word either way.
+By default Option types the characters your keyboard layout puts on it, which matters on layouts where Option gives `@`, `[` or `{`. **Use Option as Meta key** makes Option send an ESC prefix instead, as Emacs and readline expect. Option with an arrow moves by word; with that setting on it goes out as Alt with the arrow instead, and what that does is up to the shell.
 
 ## SFTP
 
