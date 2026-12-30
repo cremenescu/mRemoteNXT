@@ -20,7 +20,7 @@
 
 **The app asks whether to send the password.** The server shows no certificate, so the Mac cannot tell whether it is the right computer. That is usual for a Mac's Screen Sharing and for UltraVNC's Windows logon. See [VNC](VNC.md#a-server-without-a-certificate).
 
-**A server with TLS is refused.** The Mac does not trust its certificate. Trust the certificate in Keychain Access, or use the server without TLS.
+**A server with TLS is refused.** The Mac does not trust its certificate. Trust the certificate in Keychain Access. Without TLS the server can still be used, but the session is [not encrypted](VNC.md#what-is-encrypted).
 
 **The connection does not open and the tab mentions a proxy.** VNC through a proxy is not supported yet.
 

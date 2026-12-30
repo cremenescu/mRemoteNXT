@@ -8,6 +8,8 @@ The keys of the servers are kept apart from Terminal's, in `~/Library/Applicatio
 
 macOS no longer includes `telnet`; install it with `brew install telnet`. The app finds it where Homebrew puts it, and a Telnet tab says so when it is missing.
 
+Telnet is not encrypted: the password and everything else in the session cross the network as they are, and nothing says which computer answers. Use it for devices that have nothing better, on a network you trust.
+
 A password stored for the connection is typed for you when `ssh` asks for it, once, while the session is signing in. Nothing extra needs installing for that.
 
 ## When a session ends
