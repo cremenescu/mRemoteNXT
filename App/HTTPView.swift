@@ -239,12 +239,19 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
     }
 }
 
+extension HTTPSWebView: SessionPreviewing {
+    /// WebKit draws a page only on request and answers later: there is none to show at once.
+    func previewImage() -> CGImage? { nil }
+}
+
 struct HTTPContainer: NSViewRepresentable {
     let session: Session
+    let isActive: Bool
 
     func makeNSView(context: Context) -> HTTPSWebView {
         let config = WKWebViewConfiguration()
         let webView = HTTPSWebView(frame: .zero, configuration: config)
+        SessionViews.shared.register(session.id, webView)
         webView.autofillUser = session.username
         webView.autofillPass = session.password
         webView.expectedHost = session.node.hostname
@@ -260,6 +267,7 @@ struct HTTPContainer: NSViewRepresentable {
         nsView.autofillUser = session.username
         nsView.autofillPass = session.password
         nsView.expectedHost = session.node.hostname
+        if isActive { WindowKeyboard.offer(to: nsView) } else { WindowKeyboard.takeBack(from: nsView) }
     }
 
     static func url(for node: MRNGNode) -> URL? {

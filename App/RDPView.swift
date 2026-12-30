@@ -1306,7 +1306,7 @@ struct RDPContainer: NSViewRepresentable {
         view.isActiveTab = isActive || host.isLent
         // The host sizes the desktop view only while it is on screen; tell it which that is.
         host.isActive = isActive
-        if isActive, !host.isLent { WindowKeyboard.offer(to: view) }
+        if !isActive { WindowKeyboard.takeBack(from: host) } else if !host.isLent { WindowKeyboard.offer(to: view) }
     }
 
     static func dismantleNSView(_ host: SessionHostView<RDPNSView>, coordinator: ()) {

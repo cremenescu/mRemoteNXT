@@ -853,7 +853,7 @@ struct VNCContainer: NSViewRepresentable {
         // A session out in full screen is on screen whichever tab is picked here.
         view.isActiveTab = isActive || host.isLent
         host.isActive = isActive
-        if isActive, !host.isLent { WindowKeyboard.offer(to: view) }
+        if !isActive { WindowKeyboard.takeBack(from: host) } else if !host.isLent { WindowKeyboard.offer(to: view) }
     }
 
     static func dismantleNSView(_ host: SessionHostView<VNCNSView>, coordinator: ()) {
