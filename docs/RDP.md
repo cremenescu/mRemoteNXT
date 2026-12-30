@@ -55,6 +55,28 @@ Under **RDP gateway**, with mRemoteNG's own per-connection settings:
 
 A message the gateway shows before signing in appears in a window with Accept and Decline.
 
+## Certificates
+
+When this Mac does not trust the certificate of a server, or of a gateway, the app shows who it was issued to and its SHA-256 fingerprint, and asks before the password is sent. **Trust and Connect** remembers that certificate for that server, **Connect Once** does not. If the server shows another one later, the app warns before it goes on.
+
+The app signs in to Windows with NTLM, inside the encrypted connection; it has no Kerberos. NTLM is old and weak on its own, so what protects the password is the certificate: once it has been accepted, a computer that answers in the server's place can get the password. Trust one only when you know why the Mac does not.
+
+[Settings](Settings.md#certificates), under **RDP › Certificates**, has the choice between asking, refusing and accepting everything, and the list of what is remembered.
+
+### A server without TLS
+
+Some old servers have no TLS, only RDP's own encryption, which comes without a certificate: nothing says which computer it is, and one that gets in between can read the password and everything in the session. Windows Server 2003 is like that unless TLS was set up on it, and so is an xrdp server without a certificate. The first time a connection reaches such a server, the app asks before the password is sent:
+
+- **Trust and Connect** goes on and remembers the server, so the next connections do not ask.
+- **Connect Once** goes on this time only.
+- **Cancel** ends the connection. Only the user name has been sent by then: it is in the first packet of every RDP connection.
+
+A server is remembered by its address and port, whatever network the Mac is on: the same address can be another computer on another network.
+
+A server whose certificate the Mac trusts, or whose certificate you have trusted, is remembered as well. If it comes without TLS later, the app warns before it goes on. That happens when its Remote Desktop settings were changed, and it is also what an intercepted connection looks like.
+
+The choice in Settings is for these servers too: **Refuse when not trusted** ends the connection without a question, unless you have accepted the server before, and **Accept all without checking** lets it in without one.
+
 ## Disconnects and reconnecting
 
 When the connection drops, the tab reconnects on its own and shows each attempt. When the server ends the session, the tab says why: signed out, idle limit, another user took the session, wrong password, expired password, account locked, host not found, port not answering.

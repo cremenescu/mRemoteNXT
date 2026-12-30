@@ -33,6 +33,7 @@
 #include <freerdp/graphics.h>
 #include <freerdp/input.h>
 #include <freerdp/event.h>
+#include <freerdp/transport_io.h>
 #include <winpr/synch.h>
 #include <winpr/error.h>
 #include <winpr/wlog.h>
@@ -362,6 +363,9 @@ struct RDPCore {
     int missingAccount;            // MRNG_NO_PASSWORD / MRNG_NO_USER: why it stopped signing in
     const void *lastPointer;       // last shape handed up, to skip repeats
     int certificateRejected;       // a TLS certificate was refused: the reason to report
+    pTransportRWFkt writePdu;      // FreeRDP's own way to send a packet, behind mrng_write_pdu
+    atomic_bool allowedWithoutTLS; // this connection has no TLS and may go on all the same
+    int refusedWithoutTLS;         // a server without TLS was refused: the reason to report
 
     RDPCoreCallbacks cb;
     void *ctx;
@@ -446,6 +450,7 @@ static SSIZE_T mrng_retry_dialog(freerdp *instance, const char *what, size_t cur
     (void)what; (void)userarg;
     RDPCore *core = coreFromContext(instance->context);
     if (!core || mrng_stopping(core)) return -1;
+    if (core->certificateRejected) return -1; // turned down by the app, not a network that failed
     (void)current; // counted here: FreeRDP versions disagree on whether it starts at 0 or 1
     const UINT32 tries = freerdp_settings_get_uint32(instance->context->settings,
                                                      FreeRDP_AutoReconnectMaxRetries);
@@ -464,11 +469,12 @@ static SSIZE_T mrng_retry_dialog(freerdp *instance, const char *what, size_t cur
     return reconnectPauseMs;
 }
 
-// FreeRDP asks here for the account: with Network Level Authentication, RDSTLS or an RD
-// Gateway when the connection lacks a user name or password, and with TLS or Standard RDP
-// Security every time. The app has no window to ask in, and FreeRDP's own prompt reads a
-// terminal the app does not have, so a missing account ends the connection with a sentence
-// that says what to add. Without NLA nothing is missing: Windows signs in on its own screen.
+// FreeRDP asks here for the account when the connection lacks a user name or a password, and
+// only then: with both in place it goes on without a word, TLS or not (utils_auth_skip), so
+// this is no place to stop at a server the account should not go to (mrng_write_pdu is). The
+// app has no window to ask in, and FreeRDP's own prompt reads a terminal the app does not
+// have, so a missing account ends the connection with a sentence that says what to add.
+// Without NLA nothing is missing: Windows signs in on its own screen.
 static BOOL mrng_authenticate_ex(freerdp *instance, char **username, char **password, char **domain,
                                  rdp_auth_reason reason) {
     (void)domain;
@@ -497,9 +503,11 @@ static BOOL mrng_authenticate_ex(freerdp *instance, char **username, char **pass
 }
 
 // The sentence for a connection that ended on FreeRDP's error err: what the connection
-// lacked, or the certificate it refused, when that is why it stopped, else the error's own.
+// lacked, or the certificate or the server it refused, when that is why it stopped, else the
+// error's own.
 static const char *mrng_end_key(RDPCore *core, UINT32 err) {
     if (core->certificateRejected) return "RDP.Reason.CertificateRejected";
+    if (core->refusedWithoutTLS) return "RDP.Reason.NoTLS";
     switch (core->missingAccount) {
     case MRNG_NO_PASSWORD: return "RDP.Reason.NoPassword";
     case MRNG_NO_USER: return "RDP.Reason.NoUser";
@@ -947,6 +955,67 @@ static int mrng_verify_x509(freerdp *instance, const BYTE *data, size_t length,
     return ok ? 2 : 0;
 }
 
+// MARK: - A server without TLS
+
+// FreeRDP_SelectedProtocol after a negotiation that ended without TLS and without NLA:
+// PROTOCOL_RDP in MS-RDPBCGR 2.2.1.2.1, which FreeRDP's public headers do not have.
+#define MRNG_PROTOCOL_RDP 0
+
+// The session this thread runs; NULL on every other thread.
+static _Thread_local RDPCore *sessionOfThisThread;
+
+// Whether the connection goes on to a server that has no TLS. Asked on the session's thread.
+static bool mrng_go_on_without_tls(RDPCore *core) {
+    // Refused already: FreeRDP still says goodbye to a server it leaves, and that does not go
+    // out either.
+    if (core->refusedWithoutTLS) return false;
+    rdpSettings *s = core->context->settings;
+    WLog_WARN("com.mrng.core", "the server has no TLS, only RDP's own encryption");
+    // The name and the port the certificate would have been asked about.
+    const char *host = freerdp_settings_get_server_name(s);
+    const UINT16 port = (UINT16)freerdp_settings_get_uint32(s, FreeRDP_ServerPort);
+    if (core->cb.onServerWithoutTLS && core->cb.onServerWithoutTLS(core->ctx, host ? host : "", port)) {
+        atomic_store(&core->allowedWithoutTLS, true);
+        return true;
+    }
+    core->refusedWithoutTLS = 1;
+    // Turned down here, not a failure of the network: FreeRDP does not try again after this one.
+    freerdp_set_last_error_log(core->context, FREERDP_ERROR_CONNECT_CANCELLED);
+    return false;
+}
+
+// Every packet FreeRDP sends goes through here. When a server has no TLS, FreeRDP falls back to
+// RDP's own old encryption and signs in, without asking anyone and without a certificate to
+// judge. So the first packet after the negotiation waits here for the app's answer; all that has
+// left by then is the opening request, which has the user name in it with any server. A new
+// connection, after a drop or a redirection, starts with an opening request of its own, and
+// an earlier yes does not count for it: another computer may be answering by then.
+static int mrng_write_pdu(rdpTransport *transport, wStream *s) {
+    rdpContext *context = transport_get_context(transport);
+    RDPCore *core = coreFromContext(context);
+    if (freerdp_get_state(context) <= CONNECTION_STATE_NEGO) {
+        atomic_store(&core->allowedWithoutTLS, false);
+    } else if (!atomic_load(&core->allowedWithoutTLS) &&
+               freerdp_settings_get_uint32(context->settings, FreeRDP_SelectedProtocol) == MRNG_PROTOCOL_RDP) {
+        // Mouse and keyboard come from the main thread, which is where the app shows the
+        // question. FreeRDP holds them back until the desktop is up; one that slips past it
+        // is dropped here, never waited with.
+        if (sessionOfThisThread != core || !mrng_go_on_without_tls(core)) return -1;
+    }
+    return core->writePdu(transport, s);
+}
+
+// Puts mrng_write_pdu in FreeRDP's table of transport functions. false = it is not there, and
+// the session must not start.
+static bool mrng_watch_what_is_sent(RDPCore *core) {
+    const rdpTransportIo *own = freerdp_get_io_callbacks(core->context);
+    if (!own || !own->WritePdu) return false;
+    core->writePdu = own->WritePdu;
+    rdpTransportIo io = *own;   // a copy: FreeRDP frees its table before it takes the new one
+    io.WritePdu = mrng_write_pdu;
+    return freerdp_set_io_callbacks(core->context, &io);
+}
+
 // MARK: - Client entry points
 
 // A message from the RD Gateway. Without this callback FreeRDP accepts every one unseen,
@@ -970,15 +1039,18 @@ static BOOL mrng_present_gateway_message(freerdp *instance, UINT32 type, BOOL is
 static void *thread_proc(void *arg) {
     RDPCore *core = (RDPCore *)arg;
     freerdp *instance = core->context->instance;
+    sessionOfThisThread = core;
 
     if (!freerdp_connect(instance)) {
         UINT32 err = freerdp_get_last_error(core->context);
         const char *name = freerdp_get_last_error_name(err);
         char msg[256];
         snprintf(msg, sizeof(msg), "Connection failed: %s", name ? name : "unknown");
-        // A missing account is said in full by the sentence; FreeRDP's code for it,
-        // ERRCONNECT_CONNECT_CANCELLED, would only suggest someone cancelled.
-        notifyDisconnected(core, core->missingAccount ? NULL : msg, mrng_end_key(core, err));
+        // A missing account, or a server without TLS, is said in full by the sentence;
+        // FreeRDP's code for it, ERRCONNECT_CONNECT_CANCELLED, would only suggest someone
+        // cancelled.
+        const bool said = core->missingAccount || core->refusedWithoutTLS;
+        notifyDisconnected(core, said ? NULL : msg, mrng_end_key(core, err));
         return NULL;
     }
 
@@ -993,6 +1065,8 @@ static void *thread_proc(void *arg) {
             if (!freerdp_check_event_handles(context)) break;
         }
         if (mrng_stopping(core)) break;
+        // The session was sent on to a server that was then refused: not a drop.
+        if (core->refusedWithoutTLS) break;
         // A dropped network is worth another try; anything the server said on purpose —
         // logoff, taken over, idle limit — is not, and client_auto_reconnect_ex tells them
         // apart by the error info the server sent.
@@ -1020,7 +1094,9 @@ static void *thread_proc(void *arg) {
     if (!mrng_stopping(core)) {
         UINT32 err = freerdp_get_last_error(core->context);
         key = core->keptDropping ? "RDP.Reason.Closed" : mrng_end_key(core, err);
-        if (err != FREERDP_ERROR_SUCCESS) {
+        if (core->refusedWithoutTLS) {
+            msg = NULL;   // the sentence says it all, as above
+        } else if (err != FREERDP_ERROR_SUCCESS) {
             const char *name = freerdp_get_last_error_name(err);
             // A code FreeRDP has no name for comes back as ERRINFO_UNKNOWN; the number is
             // what can be looked up in [MS-RDPBCGR].
@@ -1150,6 +1226,11 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     }
     ((mrngContext *)context)->core = core;
     core->context = context;
+    atomic_init(&core->allowedWithoutTLS, false);
+    if (!mrng_watch_what_is_sent(core)) {
+        rdpcore_free(core);
+        return NULL;
+    }
     // Creating the context put FreeRDP's own add-in lookup back in place; ours sends rdpsnd
     // to the AudioQueue backend and everything else on to FreeRDP's.
     rdpsound_register_provider();

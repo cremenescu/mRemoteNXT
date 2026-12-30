@@ -82,6 +82,14 @@ typedef struct {
     /// is refused.
     bool (*onVerifyCertificate)(void *ctx, const char *pem, const char *host, uint16_t port,
                                 uint32_t flags);
+    /// The server has no TLS, only RDP's own old encryption: there is no certificate to say
+    /// which computer it is, and someone between this Mac and it can read the whole session.
+    /// Called once the server has said so, before anything but the opening request has been
+    /// sent to it, so the password has not left; host and port are what this side connected
+    /// to. On the RDP thread, which waits for the answer: true = go on, false = refuse. Each
+    /// new connection of the session asks again, after a drop or a redirection. Without this
+    /// callback such a server is refused.
+    bool (*onServerWithoutTLS)(void *ctx, const char *host, uint16_t port);
 } RDPCoreCallbacks;
 
 // Flags passed to onVerifyCertificate (FreeRDP's VERIFY_CERT_FLAG_* values).

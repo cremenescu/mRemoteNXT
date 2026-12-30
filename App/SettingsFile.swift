@@ -282,9 +282,11 @@ enum SettingsFileTable {
     /// was trusted and until when it is valid.
     static var certificates: RDPCertificateTrust.DefaultsStore { .shared }
 
-    /// The remembered VNC servers, a Server element each under VNCAdvanced › Remembered: the
-    /// address, whether it has shown a certificate or was accepted without one, and when.
-    static var vncServers: VNCServerTrust.KnownServers { .shared }
+    /// The remembered RDP and VNC servers, a Server element each under RDPCertificates ›
+    /// RememberedServers and VNCAdvanced › Remembered: the address, whether it has shown a
+    /// certificate or was accepted without one, and when.
+    static var rdpServers: KnownServers { .rdp }
+    static var vncServers: KnownServers { .vnc }
 
     /// What the Command key pickers offer, as SettingsView names them.
     private static var commandRoles: [(CommandKeyRole, String)] {
@@ -304,7 +306,7 @@ enum SettingsFileTable {
     static let stores: [String: String] = [
         "LanguageManager": "in the file: General, Language",
         "DefaultsStore": "in the file: the remembered RDP certificates (certificates above)",
-        "KnownServers": "in the file: the remembered VNC servers (vncServers above)",
+        "KnownServers": "in the file: the remembered RDP and VNC servers (rdpServers, vncServers above)",
         "AppModel": "left out: the configuration in the front window, whose master password is in the Keychain",
         "WindowRegistry": "left out: which window is in front",
         "SettingsFileStore": "left out: whether the last save of this file worked",
@@ -329,15 +331,17 @@ enum SettingsFileTable {
             let mine = all.filter { $0.page == page }
             guard let name = mine.first?.element else { continue }
             let attributes: [SettingsFile.Attribute] = mine.map { .init($0.attribute, $0.current()) }
-            let remembered: [SettingsFile.Element]? = switch page {
-            case .rdpCerts: certificates.entries().map(certificateElement)
-            case .vncAdvanced: vncServers.entries().map(vncServerElement)
-            default: nil
+            // An empty list says there are none; a file without the list leaves them as they are.
+            let remembered: [SettingsFile.Element] = switch page {
+            case .rdpCerts:
+                [SettingsFile.Element("Remembered", children: certificates.entries().map(certificateElement)),
+                 SettingsFile.Element("RememberedServers", children: rdpServers.entries().map(serverElement))]
+            case .vncAdvanced:
+                [SettingsFile.Element("Remembered", children: vncServers.entries().map(serverElement))]
+            default:
+                []
             }
-            // An empty Remembered says there are none; a file without it leaves them as they are.
-            out.append(SettingsFile.Element(name, attributes, children: remembered.map {
-                [SettingsFile.Element("Remembered", children: $0)]
-            } ?? []))
+            out.append(SettingsFile.Element(name, attributes, children: remembered))
         }
         out.append(SettingsFile.Element("QuickConnect", [.init("Protocol", QuickConnectHistory.lastProtocol)],
                                         children: QuickConnectHistory.entries.map { e in
@@ -374,21 +378,21 @@ enum SettingsFileTable {
         return .init(key: server, fingerprint: fingerprint, details: details)
     }
 
-    private static func vncServerElement(_ s: VNCServerTrust.Server) -> SettingsFile.Element {
+    private static func serverElement(_ s: KnownServer) -> SettingsFile.Element {
         SettingsFile.Element("Server", [.init("Address", s.key), .init("Certificate", s.verified ? "true" : "false"),
                                         .init("Since", SettingsFile.timestamp(s.since))])
     }
 
     /// A Server element of a file, nil unless all three are in it: a server that is taken for
     /// an accepted one gets the password without asking.
-    static func vncServer(_ e: SettingsFile.Element) -> VNCServerTrust.Server? {
+    static func server(_ e: SettingsFile.Element) -> KnownServer? {
         guard let server = storeKey(e.value("Address")),
               let verified = e.value("Certificate").flatMap(SettingsFileEntry.bool),
               let since = e.value("Since").flatMap(ISO8601DateFormatter().date(from:)) else { return nil }
         return .init(key: server, verified: verified, since: since)
     }
 
-    /// A server as both stores name it, "host:port"; nil for anything else.
+    /// A server as the stores name it, "host:port"; nil for anything else.
     private static func storeKey(_ value: String?) -> String? {
         guard let key = value?.trimmingCharacters(in: .whitespaces).lowercased(),
               key.range(of: #"^[^\s:][^\s]*:\d{1,5}$"#, options: .regularExpression) != nil else { return nil }
@@ -606,7 +610,8 @@ struct SettingsImportPlan {
     private var settings: [(SettingsFileEntry, String)] = []
     private var tools: [ExternalTool]?
     private var certificates: [RDPCertificateTrust.RememberedCertificate]?
-    private var vncServers: [VNCServerTrust.Server]?
+    private var rdpServers: [KnownServer]?
+    private var vncServers: [KnownServer]?
     private var history: [QuickConnectHistoryEntry]?
     private var historyProtocol: String?
 
@@ -667,7 +672,12 @@ struct SettingsImportPlan {
                         settings.append((entry, a.value))
                     }
                 }
-                guard let remembered = element.children.first(where: { $0.name == "Remembered" }) else { continue }
+                // One of the element's lists, as far as it can be read; nil when the file has none.
+                func remembered<Entry>(_ list: String, _ item: String,
+                                       _ read: (SettingsFile.Element) -> Entry?) -> [Entry]? {
+                    element.children.first { $0.name == list }?
+                        .children.filter { $0.name == item }.compactMap(read)
+                }
                 // Whether the file's list goes in place of the one kept here: it does when it
                 // names other servers, or keeps something else about one of them. A server named
                 // twice keeps the last of the two, as replaceAll does.
@@ -684,14 +694,15 @@ struct SettingsImportPlan {
                 }
                 switch element.name {
                 case "RDPCertificates":
-                    let list = remembered.children.filter { $0.name == "Certificate" }
-                        .compactMap(SettingsFileTable.certificate)
-                    if replaces(SettingsFileTable.certificates.entries(), with: list, on: .rdpCerts,
+                    if let list = remembered("Remembered", "Certificate", SettingsFileTable.certificate),
+                       replaces(SettingsFileTable.certificates.entries(), with: list, on: .rdpCerts,
                                 "Settings.CertRemembered", { ($0.key, $0.fingerprint) }) { certificates = list }
+                    if let list = remembered("RememberedServers", "Server", SettingsFileTable.server),
+                       replaces(SettingsFileTable.rdpServers.entries(), with: list, on: .rdpCerts,
+                                "Settings.VNCServersRemembered", { ($0.key, $0.verified) }) { rdpServers = list }
                 case "VNCAdvanced":
-                    let list = remembered.children.filter { $0.name == "Server" }
-                        .compactMap(SettingsFileTable.vncServer)
-                    if replaces(SettingsFileTable.vncServers.entries(), with: list, on: .vncAdvanced,
+                    if let list = remembered("Remembered", "Server", SettingsFileTable.server),
+                       replaces(SettingsFileTable.vncServers.entries(), with: list, on: .vncAdvanced,
                                 "Settings.VNCServersRemembered", { ($0.key, $0.verified) }) { vncServers = list }
                 default:
                     break
@@ -713,6 +724,7 @@ struct SettingsImportPlan {
         for (entry, value) in settings { entry.apply(value) }
         if let tools { Preferences.shared[keyPath: SettingsFileTable.tools] = tools }
         if let certificates { SettingsFileTable.certificates.replaceAll(with: certificates) }
+        if let rdpServers { SettingsFileTable.rdpServers.replaceAll(with: rdpServers) }
         if let vncServers { SettingsFileTable.vncServers.replaceAll(with: vncServers) }
         if let history { QuickConnectHistory.replace(with: history) }
         if let historyProtocol { QuickConnectHistory.lastProtocol = historyProtocol }
