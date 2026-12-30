@@ -466,24 +466,32 @@ static void core_onClipboardChannelClosed(void *ctx) {
     _clipboardTimer = [NSTimer scheduledTimerWithTimeInterval:0.4 repeats:YES block:^(NSTimer *t) {
         RDPClient *strong = weakSelf;
         if (!strong) { [t invalidate]; return; }
-        // Announcing a Mac clipboard change replaces the remote's clipboard, and the remote
-        // then refuses every further read of the files being pasted from it — measured: a
-        // screenshot taken to the clipboard mid-copy stopped an 843 MB file at exactly the next
-        // chunk, and a clipboard lock (MS-RDPECLIP) did not prevent it. So the change waits:
-        // the marker is left alone, and the first tick after the transfer announces it.
-        if ([strong remoteFileTransferBusy]) return;
-        NSPasteboard *pb = NSPasteboard.generalPasteboard;
-        NSInteger cc = pb.changeCount;
-        if (cc == strong->_lastPasteboardChangeCount) return;
-        NSArray<NSPasteboardType> *types = pb.types;
-        BOOL hasText = [types containsObject:NSPasteboardTypeString];
-        BOOL hasImage = [types containsObject:NSPasteboardTypeTIFF] || [types containsObject:NSPasteboardTypePNG];
-        // Finder puts the names on as text as well, so both go out: Explorer takes the
-        // file list, Notepad takes the names — the same split Windows makes itself.
-        BOOL hasFiles = [types containsObject:NSPasteboardTypeFileURL];
-        if (rdpcore_clipboard_announce(strong->_core, hasText, hasImage, hasFiles))
-            strong->_lastPasteboardChangeCount = cc;
+        [strong offerPasteboardIfChanged];
     }];
+}
+
+// Tells the remote what the Mac's pasteboard holds, when that changed since it was last told. Asked
+// by the timer, and before every key and click: what was copied less than a tick ago has to be
+// offered before the paste, which otherwise puts in what was copied before it.
+- (void)offerPasteboardIfChanged {
+    if (!_core || _stopping) return;
+    // Announcing a Mac clipboard change replaces the remote's clipboard, and the remote
+    // then refuses every further read of the files being pasted from it — measured: a
+    // screenshot taken to the clipboard mid-copy stopped an 843 MB file at exactly the next
+    // chunk, and a clipboard lock (MS-RDPECLIP) did not prevent it. So the change waits:
+    // the marker is left alone, and the first tick after the transfer announces it.
+    if ([self remoteFileTransferBusy]) return;
+    NSPasteboard *pb = NSPasteboard.generalPasteboard;
+    NSInteger cc = pb.changeCount;
+    if (cc == _lastPasteboardChangeCount) return;
+    NSArray<NSPasteboardType> *types = pb.types;
+    BOOL hasText = [types containsObject:NSPasteboardTypeString];
+    BOOL hasImage = [types containsObject:NSPasteboardTypeTIFF] || [types containsObject:NSPasteboardTypePNG];
+    // Finder puts the names on as text as well, so both go out: Explorer takes the
+    // file list, Notepad takes the names — the same split Windows makes itself.
+    BOOL hasFiles = [types containsObject:NSPasteboardTypeFileURL];
+    if (rdpcore_clipboard_announce(_core, hasText, hasImage, hasFiles))
+        _lastPasteboardChangeCount = cc;
 }
 
 - (void)stop {
@@ -633,7 +641,10 @@ static NSError *mrng_fileError(NSInteger code) {
 }
 
 - (void)mouseMoveToX:(int)x y:(int)y { rdpcore_mouse_move(_core, x, y); }
-- (void)mouseButton:(int)button down:(BOOL)down x:(int)x y:(int)y { rdpcore_mouse_button(_core, button, down, x, y); }
+- (void)mouseButton:(int)button down:(BOOL)down x:(int)x y:(int)y {
+    if (down) [self offerPasteboardIfChanged];
+    rdpcore_mouse_button(_core, button, down, x, y);
+}
 - (void)scrollSteps:(int)steps x:(int)x y:(int)y { rdpcore_scroll(_core, steps, x, y); }
 - (void)setKeyboardLayout:(uint32_t)klid { _keyboardLayout = klid; }
 - (void)setNewerGraphics:(BOOL)on {
@@ -664,11 +675,18 @@ static NSError *mrng_fileError(NSInteger code) {
                   @"same": @(sameCredentials), @"user": username ?: @"",
                   @"domain": domain ?: @"", @"password": password ?: @"" };
 }
-- (void)keyChar:(uint16_t)unicode down:(BOOL)down { rdpcore_key_unicode(_core, unicode, down); }
+- (void)keyChar:(uint16_t)unicode down:(BOOL)down {
+    if (down) [self offerPasteboardIfChanged];
+    rdpcore_key_unicode(_core, unicode, down);
+}
 - (void)keyScancode:(uint8_t)code extended:(BOOL)extended down:(BOOL)down {
+    if (down) [self offerPasteboardIfChanged];
     rdpcore_key_scancode(_core, code, extended, down);
 }
-- (void)keySpecial:(NSInteger)key down:(BOOL)down { rdpcore_key_special(_core, (int)key, down); }
+- (void)keySpecial:(NSInteger)key down:(BOOL)down {
+    if (down) [self offerPasteboardIfChanged];
+    rdpcore_key_special(_core, (int)key, down);
+}
 - (void)keyPause { rdpcore_key_pause(_core); }
 + (uint16_t)scancodeForMacKeyCode:(uint16_t)keyCode { return rdpcore_scancode_for_mac_keycode(keyCode); }
 

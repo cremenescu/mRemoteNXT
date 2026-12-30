@@ -1059,6 +1059,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     /// Modifier changes (Shift, Ctrl, Option, Command) as the tracker maps them: a Command
     /// key can be Ctrl, Win or the Mac's, as chosen in Settings.
     override func flagsChanged(with event: NSEvent) {
+        // Before the paste itself: the server needs a moment to take in what it is offered.
+        client?.offerPasteboardIfChanged()
         refreshKeySettings()
         send(keys.modifiersChanged(to: Self.held(event.modifierFlags), keyCode: event.keyCode,
                                    counts: Self.inputCounts()))
