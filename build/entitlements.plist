@@ -13,11 +13,9 @@
     <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
     <true/>
 
-    <!-- Bundled Homebrew dylibs in Contents/Frameworks/ are re-signed with our
-         Developer ID, not signed by Apple. Library validation must be relaxed
-         to let the main binary load them. -->
-    <key>com.apple.security.cs.disable-library-validation</key>
-    <true/>
+    <!-- No disable-library-validation: package.sh signs every bundled dylib with the
+         same Developer ID as the app, which is what library validation asks for. Without
+         it anybody's library could take the place of one of them and run as this app. -->
 
     <!-- Shared with the File Provider extension that makes files copied in a remote
          session pasteable in the Finder. Team-prefixed: no provisioning profile needed. -->
