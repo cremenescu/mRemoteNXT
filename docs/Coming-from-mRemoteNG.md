@@ -8,6 +8,7 @@ mRemoteNXT reads and writes the same `confCons.xml`, so one file can be used on 
 - The master password, its default, and files encrypted as a whole.
 - Schemas 2.6 to 2.9, written back as the same mRemoteNG version writes them, with a backup of the previous version on every save (10 copies, as mRemoteNG keeps).
 - External tools with the same macros, and external application connections.
+- [Quick Connect](Connections.md#quick-connect) in the toolbar.
 - Credentials from 1Password, with mRemoteNG's attributes, for connections, folders and the Remote Desktop Gateway.
 - The Remote Desktop Gateway settings of each connection.
 
