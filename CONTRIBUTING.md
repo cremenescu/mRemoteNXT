@@ -119,13 +119,15 @@ tool, what to check in what it writes, and how to test before you open the pull 
 These run on every pull request once it has the `run-ci` label, and again on
 `develop` and `main` after a merge.
 
-On a pull request, those that need macOS run on the maintainer's Mac, because
-the wait for one of GitHub's macOS runners had come to take longer than the
-checks. A GitHub App, Mac Checks, shows them on the pull request under the
-names below, with the steps, the end of the log of the one that failed and a
-note on each line where something was found. Homebrew versions, Documentation
-links and Workflow lint run on GitHub, and after a merge so does everything
-else.
+Those that need macOS run on the maintainer's Mac, because GitHub's macOS
+runners came late or not at all. A GitHub App, Mac Checks, shows them on the
+pull request under the names below, with the steps, the end of the log of the
+one that failed and a note on each line where something was found. After a
+merge the same App puts them on the new commit: when its files are exactly
+those that were checked in the pull request, with the results from there, and
+otherwise after another run. Homebrew versions, Documentation links and
+Workflow lint run on GitHub. The CI and CodeQL workflows, which run the macOS
+checks on GitHub's own machines, are started by hand before a release.
 
 Code from a fork runs on that Mac only after the maintainer has read what it
 changes, and every new commit has to be read again. Until then the label
@@ -165,8 +167,8 @@ count as passed; `scripts/pr-touches-code.sh` decides.
 - **CodeQL** looks for security problems, in two jobs: **Analyze C** over the
   RDP and VNC engines and LibVNCClient, **Analyze Swift** over the app. On a
   pull request they fail on a new security alert rated high or critical, and
-  on any new alert of severity error. After a merge, the alerts go to the
-  repository's Security tab.
+  on any new alert of severity error. After a merge, the results go to
+  the repository's Security tab.
 
 The same checks locally, after `xcodegen generate`:
 

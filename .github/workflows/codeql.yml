@@ -1,7 +1,8 @@
 # CodeQL, one job per language, each over what one build compiles. Alerts go to the
-# Security tab. It runs after a merge, once a week and by hand. On a pull request both analyses
-# run on the maintainer's Mac, like the checks in ci.yml, and fail there on a new security alert
-# rated high or critical and on any new alert of severity error.
+# Security tab. This workflow starts only by hand. On a pull request and after a merge both
+# analyses run on the maintainer's Mac, like the checks in ci.yml: a pull request fails there on
+# a new security alert rated high or critical and on any new alert of severity error, and after a
+# merge the Mac sends the results to the Security tab.
 #
 # - Analyze C: the RDP and VNC engines (App/RDP, App/VNC) and LibVNCClient
 #   (Vendor/libvncclient), as the engine tests compile them: that target builds all of it,
@@ -18,10 +19,6 @@
 name: CodeQL
 
 on:
-  push:
-    branches: [develop, main]
-  schedule:
-    - cron: "29 4 * * 2"
   workflow_dispatch:
 
 permissions:
