@@ -59,6 +59,8 @@ A message the gateway shows before signing in appears in a window with Accept an
 
 When this Mac does not trust the certificate of a server, or of a gateway, the app shows who it was issued to and its SHA-256 fingerprint, and asks before the password is sent. **Trust and Connect** remembers that certificate for that server, **Connect Once** does not. If the server shows another one later, the app warns before it goes on.
 
+The app signs in to Windows with NTLM, inside the encrypted connection; it has no Kerberos. NTLM is old and weak on its own, so what protects the password is the certificate: once it has been accepted, a computer that answers in the server's place can get the password. Trust one only when you know why the Mac does not.
+
 [Settings](Settings.md#certificates), under **RDP › Certificates**, has the choice between asking, refusing and accepting everything, and the list of what is remembered.
 
 ### A server without TLS
