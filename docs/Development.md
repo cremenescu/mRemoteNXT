@@ -13,7 +13,7 @@ How the code is laid out and how a change is checked. To build, see [BUILD.md](.
 | `App/RDP` | The RDP engine in C and Objective-C on FreeRDP: `RDPCore.c` holds the session, `RDPSound.c` the sound, `RDPClient.m` the bridge to Swift. |
 | `App/VNC` | The VNC engine on LibVNCClient, laid out the same way. |
 | `FileProvider` | The `RemoteClipboard` extension, which shows files copied in an RDP session to the Finder. |
-| `Vendor/libvncclient` | LibVNCClient, kept as upstream released it and compiled as a static library. |
+| `Vendor/libvncclient` | LibVNCClient 0.9.15 with the security fixes made since, compiled as a static library. Each change is marked `mRemoteNXT:` and listed at the top of `include/rfb/rfbconfig.h`. |
 | `Tests/MRNGCoreTests` | Tests of the package, run with `swift test`. |
 | `Tests/EngineTests` | Tests of the RDP and VNC engines against servers started inside the test process. |
 | `build` | `package.sh`, which builds, signs, notarizes and packs the `.dmg`; the entitlements; `homebrew-versions.txt`. |

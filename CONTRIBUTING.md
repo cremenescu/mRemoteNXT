@@ -145,8 +145,8 @@ count as passed; `scripts/pr-touches-code.sh` decides.
   `FileProvider/RemoteClipboard.entitlements` from `project.yml`, so a change
   to `project.yml` comes with the files it regenerates.
 - **Clang analyzer** runs the static analyzer over the C and Objective-C and
-  fails on any finding outside `Vendor/`. LibVNCClient, in `Vendor/`, is kept
-  as upstream released it, so its findings are only listed.
+  fails on any finding outside `Vendor/`. LibVNCClient, in `Vendor/`, is
+  upstream's code with few changes, so its findings are only listed.
 - **Engine tests under Address Sanitizer** runs the engine tests again, built
   with ASan.
 - **Engine tests under Thread Sanitizer** runs them once more, built with
@@ -206,6 +206,11 @@ the same versions. FreeRDP, OpenSSL and jpeg-turbo come from Homebrew, and
 with. An update is a pull request of its own (`deps/…`), with the same checks:
 Renovate opens them for SwiftTerm and Sparkle, Dependabot for the GitHub
 Actions.
+
+LibVNCClient is a copy in `Vendor/`, which none of them watches: a security fix
+made in [LibVNCServer](https://github.com/LibVNC/libvncserver/security/advisories)
+is brought over by hand, marked with its commit and, where a server can be made to
+send the bad data, with an engine test that fails without it.
 
 ## Translating
 

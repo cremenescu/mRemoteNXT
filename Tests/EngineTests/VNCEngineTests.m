@@ -15,6 +15,7 @@
 #include <openssl/bn.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <zlib.h>
 
 #include "FakeVNCServer.h"
 #include "LogPrivacy.h"
@@ -222,6 +223,87 @@ static int closed_port(void) {
 static NSString *c_field(const uint8_t *bytes, size_t size) {
     return [[NSString alloc] initWithBytes:bytes length:strnlen((const char *)bytes, size)
                                   encoding:NSUTF8StringEncoding];
+}
+
+// MARK: - Rectangles sent byte by byte, so that one can be wrong
+
+// The encodings a rectangle can be in. The library decodes all of them, asked for or not.
+enum { TIGHT = 7, TRLE = 15, ZRLE = 16, ULTRAZIP = (int32_t)0xFFFF0009 };
+
+static bool send_u8(FakeVNC *s, unsigned v) {
+    uint8_t b = (uint8_t)v;
+    return fakevnc_send(s, &b, 1);
+}
+
+static bool send_u16(FakeVNC *s, unsigned v) {
+    uint16_t n = htons((uint16_t)v);
+    return fakevnc_send(s, &n, 2);
+}
+
+static bool send_u32(FakeVNC *s, uint32_t v) {
+    v = htonl(v);
+    return fakevnc_send(s, &v, 4);
+}
+
+static bool send_data(FakeVNC *s, NSData *d) {
+    return d && fakevnc_send(s, d.bytes, d.length);
+}
+
+/// The start of a FramebufferUpdate with one rectangle; what is in it comes after.
+static bool begin_rect(FakeVNC *s, int x, int y, int w, int h, int32_t encoding) {
+    const uint8_t head[4] = { 0, 0, 0, 1 };
+    return fakevnc_send(s, head, 4) && send_u16(s, (unsigned)x) && send_u16(s, (unsigned)y) &&
+           send_u16(s, (unsigned)w) && send_u16(s, (unsigned)h) && send_u32(s, (uint32_t)encoding);
+}
+
+/// A length as Tight writes it: seven bits a byte, the lowest first, eight in a third byte.
+static bool send_tight_length(FakeVNC *s, unsigned n) {
+    if (n < 0x80) return send_u8(s, n);
+    if (n < 0x4000) return send_u8(s, (n & 0x7F) | 0x80) && send_u8(s, n >> 7);
+    return send_u8(s, (n & 0x7F) | 0x80) && send_u8(s, ((n >> 7) & 0x7F) | 0x80) && send_u8(s, n >> 14);
+}
+
+/// `n` bytes through a stream that goes on from one rectangle to the next, as servers keep
+/// theirs: flushed, not finished.
+static NSData *deflated(z_stream *z, const void *bytes, size_t n) {
+    NSMutableData *out = [NSMutableData dataWithLength:n + 1024];
+    z->next_in = (Bytef *)bytes;
+    z->avail_in = (uInt)n;
+    z->next_out = out.mutableBytes;
+    z->avail_out = (uInt)out.length;
+    if (deflate(z, Z_SYNC_FLUSH) != Z_OK || z->avail_in) return nil;
+    out.length -= z->avail_out;
+    return out;
+}
+
+/// A ZRLE rectangle of one tile, at the top left. All of a session's go through one stream.
+static bool send_zrle_tile(FakeVNC *s, z_stream *z, int side, NSData *tile) {
+    NSData *packed = deflated(z, tile.bytes, tile.length);
+    return packed && begin_rect(s, 0, 0, side, side, ZRLE) && send_u32(s, (uint32_t)packed.length) &&
+           send_data(s, packed);
+}
+
+/// Pixels of one colour (0xRRGGBB), three bytes each: red first, as Tight has them, or
+/// blue first, as the engine's own format has them in TRLE and ZRLE.
+static NSData *solid(uint32_t rgb, int pixels, bool redFirst) {
+    NSMutableData *d = [NSMutableData dataWithLength:(size_t)pixels * 3];
+    uint8_t *p = d.mutableBytes;
+    for (int i = 0; i < pixels; i++, p += 3) {
+        p[redFirst ? 0 : 2] = (uint8_t)(rgb >> 16);
+        p[1] = (uint8_t)(rgb >> 8);
+        p[redFirst ? 2 : 0] = (uint8_t)rgb;
+    }
+    return d;
+}
+
+/// Up to 238 bytes as LZO1X, which UltraZip is compressed with: one run of them as they are,
+/// then the end mark.
+static NSData *lzo_stored(NSData *bytes) {
+    const uint8_t run = (uint8_t)(17 + bytes.length), end[3] = { 0x11, 0, 0 };
+    NSMutableData *d = [NSMutableData dataWithBytes:&run length:1];
+    [d appendData:bytes];
+    [d appendBytes:end length:sizeof end];
+    return d;
 }
 
 // MARK: - Logon arithmetic, done here with CommonCrypto and plain integers rather than
@@ -1634,6 +1716,177 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     XCTAssertEqualObjects(_events->cursor, [NSData dataWithBytes:expected length:sizeof expected]);
     [_events->lock unlock];
     [self closeCleanly];
+}
+
+// MARK: Rectangles that do not add up
+
+// What is in a rectangle is up to the server, and one that asks for no password sends it to
+// whoever connects. Each of these is wrong in a way that had the library write or read past its
+// memory, so a test that crashes is one that fails. A right rectangle of the same kind is drawn
+// first: what gets refused is the number that is wrong, not the encoding.
+
+/// The server draws with `right`, which has to come out as `rgb` (w*h), then sends `wrong`; the
+/// engine must end the session over it.
+- (void)expectTheEndAfter:(bool (^)(FakeVNC *s))wrong
+                  drawing:(bool (^)(FakeVNC *s))right
+                       as:(const uint32_t *)rgb width:(int)w height:(int)h {
+    dispatch_semaphore_t drawn = dispatch_semaphore_create(0);
+    __block long left = -1;
+    [self serve:^(FakeVNC *s) {
+        if (!open_session(s, "RFB 003.008\n", w, h, "Rectangles", NULL, NULL, NULL)) return;
+        if (!right(s) || take(drawn, 20) != 0) return;
+        wrong(s);     // the client may be gone before all of it is out
+        left = fakevnc_wait_for_close(s, 10);
+    }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForConnected]);
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return picture_is(e, w, h, rgb); } seconds:10],
+                  @"the right rectangle was not drawn");
+    dispatch_semaphore_signal(drawn);
+    [self expectEnd:@"VNC.Reason.ConnectionLost" errorContaining:nil];
+    XCTAssertTrue(fakevnc_wait(_server, 20));
+    XCTAssertGreaterThanOrEqual(left, 0, @"the engine kept the connection");
+}
+
+/// CVE-2026-44988: the gradient filter keeps a row in an array for 2048 pixels.
+- (void)testTightGradientWiderThanItsRowsIsRefused {
+    enum { W = 4096, H = 2, HALF = 2048 };
+    static uint32_t rgb[W * H];
+    for (int i = 0; i < W * H; i++) rgb[i] = i % W < HALF ? 0x204060 : 0xA0B0C0;
+    // Each pixel is what is left after guessing it from its neighbours: a colour, then nothing.
+    bool (^gradient)(FakeVNC *, int, int, int, uint32_t) = ^bool(FakeVNC *s, int x, int w, int h, uint32_t c) {
+        NSMutableData *d = [solid(c, 1, true) mutableCopy];
+        d.length = (size_t)(w * h) * 3;
+        // Not compressed (0xA), with a filter named after it (0x4): the gradient one.
+        return begin_rect(s, x, 0, w, h, TIGHT) && send_u8(s, 0xE0) && send_u8(s, 2) &&
+               send_tight_length(s, (unsigned)d.length) && send_data(s, d);
+    };
+    [self expectTheEndAfter:^bool(FakeVNC *s) { return gradient(s, 0, W, 1, 0x204060); }
+                    drawing:^bool(FakeVNC *s) {
+        return gradient(s, 0, HALF, H, 0x204060) && gradient(s, HALF, HALF, H, 0xA0B0C0);
+    } as:rgb width:W height:H];
+}
+
+/// CVE-2026-50538: the compressed data holds more rows than the rectangle, which end up below it.
+- (void)testTightWithMoreRowsThanTheRectangleIsRefused {
+    enum { W = 64, H = 64, ROWS = 400 };
+    static uint32_t rgb[W * H];
+    for (int i = 0; i < W * H; i++) rgb[i] = 0x336699;
+    // 0x01 starts the first of the four streams afresh.
+    bool (^rows)(FakeVNC *, int, int, int) = ^bool(FakeVNC *s, int y, int h, int sent) {
+        z_stream z = { 0 };
+        if (deflateInit(&z, 6) != Z_OK) return false;
+        NSData *d = deflated(&z, solid(0x336699, W * sent, true).bytes, (size_t)(W * sent * 3));
+        deflateEnd(&z);
+        return d && begin_rect(s, 0, y, W, h, TIGHT) && send_u8(s, 0x01) &&
+               send_tight_length(s, (unsigned)d.length) && send_data(s, d);
+    };
+    [self expectTheEndAfter:^bool(FakeVNC *s) { return rows(s, H - 1, 1, ROWS); }
+                    drawing:^bool(FakeVNC *s) { return rows(s, 0, H, H); }
+                         as:rgb width:W height:H];
+}
+
+/// GHSA-rf6f-xrv2-9p7h: the length of a run goes on for as long as its bytes are 255, and the
+/// place it was read into moved on with every run.
+- (void)testTRLERunThatDoesNotEndIsRefused {
+    enum { SIDE = 16 };
+    static const uint32_t bands[4] = { 0xFF0000, 0x00FF00, 0x0000FF, 0x808080 };
+    static uint32_t rgb[SIDE * SIDE];
+    for (int i = 0; i < SIDE * SIDE; i++) rgb[i] = bands[i / (SIDE * SIDE / 4)];
+    [self expectTheEndAfter:^bool(FakeVNC *s) {
+        NSMutableData *d = [NSMutableData data];
+        for (int i = 0; i < 40; i++) {
+            [d appendData:solid(0, 1, false)];
+            [d increaseLengthBy:1];     // one pixel long
+        }
+        [d appendData:solid(0, 1, false)];
+        NSMutableData *endless = [NSMutableData dataWithLength:4096];
+        memset(endless.mutableBytes, 0xFF, endless.length);
+        [d appendData:endless];
+        return begin_rect(s, 0, 0, SIDE, SIDE, TRLE) && send_u8(s, 128) && send_data(s, d);
+    } drawing:^bool(FakeVNC *s) {
+        if (!begin_rect(s, 0, 0, SIDE, SIDE, TRLE) || !send_u8(s, 128)) return false;
+        for (int i = 0; i < 4; i++)
+            if (!send_data(s, solid(bands[i], 1, false)) || !send_u8(s, SIDE * SIDE / 4 - 1)) return false;
+        return true;
+    } as:rgb width:SIDE height:SIDE];
+}
+
+/// CVE-2026-32853: an UltraZip rectangle says how many smaller ones are in it (as its x) and how
+/// long they are (as its y), and there can be fewer than it says.
+- (void)testUltraZipWithFewerRectanglesThanItSaysIsRefused {
+    enum { W = 8, H = 7 };
+    static uint32_t rgb[W * H];
+    for (int i = 0; i < W * H; i++) rgb[i] = (uint32_t)(i * 4) << 16 | 0x3050;
+    bool (^zipped)(FakeVNC *, int) = ^bool(FakeVNC *s, int count) {
+        const uint16_t box[4] = { 0, 0, htons(W), htons(H) };
+        const uint32_t raw = 0;
+        NSMutableData *d = [NSMutableData dataWithBytes:box length:sizeof box];
+        [d appendBytes:&raw length:sizeof raw];
+        [d appendBytes:rgb length:sizeof rgb];     // the engine's format is this machine's
+        NSData *z = lzo_stored(d);
+        return begin_rect(s, count, (int)d.length, 0, 0, ULTRAZIP) && send_u32(s, (uint32_t)z.length) &&
+               send_data(s, z);
+    };
+    [self expectTheEndAfter:^bool(FakeVNC *s) { return zipped(s, 65535); }
+                    drawing:^bool(FakeVNC *s) { return zipped(s, 1); }
+                         as:rgb width:W height:H];
+}
+
+/// GHSA-jmjf-v7xp-2m4f: the length of an UltraZip rectangle's data did not fit the number it was
+/// kept in, so there was no memory for it at all.
+- (void)testUltraZipTooLongForItsLengthIsRefused {
+    enum { W = 8, H = 8 };
+    static uint32_t rgb[W * H];
+    for (int i = 0; i < W * H; i++) rgb[i] = 0x123456;
+    [self expectTheEndAfter:^bool(FakeVNC *s) {
+        NSData *z = lzo_stored([NSMutableData dataWithLength:200]);
+        return begin_rect(s, 1, 0, 64511, 0, ULTRAZIP) && send_u32(s, (uint32_t)z.length) && send_data(s, z);
+    } drawing:^bool(FakeVNC *s) { return fakevnc_send_raw(s, 0, 0, W, H, rgb); }
+                         as:rgb width:W height:H];
+}
+
+/// A ZRLE tile that cannot be is left out, and the session goes on: the server draws a colour,
+/// sends `tile` over it, then changes the right half, and the left one must still have it.
+- (void)expectNothingFromTheZRLETile:(NSData *)tile inEightBits:(BOOL)eightBit {
+    enum { SIDE = 64, HALF = SIDE / 2 };
+    const uint32_t first = 0xFF0000, second = 0x00FF00;
+    static uint32_t rgb[SIDE * SIDE], half[HALF * SIDE];
+    for (int i = 0; i < SIDE * SIDE; i++) rgb[i] = i % SIDE < HALF ? first : second;
+    for (int i = 0; i < HALF * SIDE; i++) half[i] = second;
+    [self serve:^(FakeVNC *s) {
+        if (!open_session(s, "RFB 003.008\n", SIDE, SIDE, "Tiles", NULL, NULL, NULL)) return;
+        z_stream z = { 0 };
+        if (deflateInit(&z, 6) != Z_OK) return;
+        NSMutableData *one = [NSMutableData dataWithBytes:"\1" length:1];     // a tile of one colour
+        if (eightBit) [one appendBytes:"\7" length:1];                        // red, as BGR233
+        else [one appendData:solid(first, 1, false)];
+        if (send_zrle_tile(s, &z, SIDE, one) && send_zrle_tile(s, &z, SIDE, tile) &&
+            fakevnc_send_raw(s, HALF, 0, HALF, SIDE, half))
+            fakevnc_wait_for_close(s, 30);
+        deflateEnd(&z);
+    }];
+    [self connect:^(VNCCoreConfig *cfg) { cfg->eightBitColor = eightBit; }];
+    XCTAssertTrue([self waitForConnected]);
+    XCTAssertTrue([self waitUntil:^BOOL(VNCEvents *e) { return picture_is(e, SIDE, SIDE, rgb); } seconds:10],
+                  @"the wrong tile was drawn, or the session did not go on after it");
+    [self closeCleanly];
+}
+
+/// A palette of 17 colours or more is not in the protocol, and its pixels, a byte each, reached
+/// past the 128 colours there was room for.
+- (void)testZRLEPaletteWithTooManyColoursIsLeftOut {
+    NSMutableData *tile = [NSMutableData dataWithBytes:"\x11" length:1];
+    [tile appendData:solid(0x0000FF, 17, false)];
+    NSMutableData *pixels = [NSMutableData dataWithLength:64 * 64];
+    memset(pixels.mutableBytes, 0xFF, pixels.length);
+    [tile appendData:pixels];
+    [self expectNothingFromTheZRLETile:tile inEightBits:NO];
+}
+
+/// A raw tile without its pixels was drawn from what an earlier one had left behind.
+- (void)testZRLERawTileWithoutItsPixelsIsLeftOut {
+    [self expectNothingFromTheZRLETile:[NSData dataWithBytes:"\0" length:1] inEightBits:YES];
 }
 
 @end

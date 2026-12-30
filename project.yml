@@ -126,8 +126,8 @@ targets:
           - -framework
           - CoreAudio
 
-  # The client half of LibVNCServer 0.9.15, kept unchanged in Vendor/libvncclient (see the
-  # note at the top of its include/rfb/rfbconfig.h). Its own target so upstream's code builds
+  # The client half of LibVNCServer 0.9.15, in Vendor/libvncclient; the note at the top of its
+  # include/rfb/rfbconfig.h lists what was changed. Its own target so upstream's code builds
   # with its own include paths and without warnings, apart from the app's settings.
   LibVNCClient:
     type: library.static

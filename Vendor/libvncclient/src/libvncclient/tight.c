@@ -229,6 +229,13 @@ HandleTightBPP (rfbClient* client, int rx, int ry, int rw, int rh)
       bitsPixel = InitFilterPaletteBPP(client, rw, rh);
       break;
     case rfbTightFilterGradient:
+      /* mRemoteNXT: from upstream's 5b270544b8 (CVE-2026-44988): the filter keeps a row in
+         arrays of this many pixels. */
+      if (rw > TIGHT_GRADIENT_MAX_WIDTH) {
+	rfbClientLog("Tight Gradient rectangle width %d exceeds maximum %d.\n",
+		     rw, TIGHT_GRADIENT_MAX_WIDTH);
+	return FALSE;
+      }
       filterFn = FilterGradientBPP;
       bitsPixel = InitFilterGradientBPP(client, rw, rh);
       break;
@@ -336,6 +343,17 @@ HandleTightBPP (rfbClient* client, int rx, int ry, int rw, int rh)
 
       numRows = (bufferSize - zs->avail_out) / rowSize;
 
+      /* mRemoteNXT: from upstream's 540332be3e (CVE-2026-50538).
+         The decompressed stream is server-controlled and may yield more rows
+         than the rectangle's declared height.  filterFn() writes directly into
+         client->frameBuffer, so clamp here before writing to avoid running past
+         the framebuffer (heap out-of-bounds write).  The post-loop
+         "rowsProcessed != rh" check happens too late. */
+      if (numRows > rh - rowsProcessed) {
+	rfbClientLog("Tight: too many scan lines after decompression.\n");
+	return FALSE;
+      }
+
       filterFn(client, rx, ry+rowsProcessed, numRows);
 
       extraBytes = bufferSize - zs->avail_out - numRows * rowSize;
@@ -430,7 +448,7 @@ FilterGradient24 (rfbClient* client, int srcx, int srcy, int numRows)
   CARDBPP *dst =
     (CARDBPP *)&client->frameBuffer[(srcy * client->width + srcx) * BPP / 8];
   int x, y, c;
-  uint8_t thisRow[2048*3];
+  uint8_t thisRow[TIGHT_GRADIENT_MAX_WIDTH*3];
   uint8_t pix[3];
   int est[3];
 
@@ -473,7 +491,7 @@ FilterGradientBPP (rfbClient* client, int srcx, int srcy, int numRows)
   int x, y, c;
   CARDBPP *src = (CARDBPP *)client->buffer;
   uint16_t *thatRow = (uint16_t *)client->tightPrevRow;
-  uint16_t thisRow[2048*3];
+  uint16_t thisRow[TIGHT_GRADIENT_MAX_WIDTH*3];
   uint16_t pix[3];
   uint16_t max[3];
   int shift[3];
@@ -634,6 +652,18 @@ DecompressJpegRectBPP(rfbClient* client, int x, int y, int w, int h)
   pixelSize = 3;
   pitch = w * pixelSize;
   dst = (uint8_t *)client->buffer;
+  /* mRemoteNXT: from upstream's 8783602c7d.
+     The 16-bpp path decodes into the fixed-size client->buffer as 3-byte
+     RGB before converting below.  w and h are bounded only by the
+     server-declared desktop size, so a rectangle larger than the buffer
+     makes tjDecompress and the conversion loop write past its end.  A
+     conforming server keeps a Tight rect at or below TIGHT_MAX_RECT_SIZE
+     pixels, which fits; reject anything larger. */
+  if ((uint64_t)pitch * h > RFB_BUFFER_SIZE) {
+    rfbClientLog("Tight JPEG rect too large for decode buffer: %dx%d\n", w, h);
+    free(compressedData);
+    return FALSE;
+  }
 #else
   if (client->format.bigEndian) flags |= TJ_ALPHAFIRST;
   if (client->format.redShift == 16 && client->format.blueShift == 0)
