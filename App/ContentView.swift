@@ -1103,7 +1103,7 @@ struct SessionView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { away }
         case .http:
-            HTTPContainer(session: session)
+            HTTPContainer(session: session, isActive: isActive)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .externalApp:
             // Only reached when the tool cannot be run: none named, or none by that name.
