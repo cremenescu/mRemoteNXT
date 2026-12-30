@@ -16,6 +16,7 @@ mRemoteNXT reads and writes the same `confCons.xml`, so one file can be used on 
 - **SSH and Telnet** run the system's `ssh` and `telnet` in the tab, instead of PuTTY. Your `~/.ssh/config`, keys and agent apply.
 - **SFTP** opens `sftp` in a tab, from the context menu of an SSH connection.
 - **Jump hosts**: an SSH connection can go through another one in the tree.
+- **External tools** do not come with the connection file: mRemoteNG keeps them on the PC, in `extApps.xml`. An external application connection only names its tool, so [add one with the same name](External-Tools.md#external-applications).
 - **Keys**: ⌘ acts as Ctrl in RDP and VNC, and Ctrl+Option+Delete sends Ctrl+Alt+Del.
 - **Files from Windows** paste into the Finder through a file provider, after you allow it once.
 - **Full screen** can give one session a Space of its own.

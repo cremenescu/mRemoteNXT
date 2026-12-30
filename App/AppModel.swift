@@ -13,6 +13,10 @@ struct Session: Identifiable {
     enum Kind {
         case ssh, telnet, http, externalApp, rdp, vnc, sftp, externalTool, unsupported
 
+        /// There was nothing to open: no such tool in the app, or a protocol it does not have.
+        /// The tab says which.
+        var isEmpty: Bool { self == .externalApp || self == .unsupported }
+
         /// Whether its tab has the light that says how the session stands: it is a connection
         /// to a server, or a tool that runs. A web page is neither.
         var hasLight: Bool {
@@ -30,6 +34,8 @@ struct Session: Identifiable {
     /// For .externalTool: its command line, macros and all. They are filled in at launch
     /// (TerminalView, with ToolCommand).
     var template: String? = nil
+    /// For .externalTool: the tool the connection itself names, not one picked from its menu.
+    var ownTool = false
     /// The connection's password in the file, decrypted. Empty while the connection logs on
     /// from 1Password.
     var filePassword: String = ""
@@ -1389,7 +1395,7 @@ final class AppModel: ObservableObject {
     /// Where the session of each open tab stands. One closed by the server, that failed to
     /// connect or whose process is gone has ended; its tab stays, and can be reconnected in
     /// place. A tab without a light is only in here once it has ended: a web page whose logon
-    /// could not be read from 1Password.
+    /// could not be read from 1Password, or a tab that had nothing to open.
     @Published private(set) var sessionStates: [UUID: SessionState] = [:]
     /// Reads from 1Password under way, by session (see SessionLogons).
     var logonTasks: [UUID: Task<Void, Never>] = [:]
@@ -1413,24 +1419,30 @@ final class AppModel: ObservableObject {
 
     /// The tabs `node` is open in, as opening it again sees them: the first with a live session
     /// and the first whose session has ended, in the order of the tab bar. A file transfer or
-    /// an external tool on the same connection is not one of them.
+    /// a tool picked from the connection's menu is not one of them.
     func tabs(of node: MRNGNode) -> (live: Session?, ended: Session?) {
         let wanted = kind(for: node)
-        let mine = sessions.filter { $0.node === node && $0.kind == wanted && !$0.temporary }
+        let mine = sessions.filter {
+            $0.node === node && !$0.temporary
+                && ($0.kind == wanted || $0.kind.isEmpty || wanted == .externalApp && $0.ownTool)
+        }
         return (mine.first { sessionStates[$0.id] != .ended }, mine.first { sessionStates[$0.id] == .ended })
+    }
+
+    /// What `node` opens as, with what Settings has now. mRemoteNG's "external application"
+    /// (IntApp) runs the External Tool the connection names, with the connection's macros. On
+    /// Windows it may be docked into the tab; here it runs in a terminal tab, like every
+    /// external tool.
+    func opening(_ node: MRNGNode) -> (kind: Session.Kind, template: String?) {
+        let kind = kind(for: node)
+        guard kind == .externalApp, let tool = externalTool(named: node.externalApp) else { return (kind, nil) }
+        return (.externalTool, tool.commandLine)
     }
 
     /// `newTab`: always open another session, as the tab menu's Duplicate does. Otherwise, for
     /// a connection that already has a tab, what Settings says a double-click does.
     func connect(_ node: MRNGNode, newTab: Bool = false) {
         guard !node.isContainer else { return }
-        // mRemoteNG's "external application": run the External Tool the connection names,
-        // with the connection's macros. On Windows it may be docked into the tab; here it runs
-        // in a terminal tab, like every external tool.
-        if node.protocolType == "IntApp", let tool = externalTool(named: node.externalApp) {
-            runTool(tool, on: node, title: node.name)
-            return
-        }
         if !newTab, prefs.doubleClickWithTab != .newTab {
             let tabs = tabs(of: node)
             if prefs.doubleClickWithTab == .switchToTab, let live = tabs.live {
@@ -1442,9 +1454,17 @@ final class AppModel: ObservableObject {
                 return
             }
         }
-        let session = Session(title: node.name, kind: kind(for: node), node: node,
+        let now = opening(node)
+        var session = Session(title: node.name, kind: now.kind, node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
+        session.template = now.template
+        session.ownTool = now.kind == .externalTool
         open(session, nameInTitle: .plain)
+    }
+
+    /// How a session stands as it starts.
+    private func firstState(of kind: Session.Kind) -> SessionState? {
+        kind.isEmpty ? .ended : kind.hasLight ? .connecting : nil
     }
 
     /// Adds the tab and brings it forward.
@@ -1452,7 +1472,7 @@ final class AppModel: ObservableObject {
         var session = session
         session.nameInTitle = nameInTitle
         prepare(&session)
-        sessionStates[session.id] = session.kind.hasLight ? .connecting : nil
+        sessionStates[session.id] = firstState(of: session.kind)
         sessions.append(session)
         bringForward(session)
         startReading(session)
@@ -1591,8 +1611,14 @@ final class AppModel: ObservableObject {
         // way to pick up the change was closing the tab and opening it again from the sidebar.
         // Everything else (host, user, domain) is already read live from the node at connect
         // time. A temporary session has nothing stored to re-read: it keeps what it was given.
-        var fresh = Session(title: session.title, kind: session.kind, node: session.node, panel: session.panel)
-        fresh.template = session.template
+        //
+        // A tab keeps its protocol, except where there was nothing to open or the connection
+        // named the tool: that one opens as the connection and the list of tools are now.
+        let looksAgain = session.kind.isEmpty || session.ownTool
+        let now = looksAgain ? opening(session.node) : (kind: session.kind, template: session.template)
+        var fresh = Session(title: session.title, kind: now.kind, node: session.node, panel: session.panel)
+        fresh.template = now.template
+        fresh.ownTool = looksAgain && now.kind == .externalTool
         fresh.temporary = session.temporary
         fresh.filePassword = session.filePassword
         fresh.fileGatewayPassword = session.fileGatewayPassword
@@ -1605,7 +1631,7 @@ final class AppModel: ObservableObject {
         fresh.fromFile = fromFile
         prepare(&fresh)
         sessionStates[session.id] = nil
-        sessionStates[fresh.id] = fresh.kind.hasLight ? .connecting : nil
+        sessionStates[fresh.id] = firstState(of: fresh.kind)
         sessions[idx] = fresh
         if select || selectedSessionID == session.id {
             selectedSessionID = fresh.id
@@ -1760,16 +1786,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Run an external tool in a terminal tab (via /bin/sh -lc).
-    func runTool(_ tool: ExternalTool, on node: MRNGNode, title: String? = nil) {
-        var session = Session(title: title ?? "\(tool.name): \(node.name)", kind: .externalTool, node: node,
+    func runTool(_ tool: ExternalTool, on node: MRNGNode) {
+        var session = Session(title: "\(tool.name): \(node.name)", kind: .externalTool, node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
         session.template = tool.commandLine
-        let around: Session.NameInTitle? = switch title {
-        case nil: Session.NameInTitle(prefix: "\(tool.name): ")
-        case node.name: .plain
-        default: nil
-        }
-        open(session, nameInTitle: around)
+        open(session, nameInTitle: Session.NameInTitle(prefix: "\(tool.name): "))
     }
 
     /// Open an SFTP tab (a terminal running sftp) for an SSH connection.
