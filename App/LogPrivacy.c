@@ -79,7 +79,7 @@ enum { LOG_ALWAYS_AS_NUMBERS = 2 };
 
 // The messages with a name in them, word for word, and what each value in them is: s a server,
 // n what a server calls itself, f a file, d a folder, o a sound output, a the account, - nothing
-// to hide. They are FreeRDP's as of 3.34.1, but for LibVNCClient's and the app's own at the end.
+// to hide. They are FreeRDP's as of 3.35.1, but for LibVNCClient's and the app's own at the end.
 // LogPrivacyTests looks for each one in the libraries, so an update that words one differently is
 // noticed.
 static const struct { const char *format, *values; } logMessages[] = {
