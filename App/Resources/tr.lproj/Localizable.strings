@@ -171,6 +171,7 @@
 "Settings.SharedFolderClear" = "Temizle";
 "Settings.SharedFolderNote" = "Oturum içinde \\\\tsclient altında hem okunabilir hem de yazılabilir bir sürücü olarak görünür. Burası boşken hiçbir şey paylaşılmaz. Daha sonra açılan oturumlar için geçerlidir.";
 "Settings.LanguagePicker" = "Arayüz dili";
+"Settings.LanguageMenusNote" = "Standart macOS menüleri, mRemoteNXT bir sonraki kez açıldığında değişir.";
 "Settings.ToolsMacros" = "Kullanılabilir makrolar: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Ad";
 "Settings.ToolCommandPlaceholder" = "Komut (örn. ping -c 5 %Host%)";
@@ -240,6 +241,10 @@
 "Editor.JumpHostNone" = "Yukarıdaki sunucuya doğrudan bağlanır.";
 "Editor.JumpHostMissing" = "Seçilen atlama sunucusu artık bu dosyada yok, bağlantı doğrudan kuruluyor.";
 "Editor.JumpHostChain" = "Rota: %@";
+"Editor.JumpHost.Search" = "Ada, adrese veya klasöre göre ara";
+"Editor.JumpHost.Used" = "Atlama sunucusu olarak kullanılanlar";
+"Editor.JumpHost.All" = "Tüm SSH bağlantıları";
+"Editor.JumpHost.NotFound" = "“%@” ile eşleşen SSH bağlantısı yok.";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Klasör paylaş (disk yönlendirme)";
 "Editor.Field.RedirectSound" = "Ses";
@@ -292,6 +297,9 @@
 "Delete.Connection" = "Bağlantı silinecek.";
 "Delete.Confirm" = "Sil";
 "Delete.Cancel" = "Vazgeç";
+"Sort.Title" = "Tüm liste alfabetik olarak sıralansın mı?";
+"Sort.Message" = "Her klasörde bağlantılar ve klasörler adlarına göre birlikte sıralanır. Bu işlem geri alınamaz.";
+"Sort.Confirm" = "Sırala";
 "Quit.Title" = "mRemoteNXT uygulamasından çıkılsın mı?";
 "Quit.BodySessions" = "%d bağlantı hala açık ve bağlantıları kesilecek.";
 "Quit.BodyUnsaved" = "Yapılandırmada kaydedilmemiş değişiklikler var.";
@@ -416,6 +424,13 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.VNCDiagnosticLoggingNote" = "~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log dosyasına yazar";
 "Settings.VNCLogHideServers" = "Günlükte sunucu adlarını ve adreslerini gizle (VNC)";
 "Settings.VNCLogHideServersNote" = "Günlükte bunların yerine <server 1> veya <private IPv4 1> yer alır; aynı sunucu, uygulamadan çıkılana kadar aynı numarayı taşır. Bu kapalıyken, bir sunucunun kendine verdiği ad, altında çalıştığı hesabı günlüğe taşıyabilir. Parolalar her iki durumda da dışarıda bırakılır.";
+"Settings.VNCServersRemembered" = "Hatırlanan sunucular: %d";
+"Settings.VNCServersNote" = "Sertifika sunmayan bir sunucu, kullanıcı adını ve parolayı ancak siz onay verdikten sonra alır; onay her sunucu için bir kez istenir, unutulan bir sunucu için yeniden sorulur. Sertifika sunmuş olan sunucular da listededir: biri artık sertifika sunmazsa uyarılırsınız.";
+"Settings.VNCServersTitle" = "Hatırlanan VNC sunucuları";
+"Settings.VNCServersEmpty" = "Hatırlanan sunucu yok";
+"Settings.VNCServersForget" = "Seçili sunucuları unut";
+"Settings.VNCServerAccepted" = "Sertifika sunmuyor · %@ tarihinde kabul edildi";
+"Settings.VNCServerVerified" = "Bu Mac'in güvendiği bir sertifika sunuyor · %@ tarihinden beri";
 "Editor.Gateway" = "Uzak Masaüstü Ağ Geçidi";
 "Editor.Field.GatewayUsage" = "Kullanım";
 "Editor.Gateway.Never" = "Asla";
@@ -468,6 +483,8 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Menu.ShowTabBars" = "Sekme çubuklarını göster";
 "Menu.NextTab" = "Sonraki sekmeyi göster";
 "Menu.PreviousTab" = "Önceki sekmeyi göster";
+"Menu.CustomizeToolbar" = "Araç çubuğunu özelleştir…";
+"Menu.SortAlphabetically" = "Alfabetik olarak sırala…";
 "Settings.LeftCommand" = "Sol Command tuşu (RDP ve VNC)";
 "Settings.RightCommand" = "Sağ Command tuşu (RDP ve VNC)";
 "Settings.CommandKey.Mac" = "Mac";
@@ -551,6 +568,11 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "VNC.Reason.LogonFailed" = "Oturum açılamadı: parola ya da kullanıcı adı ve parola kabul edilmedi.";
 "VNC.Reason.ConnectionLost" = "Sunucuyla bağlantı koptu.";
 "VNC.Reason.ProxyUnsupported" = "Bu bağlantı, mRemoteNG'de ayarlanmış bir proxy üzerinden geçiyor. mRemoteNXT henüz VNC için proxy desteklemiyor ve proxy'yi atlayarak bağlanmıyor.";
+"VNC.Trust.NewTitle" = "Parola %@ (%@) bilgisayarına gönderilsin mi?";
+"VNC.Trust.NewBody" = "Bu Mac, sertifika sunmadan kullanıcı adı ve parola isteyen bu bilgisayarın kimliğini doğrulayamıyor. Bu, VNC'de olağandır: Ekran Paylaşma kullanan Mac'lerde ve UltraVNC kullanan Windows bilgisayarlarda görülür. Onun yerine yanıt veren başka bir bilgisayar bu bağlantının kullanıcı adını ve parolasını alır; bu yüzden yalnızca güvendiğiniz bir ağda devam edin.";
+"VNC.Trust.ChangedTitle" = "%@ (%@) ARTIK SERTİFİKA SUNMUYOR";
+"VNC.Trust.ChangedBody" = "Daha önce bağlandığınızda bu bilgisayar kimliğini, bu Mac'in güvendiği bir sertifikayla kanıtlamıştı. Şimdi parolayı sertifika sunmadan istiyor. Bu, VNC ayarları değiştirildiğinde olur; ama parolanızı okumak için bağlantıyı dinleyen birinin yol açacağı durum da tam olarak budur. Neden değiştiğini bilmiyorsanız devam etmeyin.";
+"VNC.Trust.ConnectAnyway" = "Yine de bağlan";
 "Context.VNCScale" = "Pencereye sığdır";
 "Context.VNCViewOnly" = "Yalnızca görüntüleme";
 "Context.ConnectionInfo" = "Bağlantı bilgisi…";
@@ -661,6 +683,10 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Cert.ConnectOnce" = "Bir kez bağlan";
 "Cert.TrustNew" = "Yeni sertifikaya güven";
 "Cert.Cancel" = "Vazgeç";
+"RDP.NoTLS.NewTitle" = "%@ (%@) bilgisayarına TLS olmadan bağlanılsın mı?";
+"RDP.NoTLS.NewBody" = "Bu bilgisayar yalnızca eski RDP şifrelemesini, sertifika olmadan sunuyor; bu yüzden bu Mac onun kimliğini doğrulayamıyor. Bu, Windows Server 2003 gibi eski Windows sürümlerinde ve sertifikası olmayan bir xrdp sunucusunda olağandır. Bu Mac ile bilgisayarın arasına giren biri parolayı ve oturumda gördüğünüz ve yazdığınız her şeyi okuyabilir; bu yüzden yalnızca güvendiğiniz bir ağda devam edin.";
+"RDP.NoTLS.ChangedTitle" = "%@ (%@) ARTIK TLS KULLANMIYOR";
+"RDP.NoTLS.ChangedBody" = "Daha önce bağlandığınızda bu bilgisayar bir sertifika sunmuştu. Şimdi yalnızca eski RDP şifrelemesini, sertifika olmadan sunuyor. Bu, Uzak Masaüstü ayarları değiştirildiğinde olur; ama parolanızı okumak için bağlantıyı dinleyen birinin yol açacağı durum da tam olarak budur. Neden değiştiğini bilmiyorsanız devam etmeyin.";
 "Settings.CertPolicy" = "RDP sertifikaları";
 "Settings.CertPolicy.Ask" = "Güvenilir değilse sor (önerilen)";
 "Settings.CertPolicy.Strict" = "Güvenilir değilse reddet";
@@ -677,6 +703,9 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "%@ için verildi · %@ tarihine kadar geçerli · %@ tarihinde güvenildi";
 "Settings.CertOlder" = "Ayrıntılar saklanmaya başlanmadan önce güvenildi";
+"Settings.RDPServersNote" = "TLS kullanmayan bir sunucu sertifika sunmaz, bu yüzden yukarıdaki seçim onun için de geçerlidir. Uygulama sorduğunda her sunucu için bir kez onay verirsiniz; unutulan bir sunucu için yeniden sorulur. Sertifikasına bu Mac'in güvendiği sunucular da listededir: biri artık TLS kullanmazsa uyarılırsınız.";
+"Settings.RDPServersTitle" = "Hatırlanan RDP sunucuları";
+"Settings.RDPServerAccepted" = "TLS kullanmıyor · %@ tarihinde kabul edildi";
 "Settings.RDPNewerGraphics" = "Daha yeni grafik modlarına izin ver, 10 ile 10.7 arası (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Kapalıyken sunucu 8 veya 8.1 grafik modunu kullanır. Açıkken daha yenilerinden birini de seçebilir; bunlar tam renkli H.264 (AVC444) getirir. Bir oturumun görüntüsü bozulursa diğer ayarı deneyin. Bundan sonra açılan oturumlara uygulanır.";
 "Settings.RDPLogHideServers" = "Günlükte sunucu adlarını ve adreslerini gizle (RDP)";

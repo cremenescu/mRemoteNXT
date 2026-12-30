@@ -171,6 +171,7 @@
 "Settings.SharedFolderClear" = "Limpar";
 "Settings.SharedFolderNote" = "Aparece na sessão como uma unidade em \\\\tsclient, com leitura e escrita em ambos os lados. Nada é compartilhado enquanto isso estiver vazio. Aplica-se às sessões abertas posteriormente.";
 "Settings.LanguagePicker" = "Idioma da interface";
+"Settings.LanguageMenusNote" = "Os menus padrão do macOS mudam na próxima vez que o mRemoteNXT for aberto.";
 "Settings.ToolsMacros" = "Macros disponíveis: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Nome";
 "Settings.ToolCommandPlaceholder" = "Comando (ex.: ping -c 5 %Host%)";
@@ -240,6 +241,10 @@
 "Editor.JumpHostNone" = "Conecta diretamente ao host acima.";
 "Editor.JumpHostMissing" = "O host intermediário escolhido não está mais neste arquivo, então a conexão é feita diretamente.";
 "Editor.JumpHostChain" = "Rota: %@";
+"Editor.JumpHost.Search" = "Buscar por nome, endereço ou pasta";
+"Editor.JumpHost.Used" = "Usadas como hosts intermediários";
+"Editor.JumpHost.All" = "Todas as conexões SSH";
+"Editor.JumpHost.NotFound" = "Nenhuma conexão SSH corresponde a “%@”.";
 "Editor.Field.Panel" = "Painel";
 "Editor.Field.RedirectDiskDrives" = "Compartilhar pasta (redirecionamento de disco)";
 "Editor.Field.RedirectSound" = "Som";
@@ -292,6 +297,9 @@
 "Delete.Connection" = "A conexão será excluída.";
 "Delete.Confirm" = "Excluir";
 "Delete.Cancel" = "Cancelar";
+"Sort.Title" = "Ordenar toda a lista alfabeticamente?";
+"Sort.Message" = "Em cada pasta, as conexões e as pastas são colocadas juntas na ordem dos nomes. Isso não pode ser desfeito.";
+"Sort.Confirm" = "Ordenar";
 "Quit.Title" = "Sair do mRemoteNXT?";
 "Quit.BodySessions" = "%d conexão(ões) ainda estão abertas e serão desconectadas.";
 "Quit.BodyUnsaved" = "A configuração tem alterações não salvas.";
@@ -416,6 +424,13 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Settings.VNCDiagnosticLoggingNote" = "Grava em ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
 "Settings.VNCLogHideServers" = "Ocultar nomes e endereços dos servidores no registro (VNC)";
 "Settings.VNCLogHideServersNote" = "O registro mostra <server 1> ou <private IPv4 1> no lugar deles, com o mesmo número para o mesmo servidor até o aplicativo ser encerrado. Quando isso está desativado, o nome que um servidor dá a si mesmo pode levar para o registro a conta com que ele roda. As senhas ficam de fora em qualquer caso.";
+"Settings.VNCServersRemembered" = "Servidores memorizados: %d";
+"Settings.VNCServersNote" = "Um servidor que não apresenta certificado só recebe o nome de usuário e a senha depois que você concorda, uma vez para cada servidor; sobre um servidor esquecido, você será perguntado novamente. Os servidores que já apresentaram um certificado também estão na lista: se um deles deixar de apresentá-lo, você será avisado.";
+"Settings.VNCServersTitle" = "Servidores VNC memorizados";
+"Settings.VNCServersEmpty" = "Nenhum servidor memorizado";
+"Settings.VNCServersForget" = "Esquecer os servidores selecionados";
+"Settings.VNCServerAccepted" = "Não apresenta certificado · aceito em %@";
+"Settings.VNCServerVerified" = "Apresenta um certificado em que este Mac confia · desde %@";
 "Editor.Gateway" = "Gateway de Área de Trabalho Remota";
 "Editor.Field.GatewayUsage" = "Uso";
 "Editor.Gateway.Never" = "Nunca";
@@ -468,6 +483,8 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Menu.ShowTabBars" = "Mostrar barras de abas";
 "Menu.NextTab" = "Mostrar próxima aba";
 "Menu.PreviousTab" = "Mostrar aba anterior";
+"Menu.CustomizeToolbar" = "Personalizar barra de ferramentas…";
+"Menu.SortAlphabetically" = "Ordenar alfabeticamente…";
 "Settings.LeftCommand" = "Tecla Command esquerda (RDP e VNC)";
 "Settings.RightCommand" = "Tecla Command direita (RDP e VNC)";
 "Settings.CommandKey.Mac" = "Mac";
@@ -551,6 +568,11 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "VNC.Reason.LogonFailed" = "Falha no login: a senha, ou o nome de usuário e a senha, não foram aceitos.";
 "VNC.Reason.ConnectionLost" = "A conexão com o servidor foi perdida.";
 "VNC.Reason.ProxyUnsupported" = "Esta conexão passa por um proxy, definido no mRemoteNG. O mRemoteNXT ainda não oferece proxy para VNC e não se conecta contornando-o.";
+"VNC.Trust.NewTitle" = "Enviar a senha para %@ (%@)?";
+"VNC.Trust.NewBody" = "Este Mac não consegue verificar a identidade deste computador, que pede o nome de usuário e a senha sem apresentar um certificado. Isso é comum no VNC, em Macs com Compartilhamento de Tela e em computadores Windows com UltraVNC. Outro computador que respondesse no lugar dele receberia o nome de usuário e a senha desta conexão, então continue apenas numa rede em que você confia.";
+"VNC.Trust.ChangedTitle" = "%@ (%@) NÃO APRESENTA MAIS UM CERTIFICADO";
+"VNC.Trust.ChangedBody" = "Nas conexões anteriores, este computador comprovou a própria identidade com um certificado em que este Mac confia. Agora ele pede a senha sem certificado. Isso acontece quando as configurações de VNC dele foram alteradas, mas é também exatamente o que causaria alguém interceptando a conexão para ler a sua senha. Não continue, a menos que saiba por que isso mudou.";
+"VNC.Trust.ConnectAnyway" = "Conectar mesmo assim";
 "Context.VNCScale" = "Ajustar à janela";
 "Context.VNCViewOnly" = "Somente visualização";
 "Context.ConnectionInfo" = "Informações da conexão…";
@@ -661,6 +683,10 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Cert.ConnectOnce" = "Conectar uma vez";
 "Cert.TrustNew" = "Confiar no novo certificado";
 "Cert.Cancel" = "Cancelar";
+"RDP.NoTLS.NewTitle" = "Conectar a %@ (%@) sem TLS?";
+"RDP.NoTLS.NewBody" = "Este computador oferece apenas a criptografia antiga do RDP, sem certificado, então este Mac não consegue verificar a identidade dele. Isso é comum em versões antigas do Windows, como o Windows Server 2003, e num servidor xrdp sem certificado. Quem se colocar entre este Mac e o computador pode ler a senha e tudo o que você vê e digita na sessão, então continue apenas numa rede em que você confia.";
+"RDP.NoTLS.ChangedTitle" = "%@ (%@) NÃO USA MAIS TLS";
+"RDP.NoTLS.ChangedBody" = "Nas conexões anteriores, este computador apresentou um certificado. Agora ele oferece apenas a criptografia antiga do RDP, sem certificado. Isso acontece quando as configurações da Área de Trabalho Remota dele foram alteradas, mas é também exatamente o que causaria alguém interceptando a conexão para ler a sua senha. Não continue, a menos que saiba por que isso mudou.";
 "Settings.CertPolicy" = "Certificados RDP";
 "Settings.CertPolicy.Ask" = "Perguntar quando não for confiável (recomendado)";
 "Settings.CertPolicy.Strict" = "Recusar quando não for confiável";
@@ -677,6 +703,9 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Emitido para %@ · válido até %@ · confiável desde %@";
 "Settings.CertOlder" = "Confiável desde antes de os detalhes serem guardados";
+"Settings.RDPServersNote" = "Um servidor sem TLS não apresenta certificado, então a escolha acima também vale para ele. Quando o app pergunta, você concorda uma vez para cada servidor; sobre um servidor esquecido, você será perguntado novamente. Os servidores em cujo certificado este Mac confia também estão na lista: se um deles deixar de usar TLS, você será avisado.";
+"Settings.RDPServersTitle" = "Servidores RDP memorizados";
+"Settings.RDPServerAccepted" = "Não usa TLS · aceito em %@";
 "Settings.RDPNewerGraphics" = "Permitir os modos gráficos mais novos, 10 a 10.7 (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Desativado: o servidor usa o modo gráfico 8 ou 8.1. Ativado: ele também pode escolher um dos mais novos, que trazem H.264 em cores completas (AVC444). Se a imagem de uma sessão se desfizer, tente a outra opção. Vale para as sessões abertas depois.";
 "Settings.RDPLogHideServers" = "Ocultar nomes e endereços dos servidores no registro (RDP)";
