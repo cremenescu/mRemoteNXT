@@ -275,6 +275,13 @@ HandleTightBPP (rfbClient* client, int rx, int ry, int rw, int rh)
 	return FALSE;
     }
 
+    /* mRemoteNXT: the filter reads all the rows of the rectangle, past the end of the buffer
+       when the server sent fewer. LibVNCServer has a fix open, as pull request 790. */
+    if (compressedLen < rh * rowSize) {
+	rfbClientLog("Tight: %d bytes are not enough for %d rows of %d.\n", compressedLen, rh, rowSize);
+	return FALSE;
+    }
+
     if (!ReadFromRFBServer(client, (char*)client->buffer, compressedLen))
       return FALSE;
 

@@ -1831,6 +1831,20 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
                          as:rgb width:W height:H];
 }
 
+/// Not compressed, and shorter than the rectangle: the rows that did not come were read from
+/// whatever is after the buffer.
+- (void)testTightWithoutAllItsBytesIsRefused {
+    enum { W = 2048, H = 600 };
+    static uint32_t rgb[W * H];
+    for (int i = 0; i < W * H; i++) rgb[i] = i / W < 40 ? 0x5588AA : 0;
+    [self expectTheEndAfter:^bool(FakeVNC *s) {
+        return begin_rect(s, 0, 0, W, H, TIGHT) && send_u8(s, 0xA0) && send_tight_length(s, 1) && send_u8(s, 0);
+    } drawing:^bool(FakeVNC *s) {
+        return begin_rect(s, 0, 0, W, 40, TIGHT) && send_u8(s, 0xA0) && send_tight_length(s, W * 40 * 3) &&
+               send_data(s, solid(0x5588AA, W * 40, true));
+    } as:rgb width:W height:H];
+}
+
 /// GHSA-rf6f-xrv2-9p7h: the length of a run goes on for as long as its bytes are 255, and the
 /// place it was read into moved on with every run.
 - (void)testTRLERunThatDoesNotEndIsRefused {
