@@ -674,6 +674,7 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 
 /* RDP certificate verification */
 "RDP.Reason.CertificateRejected" = "Conexiunea a fost oprita pentru ca certificatul calculatorului nu era de incredere.";
+"RDP.Reason.NoTLS" = "Conexiunea a fost oprita pentru ca acel calculator nu foloseste TLS, deci Mac-ul nu poate verifica cine e.";
 "Cert.GatewayTarget" = "gateway-ul Remote Desktop %@";
 "Cert.NewTitle" = "Ai incredere in certificatul pentru %@ (%@)?";
 "Cert.NewBody" = "Acest Mac nu poate verifica identitatea calculatorului: certificatul lui nu a fost emis de o autoritate in care Mac-ul are incredere sau nu contine numele la care te-ai conectat. E obisnuit pentru calculatoarele Windows dintr-o retea locala. Compara amprenta cu cea de pe server inainte sa ai incredere in el.";
@@ -686,6 +687,10 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Cert.ConnectOnce" = "Conecteaza o singura data";
 "Cert.TrustNew" = "Am incredere in noul certificat";
 "Cert.Cancel" = "Anuleaza";
+"RDP.NoTLS.NewTitle" = "Te conectezi la %@ (%@) fara TLS?";
+"RDP.NoTLS.NewBody" = "Acest calculator are doar criptarea veche a RDP, fara certificat, deci Mac-ul nu poate verifica cine e. E obisnuit la versiunile vechi de Windows, cum e Windows Server 2003, si la un server xrdp fara certificat. Cine se pune intre acest Mac si calculator poate citi parola si tot ce vezi si scrii in sesiune, deci continua doar intr-o retea in care ai incredere.";
+"RDP.NoTLS.ChangedTitle" = "%@ (%@) NU MAI FOLOSESTE TLS";
+"RDP.NoTLS.ChangedBody" = "La conectarile dinainte, calculatorul a aratat un certificat. Acum are doar criptarea veche a RDP, fara certificat. Se intampla dupa ce ii sunt schimbate setarile Remote Desktop, dar exact asa arata si o conexiune interceptata de cineva care vrea sa-ti citeasca parola. Nu continua decat daca stii de ce s-a schimbat.";
 "Settings.CertPolicy" = "Certificate RDP";
 "Settings.CertPolicy.Ask" = "Intreaba cand nu e de incredere (recomandat)";
 "Settings.CertPolicy.Strict" = "Refuza cand nu e de incredere";
@@ -702,6 +707,9 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Emis pentru %@ · valabil pana la %@ · acceptat %@";
 "Settings.CertOlder" = "Acceptat inainte sa se pastreze detaliile";
+"Settings.RDPServersNote" = "Un server fara TLS nu arata un certificat, deci alegerea de mai sus e si pentru el. Cand aplicatia intreaba, esti de acord o singura data pentru fiecare server; despre unul uitat de aici esti intrebat din nou. In lista sunt si serverele in al caror certificat Mac-ul are incredere: daca unul nu mai foloseste TLS, esti avertizat.";
+"Settings.RDPServersTitle" = "Servere RDP retinute";
+"Settings.RDPServerAccepted" = "Nu foloseste TLS · acceptat %@";
 "Settings.RDPNewerGraphics" = "Permite modurile grafice mai noi, 10 - 10.7 (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Oprit: serverul foloseste modul grafic 8 sau 8.1. Pornit: poate alege si unul dintre cele mai noi, care aduc H.264 cu toate culorile (AVC444). Daca imaginea unei sesiuni se strica, incearca invers. Se aplica sesiunilor deschise de acum incolo.";
 "Settings.RDPLogHideServers" = "Ascunde numele si adresele serverelor in log (RDP)";

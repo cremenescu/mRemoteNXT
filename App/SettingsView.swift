@@ -500,6 +500,12 @@ struct SettingsView: View {
             }
             RememberedCertificatesRow()
         }
+        Section {
+            noted(t("Settings.RDPServersNote")) {
+                RememberedServersRow(servers: KnownServers.rdp, title: t("Settings.RDPServersTitle"),
+                                     accepted: "Settings.RDPServerAccepted")
+            }
+        }
     }
 
     @ViewBuilder private var rdpAdvancedPage: some View {
@@ -540,7 +546,10 @@ struct SettingsView: View {
 
     @ViewBuilder private var vncAdvancedPage: some View {
         Section {
-            noted(t("Settings.VNCServersNote")) { RememberedVNCServersRow() }
+            noted(t("Settings.VNCServersNote")) {
+                RememberedServersRow(servers: KnownServers.vnc, title: t("Settings.VNCServersTitle"),
+                                     accepted: "Settings.VNCServerAccepted")
+            }
         }
         Section {
             loggingRow(t("Settings.VNCDiagnosticLogging"), isOn: $prefs.vncDiagnosticLogging,
@@ -711,16 +720,20 @@ private struct RememberedCertificatesRow: View {
     }
 }
 
-/// The same for the VNC servers that may have the password without showing a certificate, and
-/// for those that have shown one.
-private struct RememberedVNCServersRow: View {
+/// The same for the servers of a protocol that may have the password without showing a
+/// certificate, and for those that have shown one.
+private struct RememberedServersRow: View {
+    let servers: KnownServers
+    let title: String
+    /// What is said about one accepted without a certificate: the key of a text with the date.
+    let accepted: String
+
     var body: some View {
-        let servers = KnownServers.vnc
         RememberedRow(things: Remembered(
-            count: t("Settings.VNCServersRemembered"), title: t("Settings.VNCServersTitle"),
+            count: t("Settings.VNCServersRemembered"), title: title,
             empty: t("Settings.VNCServersEmpty"), forgetSelected: t("Settings.VNCServersForget"),
             entries: servers.entries, key: \.key, forget: servers.forget, forgetAll: servers.forgetAll,
-            row: RememberedVNCServerRow.init))
+            row: { RememberedServerRow(server: $0, accepted: accepted) }))
     }
 }
 
@@ -867,10 +880,11 @@ private struct RememberedCertificateRow: View {
     }
 }
 
-/// One VNC server: its address and port, and whether it has shown a certificate or was accepted
+/// One server: its address and port, and whether it has shown a certificate or was accepted
 /// without one, and when.
-private struct RememberedVNCServerRow: View {
+private struct RememberedServerRow: View {
     let server: KnownServer
+    let accepted: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -886,7 +900,7 @@ private struct RememberedVNCServerRow: View {
         let df = DateFormatter()
         df.dateStyle = .medium
         df.timeStyle = .none
-        return String(format: t(server.verified ? "Settings.VNCServerVerified" : "Settings.VNCServerAccepted"),
+        return String(format: t(server.verified ? "Settings.VNCServerVerified" : accepted),
                       df.string(from: server.since))
     }
 }

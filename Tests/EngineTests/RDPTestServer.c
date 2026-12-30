@@ -90,6 +90,7 @@ struct RDPTestServer {
     pthread_t listenerThread;
     atomic_bool stopping;
     atomic_bool listenerFinished;
+    atomic_bool noTLS;          // for the connections from now on
 
     pthread_mutex_t lock;       // everything below
     Session *sessions;          // every one, newest first
@@ -391,13 +392,15 @@ static void *session_main(void *arg) {
             freerdp_key_free(key);
         }
         // TLS only, as a Windows host without NLA: the client's logon arrives in the Client
-        // Info PDU, where the server can see it. Like Windows, it says why a session ended to
-        // any client whose core data asks for it (RNS_UD_CS_SUPPORT_ERRINFO_PDU). NLA's
-        // extended form (HYBRID_EX) is turned off on its own: FreeRDP 3.34's server picks it
-        // whenever the client offers it, even with NLA off, and then fails the logon.
-        if (keys && freerdp_settings_set_bool(settings, FreeRDP_RdpSecurity, FALSE) &&
+        // Info PDU, where the server can see it. Without TLS it arrives there too, under RDP's
+        // own old encryption. Like Windows, it says why a session ended to any client whose
+        // core data asks for it (RNS_UD_CS_SUPPORT_ERRINFO_PDU). NLA's extended form
+        // (HYBRID_EX) is turned off on its own: FreeRDP 3.34's server picks it whenever the
+        // client offers it, even with NLA off, and then fails the logon.
+        const BOOL noTLS = atomic_load(&server->noTLS) ? TRUE : FALSE;
+        if (keys && freerdp_settings_set_bool(settings, FreeRDP_RdpSecurity, noTLS) &&
             freerdp_settings_set_bool(settings, FreeRDP_SupportErrorInfoPdu, TRUE) &&
-            freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, TRUE) &&
+            freerdp_settings_set_bool(settings, FreeRDP_TlsSecurity, !noTLS) &&
             freerdp_settings_set_bool(settings, FreeRDP_NlaSecurity, FALSE) &&
             freerdp_settings_set_bool(settings, FreeRDP_ExtSecurity, FALSE) &&
             freerdp_settings_set_bool(settings, FreeRDP_SupportEdgeActionV1, server->options.modern) &&
@@ -489,6 +492,7 @@ RDPTestServer *rdptest_start(RDPTestServerOptions options) {
     RDPTestServer *server = calloc(1, sizeof *server);
     if (!server) return NULL;
     server->options = options;
+    atomic_init(&server->noTLS, options.noTLS);
     pthread_mutex_init(&server->lock, NULL);
 
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -532,6 +536,8 @@ RDPTestServer *rdptest_start(RDPTestServerOptions options) {
 }
 
 int rdptest_port(const RDPTestServer *server) { return server->port; }
+
+void rdptest_drop_tls(RDPTestServer *server) { atomic_store(&server->noTLS, true); }
 
 static void poll_until(atomic_bool *flag, double seconds) {
     const uint64_t deadline = now_ms() + (uint64_t)(seconds * 1000);

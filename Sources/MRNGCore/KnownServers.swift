@@ -24,6 +24,7 @@ public struct KnownServer: Equatable, Sendable {
 /// The servers remembered, in UserDefaults under one dictionary for each protocol.
 public final class KnownServers {
     public static let vnc = KnownServers(key: "vncKnownServers")
+    public static let rdp = KnownServers(key: "rdpKnownServers")
 
     private let defaults: UserDefaults
     private let key: String

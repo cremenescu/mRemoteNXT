@@ -547,6 +547,7 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "RDP.Reason.Unreachable" = "The computer did not answer on its Remote Desktop port — it is off, or a firewall is in the way.";
 "RDP.Reason.TLS" = "The secure connection to the computer could not be set up.";
 "RDP.Reason.CertificateRejected" = "The connection was stopped because the computer's certificate was not trusted.";
+"RDP.Reason.NoTLS" = "The connection was stopped because the computer does not use TLS, so this Mac cannot verify who it is.";
 "RDP.Reason.Closed" = "The server closed the session.";
 "RDP.Reason.NoPassword" = "The server asks for a password, and the connection has none.";
 "RDP.Reason.NoUser" = "The server asks for a user name, and the connection has none.";
@@ -684,6 +685,10 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Cert.ConnectOnce" = "Connect Once";
 "Cert.TrustNew" = "Trust the New Certificate";
 "Cert.Cancel" = "Cancel";
+"RDP.NoTLS.NewTitle" = "Connect to %@ (%@) without TLS?";
+"RDP.NoTLS.NewBody" = "This computer offers only the old RDP encryption, without a certificate, so this Mac cannot verify who it is. That is usual for old versions of Windows, such as Windows Server 2003, and for an xrdp server without a certificate. Someone who gets between this Mac and the computer can read the password and everything you see and type in the session, so go on only on a network you trust.";
+"RDP.NoTLS.ChangedTitle" = "%@ (%@) NO LONGER USES TLS";
+"RDP.NoTLS.ChangedBody" = "When you connected before, this computer showed a certificate. Now it offers only the old RDP encryption, without one. That happens when its Remote Desktop settings were changed, but it is also exactly what someone intercepting the connection to read your password would cause. Do not go on unless you know why it changed.";
 "Settings.CertPolicy" = "RDP certificates";
 "Settings.CertPolicy.Ask" = "Ask when not trusted (recommended)";
 "Settings.CertPolicy.Strict" = "Refuse when not trusted";
@@ -700,6 +705,9 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Issued to %@ · valid until %@ · trusted %@";
 "Settings.CertOlder" = "Trusted before the details were kept";
+"Settings.RDPServersNote" = "A server without TLS shows no certificate, so the choice above is for it too. When the app asks, you agree once for each server; a forgotten one is asked about again. The servers whose certificate this Mac trusts are in the list as well: if one stops using TLS, you are warned.";
+"Settings.RDPServersTitle" = "Remembered RDP servers";
+"Settings.RDPServerAccepted" = "Does not use TLS · accepted %@";
 "Settings.RDPNewerGraphics" = "Allow the newer graphics modes, 10 to 10.7 (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Off: the server uses graphics mode 8 or 8.1. On: it may also pick one of the newer ones, which bring H.264 in full color (AVC444). If the picture of a session breaks up, try it the other way. Applies to sessions opened afterwards.";
 "Settings.RDPLogHideServers" = "Hide server names and addresses in the log (RDP)";

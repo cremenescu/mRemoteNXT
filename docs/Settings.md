@@ -103,8 +103,9 @@
 
 | Setting | Default | What it does |
 |---|---|---|
-| RDP certificates | Ask when not trusted | What happens when this Mac does not trust a server's certificate: ask, refuse, or accept it without checking. A certificate the Mac trusts, or one you trusted before, connects without asking. A connection whose Server Authentication is "Don't connect if authentication fails" is never accepted unseen: under Accept all it asks. |
+| RDP certificates | Ask when not trusted | What happens when this Mac does not trust a server's certificate, or the server has none because it does not use TLS: ask, refuse, or accept it without checking. A certificate the Mac trusts, or one you trusted before, connects without asking. A connection whose Server Authentication is "Don't connect if authentication fails" is never accepted unseen: under Accept all it asks. |
 | Remembered certificates | | The certificates trusted with **Trust and Connect** or **Trust the New Certificate**, one per server and port. **Show…** lists them, each with who it was issued to, until when it is valid, when you trusted it and the start of its SHA-256 fingerprint (all of it on hover). Select some (⌘ and ⇧ as in Finder, ⌘A for all) and press **−** or Delete to forget them; **Forget All** forgets every one. A forgotten certificate asks again at its next connection. |
+| Remembered servers | | The servers without TLS that may have the password, accepted with **Trust and Connect** or **Connect Anyway**, and those whose certificate this Mac trusts by itself, one per address and port. **Show…** lists them, each with which of the two it is and since when. They are forgotten as the certificates are, and a forgotten server is asked about again at its next connection. See [RDP](RDP.md#a-server-without-tls). |
 
 ### Advanced
 
@@ -145,7 +146,7 @@ The commands that can be run on a connection. See [External tools](External-Tool
 
 **File › Export Settings…** writes the settings to an XML file, `confSettings.xml` unless you name it otherwise, and **File › Import Settings…** reads one back, so that after a reinstall, or on another Mac, the app is set up as before without going through every page again.
 
-The file holds every setting on these pages, the remembered RDP certificates and VNC servers, the external tools with their command lines as they are, and the Quick Connect history, in clear text. The master passwords are not in it: they stay in the Keychain, one per configuration file. It is laid out like a configuration file, one element per page with its settings as attributes:
+The file holds every setting on these pages, the remembered certificates and servers, the external tools with their command lines as they are, and the Quick Connect history, in clear text. The master passwords are not in it: they stay in the Keychain, one per configuration file. It is laid out like a configuration file, one element per page with its settings as attributes:
 
 ```xml
 <mRemoteNXTSettings ConfVersion="1.0" App="…" Saved="…">
@@ -157,6 +158,9 @@ The file holds every setting on these pages, the remembered RDP certificates and
     <Remembered>
       <Certificate Server="rdp01.example:3389" Fingerprint="3F:A2:…" Subject="rdp01.example" Trusted="2026-12-12T10:41:07+02:00" NotAfter="2027-06-30T23:59:59+03:00" />
     </Remembered>
+    <RememberedServers>
+      <Server Address="old01.example:3389" Certificate="false" Since="2026-12-12T10:41:07+02:00" />
+    </RememberedServers>
   </RDPCertificates>
   <VNCAdvanced DiagnosticLogging="false" LogHideServers="true">
     <Remembered>
@@ -172,7 +176,7 @@ The file holds every setting on these pages, the remembered RDP certificates and
 </mRemoteNXTSettings>
 ```
 
-Because the remembered certificates and VNC servers are in it, whoever can change the file can make the app connect without asking to a server that shows another certificate, or send a password to a VNC server that shows none. Keep it where only you can write, which matters most in a synced folder.
+Because the remembered certificates and servers are in it, whoever can change the file can make the app connect without asking to a server that shows another certificate, or send a password to one that shows none. Keep it where only you can write, which matters most in a synced folder.
 
 **Save the settings to a folder**, under Saving, keeps such a file up to date the way a configuration is saved. Turned on, it asks for a folder and saves the settings in it as `confSettings.xml` at once. When the folder already holds a `confSettings.xml` with other settings, a sheet shows what differs and asks first: **Cancel** leaves everything as it is, **Keep the current settings** writes the ones in use over the file, which goes to `backups/` first, and **Import** applies the file's settings and keeps saving them there. After that the file is written at the autosave interval when a setting has changed since the last write, and when the app quits; with autosave off, only when the app quits. Each write first copies the file into `backups/` inside the folder, as many copies as **Backup copies to keep**, and a configuration file in the same folder keeps its own copies apart. The row under the switch shows the folder and when the file was last written. When the folder is not there, a disk that was ejected or a share that is not mounted, the row turns red, and the file is written as soon as the folder is back.
 

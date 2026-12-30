@@ -530,6 +530,7 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "RDP.Reason.Unreachable" = "Komputer nie odpowiedział na porcie Pulpitu zdalnego — jest wyłączony albo blokuje go zapora.";
 "RDP.Reason.TLS" = "Nie udało się nawiązać bezpiecznego połączenia z komputerem.";
 "RDP.Reason.CertificateRejected" = "Połączenie zostało przerwane, ponieważ certyfikat komputera nie był zaufany.";
+"RDP.Reason.NoTLS" = "Połączenie zostało przerwane, ponieważ komputer nie używa TLS, więc ten Mac nie może sprawdzić jego tożsamości.";
 "RDP.Reason.Closed" = "Serwer zamknął sesję.";
 "RDP.Reason.NoPassword" = "Serwer wymaga hasła, a połączenie go nie ma.";
 "RDP.Reason.NoUser" = "Serwer wymaga nazwy użytkownika, a połączenie jej nie ma.";

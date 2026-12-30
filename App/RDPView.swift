@@ -65,8 +65,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     /// Called whenever the session stops, failed connections included: the tab is dead.
     var onEnded: (() -> Void)?
     /// Asks the app layer to reconnect this tab (used after learning that the server
-    /// needs the legacy graphics path).
-    var onNeedsReconnect: (() -> Void)?
+    /// needs the legacy graphics path), with the servers let through without TLS so far.
+    var onNeedsReconnect: ((_ allowedWithoutTLS: Set<String>) -> Void)?
     /// Reconnects this tab from its disconnected screen; the argument is whether the new
     /// session keeps waiting for the server (the panel's checkbox).
     var onReconnect: ((_ keepWaiting: Bool, _ automatic: Bool) -> Void)?
@@ -106,6 +106,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 
     init(session: Session) {
         self.session = session
+        allowedWithoutTLS = session.rdpAllowedWithoutTLS
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
@@ -128,18 +129,22 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     }
     func stop() {
         stopped = true
-        dismissCertificatePrompt()
+        dismissTrustQuestion()
         // The tab is going away: no more probing for the server, and no reconnect after it.
         reconnectPanel?.cancel()
         client?.stop()
     }
-    /// Set once the session is closed: a certificate answer arriving after that is ignored.
+    /// Set once the session is closed: an answer about the server arriving after that is ignored.
     private var stopped = false
-    /// The certificate sheet on screen, so a closed session can take it down.
-    private weak var certificateAlert: NSAlert?
+    /// The question on screen about the certificate, or about a server without one, so a closed
+    /// session can take it down.
+    private weak var trustAlert: NSAlert?
+    /// Servers without TLS let through with Connect Once ("host:port"). A session that
+    /// reconnects by itself meets the same one again, and it is not asked about twice.
+    private var allowedWithoutTLS: Set<String>
 
-    private func dismissCertificatePrompt() {
-        guard let sheet = certificateAlert?.window, let parent = sheet.sheetParent else { return }
+    private func dismissTrustQuestion() {
+        guard let sheet = trustAlert?.window, let parent = sheet.sheetParent else { return }
         parent.endSheet(sheet, returnCode: .cancel)
     }
 
@@ -647,10 +652,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     func rdpClient(_ client: RDPClient, verifyCertificatePEM pem: String, host: String,
                    port: Int32, isGateway: Bool, reply: @escaping (Bool) -> Void) {
         let node = session.node
-        let policy = RDPCertificateTrust.effectivePolicy(
-            appPolicy: RDPCertificateTrust.Policy(
-                rawValue: UserDefaults.standard.string(forKey: "rdpServerVerification") ?? "") ?? .ask,
-            authenticationLevel: node.rdpAuthenticationLevel)
+        let policy = trustPolicy
         // The system evaluation can block on the network (fetching a missing intermediate),
         // so it runs off the main thread; only the sheet comes back here.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -659,21 +661,35 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
                                                        store: RDPCertificateTrust.DefaultsStore.shared)
             DispatchQueue.main.async {
                 guard let self, !self.stopped else { reply(false); return }
-                self.presentCertificateVerdict(verdict, node: node, host: host, port: port,
+                self.presentCertificateVerdict(verdict, policy: policy, node: node, host: host, port: port,
                                                isGateway: isGateway, reply: reply)
             }
         }
     }
 
-    private func presentCertificateVerdict(_ verdict: RDPCertificateTrust.Verdict, node: MRNGNode,
+    /// What Settings and the connection say about a server this Mac cannot verify.
+    private var trustPolicy: RDPCertificateTrust.Policy {
+        RDPCertificateTrust.effectivePolicy(
+            appPolicy: RDPCertificateTrust.Policy(
+                rawValue: UserDefaults.standard.string(forKey: "rdpServerVerification") ?? "") ?? .ask,
+            authenticationLevel: session.node.rdpAuthenticationLevel)
+    }
+
+    private func presentCertificateVerdict(_ verdict: RDPCertificateTrust.Verdict,
+                                           policy: RDPCertificateTrust.Policy, node: MRNGNode,
                                            host: String, port: Int32, isGateway: Bool,
                                            reply: @escaping (Bool) -> Void) {
         let store = RDPCertificateTrust.DefaultsStore.shared
         let storeKey = RDPCertificateTrust.storeKey(host: host, port: Int(port))
+        // A gateway is always reached over TLS: only the servers are held to it.
+        let keepCertificate = {
+            guard !isGateway else { return }
+            RDPServerTrust.keepCertificate(of: storeKey, policy: policy, certificates: store, servers: .rdp)
+        }
         let info: RDPCertificateTrust.CertificateInfo
         let previous: String?
         switch verdict {
-        case .accept: reply(true); return
+        case .accept: keepCertificate(); reply(true); return
         case .reject: reply(false); return
         case .askNew(let i): info = i; previous = nil
         case .askChanged(let i, let p): info = i; previous = p
@@ -713,11 +729,13 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             if previous != nil {
                 guard response == .alertSecondButtonReturn else { reply(false); return }
                 store.remember(info, for: storeKey)
+                keepCertificate()
                 reply(true)
             } else {
                 switch response {
                 case .alertFirstButtonReturn:
                     store.remember(info, for: storeKey)
+                    keepCertificate()
                     reply(true)
                 case .alertSecondButtonReturn:
                     reply(true)
@@ -727,7 +745,68 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             }
         }
         guard let window else { finish(alert.runModal()); return }
-        certificateAlert = alert
+        trustAlert = alert
+        alert.beginSheetModal(for: window, completionHandler: finish)
+    }
+
+    /// The server has no TLS, only RDP's old encryption, so there is no certificate to judge
+    /// and the password has not been sent yet. See RDPServerTrust for the order of the checks.
+    @objc(rdpClient:serverWithoutTLS:port:reply:)
+    func rdpClient(_ client: RDPClient, serverWithoutTLS host: String, port: Int32,
+                   reply: @escaping (Bool) -> Void) {
+        guard !stopped else { reply(false); return }
+        let key = RDPCertificateTrust.storeKey(host: host, port: Int(port))
+        let verdict = RDPServerTrust.evaluate(
+            policy: trustPolicy,
+            certificateRemembered: RDPCertificateTrust.DefaultsStore.shared.fingerprint(for: key) != nil,
+            remembered: KnownServers.rdp.server(for: key))
+        switch verdict {
+        case .accept: reply(true)
+        case .reject: reply(false)
+        case .askNew where allowedWithoutTLS.contains(key): reply(true)
+        case .askNew: askAboutServerWithoutTLS(host, key: key, changed: false, reply: reply)
+        case .askChanged: askAboutServerWithoutTLS(host, key: key, changed: true, reply: reply)
+        }
+    }
+
+    /// Whether to go on without TLS, as a sheet on this window. The tab may not be the one on
+    /// screen, so the title names the connection. `changed`: the server had a certificate before.
+    private func askAboutServerWithoutTLS(_ host: String, key: String, changed: Bool,
+                                          reply: @escaping (Bool) -> Void) {
+        let alert = NSAlert()
+        if changed {
+            // The dangerous case: Return does not go on either.
+            alert.alertStyle = .critical
+            alert.messageText = String(format: t("RDP.NoTLS.ChangedTitle"), host, session.node.name)
+            alert.informativeText = t("RDP.NoTLS.ChangedBody")
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.addButton(withTitle: t("VNC.Trust.ConnectAnyway"))
+            alert.cancelWithFirstButton()
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = String(format: t("RDP.NoTLS.NewTitle"), host, session.node.name)
+            alert.informativeText = t("RDP.NoTLS.NewBody")
+            alert.addButton(withTitle: t("Cert.TrustAndRemember"))
+            alert.addButton(withTitle: t("Cert.ConnectOnce"))
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.buttons[2].keyEquivalent = "\u{1b}"
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            // The session was closed while the question was up: nobody to sign in any more.
+            guard let self, !self.stopped else { reply(false); return }
+            switch (response, changed) {
+            case (.alertFirstButtonReturn, false), (.alertSecondButtonReturn, true):
+                KnownServers.rdp.remember(key, verified: false)
+                reply(true)
+            case (.alertSecondButtonReturn, false):
+                self.allowedWithoutTLS.insert(key)
+                reply(true)
+            default:
+                reply(false)
+            }
+        }
+        guard let window else { finish(alert.runModal()); return }
+        trustAlert = alert
         alert.beginSheetModal(for: window, completionHandler: finish)
     }
 
@@ -743,7 +822,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         // The pipeline was advertised before the server identified itself, so this
         // connection can't be salvaged — reconnect, which now starts on the legacy path.
         showStatus(t("Status.ReconnectingLegacyGraphics"))
-        onNeedsReconnect?()
+        onNeedsReconnect?(allowedWithoutTLS)
     }
 
     func rdpClient(_ client: RDPClient, isReconnectingAttempt attempt: Int32) {
@@ -759,7 +838,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     func rdpClient(_ client: RDPClient, didDisconnectWithError error: String?, reason: String?) {
         connected = false
         releaseInput()
-        dismissCertificatePrompt()
+        dismissTrustQuestion()
         // The explanation first; FreeRDP's own wording, which names the exact code, under it.
         if let reason {
             showStatus(t(reason) + (error.map { "\n" + $0 } ?? ""))
@@ -776,15 +855,16 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 
     /// Endings that were meant (signing out, a session taken over, ended inside Windows, by
     /// an administrator or at the idle limit) or that would only fail again (logon or
-    /// certificate refused, no account, no such host, a TLS setup that failed): waiting
-    /// for the server and reconnecting would be wrong or loop.
+    /// certificate refused, a server without TLS refused, no account, no such host, a TLS
+    /// setup that failed): waiting for the server and reconnecting would be wrong or loop.
     private static let reasonsNotToWaitFor: Set<String> = [
         "RDP.Reason.SignedOut", "RDP.Reason.DisconnectedInside", "RDP.Reason.TakenOver",
         "RDP.Reason.LoggedOffByAdmin", "RDP.Reason.ByAdmin", "RDP.Reason.IdleTimeout",
         "RDP.Reason.Closed", "RDP.Reason.NoPassword", "RDP.Reason.NoUser",
         "RDP.Reason.BadCredentials", "RDP.Reason.PasswordExpired", "RDP.Reason.AccountBlocked",
         "RDP.Reason.NoRights", "RDP.Reason.Denied", "RDP.Reason.FreshCredentials",
-        "RDP.Reason.CertificateRejected", "RDP.Reason.HostNotFound", "RDP.Reason.TLS",
+        "RDP.Reason.CertificateRejected", "RDP.Reason.NoTLS", "RDP.Reason.HostNotFound",
+        "RDP.Reason.TLS",
     ]
 
     /// Puts the Reconnect button and the checkbox on the ended tab. Returns whether the tab
@@ -1199,7 +1279,7 @@ struct RDPContainer: NSViewRepresentable {
     var onReconnecting: () -> Void = {}
     var onDisconnect: () -> Void = {}
     var onEnded: () -> Void = {}
-    var onNeedsReconnect: () -> Void = {}
+    var onNeedsReconnect: (_ allowedWithoutTLS: Set<String>) -> Void = { _ in }
     var onReconnect: (_ keepWaiting: Bool, _ automatic: Bool) -> Void = { _, _ in }
 
     func makeNSView(context: Context) -> SessionHostView<RDPNSView> {

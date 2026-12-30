@@ -58,6 +58,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)rdpClient:(RDPClient *)client verifyCertificatePEM:(NSString *)pem
              host:(NSString *)host port:(int)port isGateway:(BOOL)isGateway
             reply:(void (^)(BOOL accept))reply;
+/// The server has no TLS, only RDP's own old encryption: there is no certificate to judge.
+/// Asked before the password is sent, and again at each new connection of the session; host
+/// and port are what was connected to. Called on the main thread; call `reply` once — YES to
+/// go on, NO to refuse. Without this method every such server is refused.
+- (void)rdpClient:(RDPClient *)client serverWithoutTLS:(NSString *)host port:(int)port
+            reply:(void (^)(BOOL accept))reply;
 @end
 
 /// Wrapper around FreeRDP3: connects on its own thread, software GDI rendering (BGRA),

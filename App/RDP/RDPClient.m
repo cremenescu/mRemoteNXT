@@ -242,8 +242,30 @@ static bool core_onGatewayMessage(void *ctx, bool consentMandatory, const char *
     return accepted || !consentMandatory;
 }
 
-// A TLS certificate to judge. Same shape as the gateway message: the RDP thread waits
-// while the main thread asks, and a session being torn down stops the wait (as a refusal).
+// Puts a question about the server to the delegate, on the main thread, and waits for the
+// answer on this one, which is the RDP thread. A session being torn down stops the wait (as a
+// refusal), and so does a delegate that is gone.
+static bool askDelegate(RDPClient *self, void (^ask)(id<RDPClientDelegate> delegate, void (^reply)(BOOL accept))) {
+    dispatch_semaphore_t sema = dispatch_semaphore_create(0);
+    __block BOOL accepted = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id<RDPClientDelegate> delegate = self.delegate;
+        if (!delegate) { dispatch_semaphore_signal(sema); return; }
+        __block BOOL replied = NO;
+        ask(delegate, ^(BOOL accept) {
+            if (replied) return;
+            replied = YES;
+            accepted = accept;
+            dispatch_semaphore_signal(sema);
+        });
+    });
+    while (dispatch_semaphore_wait(sema, dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC)) != 0) {
+        if ([self isStopping]) return false;
+    }
+    return accepted;
+}
+
+// A TLS certificate to judge.
 static bool core_onVerifyCertificate(void *ctx, const char *pem, const char *host,
                                      uint16_t port, uint32_t flags) {
     RDPClient *self = (__bridge RDPClient *)ctx;
@@ -253,24 +275,21 @@ static bool core_onVerifyCertificate(void *ctx, const char *pem, const char *hos
     NSString *pemText = [NSString stringWithUTF8String:pem ? pem : ""] ?: @"";
     NSString *hostText = [NSString stringWithUTF8String:host ? host : ""] ?: @"";
     const BOOL isGateway = (flags & RDPCORE_CERT_GATEWAY) != 0;
-    dispatch_semaphore_t sema = dispatch_semaphore_create(0);
-    __block BOOL accepted = NO;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        id<RDPClientDelegate> delegate = self.delegate;
-        if (!delegate) { dispatch_semaphore_signal(sema); return; }
-        __block BOOL replied = NO;
+    return askDelegate(self, ^(id<RDPClientDelegate> delegate, void (^reply)(BOOL)) {
         [delegate rdpClient:self verifyCertificatePEM:pemText host:hostText port:port
-                  isGateway:isGateway reply:^(BOOL accept) {
-            if (replied) return;
-            replied = YES;
-            accepted = accept;
-            dispatch_semaphore_signal(sema);
-        }];
+                  isGateway:isGateway reply:reply];
     });
-    while (dispatch_semaphore_wait(sema, dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC)) != 0) {
-        if ([self isStopping]) return false;
-    }
-    return accepted;
+}
+
+// A server without TLS, so without a certificate.
+static bool core_onServerWithoutTLS(void *ctx, const char *host, uint16_t port) {
+    RDPClient *self = (__bridge RDPClient *)ctx;
+    if (![self.delegate respondsToSelector:@selector(rdpClient:serverWithoutTLS:port:reply:)])
+        return false;
+    NSString *hostText = [NSString stringWithUTF8String:host ? host : ""] ?: @"";
+    return askDelegate(self, ^(id<RDPClientDelegate> delegate, void (^reply)(BOOL)) {
+        [delegate rdpClient:self serverWithoutTLS:hostText port:port reply:reply];
+    });
 }
 
 static void core_onLegacyGraphicsSuggested(void *ctx) {
@@ -415,6 +434,7 @@ static void core_onClipboardChannelClosed(void *ctx) {
         .onCursorDefault = core_onCursorDefault,
         .onGatewayMessage = core_onGatewayMessage,
         .onVerifyCertificate = core_onVerifyCertificate,
+        .onServerWithoutTLS = core_onServerWithoutTLS,
     };
     // core holds a +1 retain on self for the lifetime of the connection
     // (released in core_onDisconnected).

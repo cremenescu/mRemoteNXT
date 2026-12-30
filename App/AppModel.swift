@@ -54,6 +54,10 @@ struct Session: Identifiable {
     /// RDP, for this tab only: the "reconnect when available" checkbox as last set on the
     /// disconnected tab, so it survives the reconnect. nil = as Settings says.
     var rdpReconnectWhenAvailable: Bool? = nil
+    /// RDP servers without TLS ("host:port") that were let through once, with Connect Once.
+    /// Handed on when the tab connects again by itself to go on with older graphics, which is
+    /// still the same connection to the person who answered.
+    var rdpAllowedWithoutTLS: Set<String> = []
 
     enum LogonState: Equatable {
         case ready
@@ -1572,9 +1576,11 @@ final class AppModel: ObservableObject {
     /// recreated and the underlying process restarts.
     ///
     /// `fromFile`: logons to take from the file although they are in 1Password.
+    /// `allowedWithoutTLS`: what the new session has in rdpAllowedWithoutTLS.
     /// select: bring the tab to the front. Off, the selection stays where it is, unless it
     /// was this tab, which then keeps it under its new id.
-    func reconnect(_ session: Session, fromFile: Set<LogonPart> = [], select: Bool = true) {
+    func reconnect(_ session: Session, fromFile: Set<LogonPart> = [], allowedWithoutTLS: Set<String> = [],
+                   select: Bool = true) {
         guard let idx = sessions.firstIndex(where: { $0.id == session.id }) else { return }
         // A session out in full screen goes back out once it is connected again.
         let wasOut = SessionFullScreen.isOut(session.id)
@@ -1595,6 +1601,7 @@ final class AppModel: ObservableObject {
         fresh.vncFits = session.vncFits
         fresh.vncViewOnly = session.vncViewOnly
         fresh.rdpReconnectWhenAvailable = session.rdpReconnectWhenAvailable
+        fresh.rdpAllowedWithoutTLS = allowedWithoutTLS
         fresh.fromFile = fromFile
         prepare(&fresh)
         sessionStates[session.id] = nil

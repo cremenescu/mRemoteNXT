@@ -861,7 +861,7 @@ struct VNCContainer: NSViewRepresentable {
     }
 }
 
-private extension NSAlert {
+extension NSAlert {
     /// Has Return and Escape both press the first button. By itself it answers to one of them, and
     /// the language decides to which: a button called "Cancel" gets Escape in place of Return.
     func cancelWithFirstButton() {
