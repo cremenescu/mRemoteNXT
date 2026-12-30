@@ -70,6 +70,7 @@
 "Settings.UIFontSize" = "Taille du texte de l'interface : %d";
 "Settings.TerminalFontSize" = "Taille du texte du terminal : %d";
 "Settings.TerminalTheme" = "Thème du terminal";
+"Settings.TerminalThemeDefault" = "Par défaut";
 "Settings.Scrollback" = "Historique du terminal";
 "Settings.ScrollbackLines" = "%@ lignes";
 "Settings.ScrollbackNote" = "Quantité d'historique conservée par un terminal. S'applique aussi aux onglets ouverts ; plus de lignes, plus de mémoire.";

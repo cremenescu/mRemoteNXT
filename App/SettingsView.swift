@@ -381,7 +381,7 @@ struct SettingsView: View {
         Section {
             slider(t("Settings.TerminalFontSize"), $prefs.terminalFontSize, 8...28)
             Picker(t("Settings.TerminalTheme"), selection: $prefs.terminalTheme) {
-                ForEach(TerminalThemes.names, id: \.self) { Text($0).tag($0) }
+                ForEach(TerminalThemes.names, id: \.self) { Text(TerminalThemes.title(of: $0)).tag($0) }
             }
             Picker(t("Settings.CursorBlink"), selection: $prefs.cursorBlinkSpeed) {
                 ForEach(CursorBlinkSpeed.allCases) { s in

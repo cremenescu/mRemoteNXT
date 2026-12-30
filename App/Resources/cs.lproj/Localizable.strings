@@ -70,6 +70,7 @@
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
 "Settings.TerminalTheme" = "Motiv terminálu";
+"Settings.TerminalThemeDefault" = "Výchozí";
 "Settings.Scrollback" = "Historie terminálu";
 "Settings.ScrollbackLines" = "%@ řádků";
 "Settings.ScrollbackNote" = "Kolik historie si terminál pamatuje. Platí i pro otevřené karty; více řádků znamená více paměti.";

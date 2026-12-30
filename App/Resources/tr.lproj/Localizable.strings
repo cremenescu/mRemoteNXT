@@ -70,6 +70,7 @@
 "Settings.UIFontSize" = "Arayüz font boyutu: %d";
 "Settings.TerminalFontSize" = "Terminal font boyutu: %d";
 "Settings.TerminalTheme" = "Terminal teması";
+"Settings.TerminalThemeDefault" = "Varsayılan";
 "Settings.Scrollback" = "Terminal geçmişi";
 "Settings.ScrollbackLines" = "%@ satır";
 "Settings.ScrollbackNote" = "Terminalin tutacağı geçmiş satır sayısı. Açık sekmeler için de geçerlidir; daha fazla satır daha fazla bellek demektir.";

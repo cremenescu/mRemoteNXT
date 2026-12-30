@@ -70,6 +70,7 @@
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
 "Settings.TerminalTheme" = "Motyw terminala";
+"Settings.TerminalThemeDefault" = "Domyślny";
 "Settings.Scrollback" = "Bufor przewijania";
 "Settings.ScrollbackLines" = "%@ wierszy";
 "Settings.ScrollbackNote" = "Ile historii przechowuje terminal. Dotyczy też otwartych kart; więcej wierszy to więcej pamięci.";
