@@ -1,18 +1,12 @@
-# The macOS checks, on GitHub's own machines: after a merge, once a week and by hand. On a pull
-# request they run on the maintainer's Mac, because the wait for a macOS runner had come to take
-# longer than the checks; a GitHub App, Mac Checks, shows them there under the names of the jobs
-# below. The Mac has its own copy of these steps, so what a pull request changes in them runs
-# only here: start this workflow by hand on its branch.
-# The weekly run builds main instead: the code of the latest release, against this week's
-# Homebrew and Xcode, so a release that stopped building is found before it needs a fix.
+# The macOS checks, on GitHub's own machines: only by hand, and before every release, as the one
+# run on a machine that has nothing of ours on it. On a pull request and after a merge they run
+# on the maintainer's Mac, because GitHub's macOS runners came late or not at all; a GitHub App,
+# Mac Checks, shows them on the commit under the names of the jobs below. The Mac has its own
+# copy of these steps, so what a pull request changes in them runs only here: start this workflow
+# on its branch.
 name: CI
 
 on:
-  push:
-    branches: [develop, main]
-  schedule:
-    # Mondays at 05:17 UTC. Scheduled runs start from the default branch (develop).
-    - cron: "17 5 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -35,7 +29,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
           persist-credentials: false
 
       - name: Install FreeRDP and XcodeGen
@@ -48,10 +41,8 @@ jobs:
 
       # xcodegen writes App/Info.plist, FileProvider/Info.plist and
       # FileProvider/RemoteClipboard.entitlements from project.yml, and those files are in git:
-      # a change to project.yml has to come with them as it regenerates them. Not on the weekly
-      # run, which is there to find out whether main still builds.
+      # a change to project.yml has to come with them as it regenerates them.
       - name: Check that generating the project changes no committed file
-        if: github.event_name != 'schedule'
         run: |
           changes=$(git status --porcelain --untracked-files=all)
           if [ -n "$changes" ]; then
@@ -75,11 +66,11 @@ jobs:
           -onlyUsePackageVersionsFromResolvedFile
           -skipPackagePluginValidation -skipMacroValidation
 
-      # MutationTests runs with a fixed seed, so a failure on a pull request repeats exactly;
-      # the weekly run tries a new seed each time and prints it.
+      # MutationTests runs with a fixed seed on the Mac, so a failure on a pull request repeats
+      # exactly; here it tries a new seed each time and prints it.
       - name: Core tests
         env:
-          MRNG_FUZZ_SEED: ${{ github.event_name == 'schedule' && 'random' || '' }}
+          MRNG_FUZZ_SEED: random
         run: swift test
 
       - name: Keep the engine test results
@@ -98,7 +89,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
           persist-credentials: false
 
       - name: Install FreeRDP and XcodeGen
@@ -117,7 +107,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
           persist-credentials: false
 
       - name: Install FreeRDP and XcodeGen
@@ -143,7 +132,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
           persist-credentials: false
 
       - name: Install FreeRDP and XcodeGen
@@ -166,7 +154,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
           persist-credentials: false
 
       - name: Check the translations against English

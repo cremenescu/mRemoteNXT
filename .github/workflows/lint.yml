@@ -1,5 +1,5 @@
 # The checks that need no Mac, on every pull request that has the run-ci label and again after a
-# merge. The macOS ones are in ci.yml, which also says where they run on a pull request.
+# merge. The macOS ones are in ci.yml, which also says where they run.
 name: Lint
 
 on:
