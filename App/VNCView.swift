@@ -298,8 +298,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
             alert.informativeText = t("VNC.Trust.NewBody")
             alert.addButton(withTitle: t("Cert.TrustAndRemember"))
             alert.addButton(withTitle: t("Cert.ConnectOnce"))
-            alert.addButton(withTitle: t("Cert.Cancel"))
-            alert.buttons[2].keyEquivalent = "\u{1b}"
+            alert.addCancelButton(withTitle: t("Cert.Cancel"))
         }
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             // The session was closed while the question was up: nobody to log on any more.
@@ -858,19 +857,5 @@ struct VNCContainer: NSViewRepresentable {
 
     static func dismantleNSView(_ host: SessionHostView<VNCNSView>, coordinator: ()) {
         host.content.stop()
-    }
-}
-
-extension NSAlert {
-    /// Has Return and Escape both press the first button. By itself it answers to one of them, and
-    /// the language decides to which: a button called "Cancel" gets Escape in place of Return.
-    func cancelWithFirstButton() {
-        buttons[0].keyEquivalent = "\r"
-        let escape = NSButton(title: "", target: buttons[0], action: #selector(NSButton.performClick(_:)))
-        escape.keyEquivalent = "\u{1b}"
-        escape.frame = .zero
-        escape.refusesFirstResponder = true
-        escape.setAccessibilityElement(false)
-        window.contentView?.addSubview(escape)
     }
 }

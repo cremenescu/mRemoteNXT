@@ -82,7 +82,7 @@ enum ConnectionsFolder {
         alert.informativeText = String(format: t("Settings.MoveBody"), tilde(from), tilde(folder),
                                        tilde(from.appendingPathComponent(FileBackups.folderName)))
         alert.addButton(withTitle: t("Settings.MoveButton"))
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         ask(alert) { response in
             guard response == .alertFirstButtonReturn else { return }
             move(model, from: file, to: target)
@@ -100,7 +100,7 @@ enum ConnectionsFolder {
         alert.informativeText = t(inUse ? "Settings.MoveExistsInUse" : "Settings.MoveExistsBody")
         alert.addButton(withTitle: t("Settings.MoveExistsOpen"))
         if !inUse { alert.addButton(withTitle: t("Settings.MoveExistsReplace")) }
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         ask(alert) { response in
             if response == .alertFirstButtonReturn {
                 Preferences.shared.connectionsFolderPath = folder.path

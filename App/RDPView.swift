@@ -635,7 +635,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         alert.informativeText = message
         if consentRequired {
             alert.addButton(withTitle: t("Gateway.Accept"))
-            alert.addButton(withTitle: t("Gateway.Decline"))
+            alert.addCancelButton(withTitle: t("Gateway.Decline"))
         } else {
             alert.addButton(withTitle: t("Gateway.OK"))
         }
@@ -707,21 +707,21 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
                              info.fingerprint)
         if info.selfSigned { details += "\n\n" + t("Cert.SelfSigned") }
         if let previous {
-            // Changed: the dangerous case. Refusing is the default button (Return).
+            // Changed: the dangerous case. Return does not go on either.
             alert.alertStyle = .critical
             alert.messageText = String(format: t("Cert.ChangedTitle"), target, node.name)
             alert.informativeText = t("Cert.ChangedBody") + "\n\n" + details + "\n\n"
                 + String(format: t("Cert.PreviousFingerprint"), previous)
             alert.addButton(withTitle: t("Cert.Cancel"))
             alert.addButton(withTitle: t("Cert.TrustNew"))
+            alert.cancelWithFirstButton()
         } else {
             alert.alertStyle = .warning
             alert.messageText = String(format: t("Cert.NewTitle"), target, node.name)
             alert.informativeText = t("Cert.NewBody") + "\n\n" + details
             alert.addButton(withTitle: t("Cert.TrustAndRemember"))
             alert.addButton(withTitle: t("Cert.ConnectOnce"))
-            alert.addButton(withTitle: t("Cert.Cancel"))
-            alert.buttons[2].keyEquivalent = "\u{1b}"
+            alert.addCancelButton(withTitle: t("Cert.Cancel"))
         }
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             // The session was closed while the sheet was up: nothing to trust any more.
@@ -788,8 +788,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             alert.informativeText = t("RDP.NoTLS.NewBody")
             alert.addButton(withTitle: t("Cert.TrustAndRemember"))
             alert.addButton(withTitle: t("Cert.ConnectOnce"))
-            alert.addButton(withTitle: t("Cert.Cancel"))
-            alert.buttons[2].keyEquivalent = "\u{1b}"
+            alert.addCancelButton(withTitle: t("Cert.Cancel"))
         }
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             // The session was closed while the question was up: nobody to sign in any more.
