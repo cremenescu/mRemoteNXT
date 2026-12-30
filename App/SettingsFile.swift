@@ -284,7 +284,7 @@ enum SettingsFileTable {
 
     /// The remembered VNC servers, a Server element each under VNCAdvanced › Remembered: the
     /// address, whether it has shown a certificate or was accepted without one, and when.
-    static var vncServers: VNCServerTrust.KnownServers { .shared }
+    static var vncServers: KnownServers { .vnc }
 
     /// What the Command key pickers offer, as SettingsView names them.
     private static var commandRoles: [(CommandKeyRole, String)] {
@@ -374,14 +374,14 @@ enum SettingsFileTable {
         return .init(key: server, fingerprint: fingerprint, details: details)
     }
 
-    private static func vncServerElement(_ s: VNCServerTrust.Server) -> SettingsFile.Element {
+    private static func vncServerElement(_ s: KnownServer) -> SettingsFile.Element {
         SettingsFile.Element("Server", [.init("Address", s.key), .init("Certificate", s.verified ? "true" : "false"),
                                         .init("Since", SettingsFile.timestamp(s.since))])
     }
 
     /// A Server element of a file, nil unless all three are in it: a server that is taken for
     /// an accepted one gets the password without asking.
-    static func vncServer(_ e: SettingsFile.Element) -> VNCServerTrust.Server? {
+    static func vncServer(_ e: SettingsFile.Element) -> KnownServer? {
         guard let server = storeKey(e.value("Address")),
               let verified = e.value("Certificate").flatMap(SettingsFileEntry.bool),
               let since = e.value("Since").flatMap(ISO8601DateFormatter().date(from:)) else { return nil }
@@ -606,7 +606,7 @@ struct SettingsImportPlan {
     private var settings: [(SettingsFileEntry, String)] = []
     private var tools: [ExternalTool]?
     private var certificates: [RDPCertificateTrust.RememberedCertificate]?
-    private var vncServers: [VNCServerTrust.Server]?
+    private var vncServers: [KnownServer]?
     private var history: [QuickConnectHistoryEntry]?
     private var historyProtocol: String?
 

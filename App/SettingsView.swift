@@ -715,7 +715,7 @@ private struct RememberedCertificatesRow: View {
 /// for those that have shown one.
 private struct RememberedVNCServersRow: View {
     var body: some View {
-        let servers = VNCServerTrust.KnownServers.shared
+        let servers = KnownServers.vnc
         RememberedRow(things: Remembered(
             count: t("Settings.VNCServersRemembered"), title: t("Settings.VNCServersTitle"),
             empty: t("Settings.VNCServersEmpty"), forgetSelected: t("Settings.VNCServersForget"),
@@ -870,7 +870,7 @@ private struct RememberedCertificateRow: View {
 /// One VNC server: its address and port, and whether it has shown a certificate or was accepted
 /// without one, and when.
 private struct RememberedVNCServerRow: View {
-    let server: VNCServerTrust.Server
+    let server: KnownServer
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
