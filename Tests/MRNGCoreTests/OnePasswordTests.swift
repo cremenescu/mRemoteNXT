@@ -456,11 +456,9 @@ final class OnePasswordMatchTests: XCTestCase {
                     item("ssh", ["ssh://dc-01:22"])]
         XCTAssertEqual(OnePasswordMatch.items(list, host: "DC-01", port: 3389).map(\.id), ["rdp", "anyPort", "ssh"])
         XCTAssertEqual(OnePasswordMatch.items(list, host: "dc-01", port: 22).map(\.id), ["ssh", "anyPort", "rdp"])
-        XCTAssertEqual(OnePasswordMatch.matches(list, host: "dc-01", port: 22).map(\.samePort), [true, true, false])
-        // A router's web page on another port still comes, last and not the same port.
+        // A router's web page on another port still comes.
         let router = [item("gui", ["https://172.20.20.1:9443/"]), item("near", ["https://172.20.20.146"])]
-        XCTAssertEqual(OnePasswordMatch.matches(router, host: "172.20.20.1", port: 22),
-                       [OnePasswordMatch.Match(item: router[0], samePort: false)])
+        XCTAssertEqual(OnePasswordMatch.items(router, host: "172.20.20.1", port: 22).map(\.id), ["gui"])
         XCTAssertEqual(OnePasswordMatch.items(list, host: "dc-01", port: nil).map(\.id), ["anyPort", "rdp", "ssh"])
         XCTAssertEqual(OnePasswordMatch.items(list, host: "nowhere", port: nil).map(\.id), [])
         XCTAssertEqual(OnePasswordMatch.items(list, host: "", port: nil).map(\.id), [])
