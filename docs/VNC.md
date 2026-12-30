@@ -7,7 +7,7 @@ VNC sessions run on LibVNCClient inside the tab.
 Under **VNC display › Authentication**:
 
 - **VNC**: the VNC password. Toward a Mac's Screen Sharing, a connection with a user name signs in with the Mac's own account (Apple's sign-in).
-- **Windows**: UltraVNC's Windows logon (MS-Logon).
+- **Windows**: UltraVNC's Windows logon (MS-Logon). From 1.8.3.2 on, UltraVNC offers only the newer MS-Logon III and IV, which mRemoteNXT does not know yet: with such a server, use the VNC password.
 
 VeNCrypt with TLS is supported. A server whose certificate the Mac does not trust is refused. QEMU's anonymous TLS needs a `dh-params.pem` in its credentials folder.
 
