@@ -25,7 +25,7 @@
 enum {
     kErrorInfoByAdmin = 0x01, kErrorInfoIdleTimeout = 0x03, kErrorInfoTakenOver = 0x05,
     kErrorInfoLogoff = 0x0C,
-    // Not defined by FreeRDP (3.34); Windows sends them when it shuts down or restarts.
+    // Windows sends them when it shuts down or restarts; FreeRDP names them from 3.35.0 on.
     kErrorInfoServerShutdown = 0x19, kErrorInfoServerReboot = 0x1A,
     kKeyExtended = 0x0100, kKeyRelease = 0x8000,
     kSupportsErrorInfo = 0x0001,   // RNS_UD_CS_SUPPORT_ERRINFO_PDU, client core data
