@@ -28,6 +28,8 @@ Choosing a protocol from that button, or an entry from the field's list, connect
 
 RDP and VNC ask for the user name and password first, as an `.rdp` file does; for a VNC server without a password, leave both empty. SSH without a user asks `login as:` in the terminal. The field's arrow lists the Quick Connects made before, with their protocol; **Clear history** is at the end of the protocol button's menu. A Quick Connect tab is not restored at the next launch.
 
+With [1Password](Credentials.md#1password) set up, **Logon** above the two fields also lists the items whose website is on the host typed. The logon is typed in unless you choose an item, and the one you choose is picked again the next time you connect to the same address. SSH asks here instead of in the terminal only when there is such an item.
+
 ## Folders and inheritance
 
 A folder has no address of its own. Its fields are the defaults its connections start from.
