@@ -27,7 +27,13 @@ The VNC password is not asked about: it stays on the Mac, and the server gets on
 
 The remembered servers are in Settings, under **VNC › Advanced**, where they can be forgotten.
 
-UltraVNC's Windows logon also encrypts weakly. Someone who can record the connection can work out the password, so use it only on a network you trust or through a VPN.
+### What is encrypted
+
+Only a session over TLS is encrypted. Without it, someone who can record the connection sees everything you see and type, whichever way you signed in, and that goes for a Mac's Screen Sharing too.
+
+The sign-in is weak as well. Only the first eight characters of a VNC password count, and the answer the server gets in its place is enough to try passwords against, as many as one likes. UltraVNC's Windows logon encrypts the user name and password, but weakly: whoever has the recording can work them out.
+
+So use a server without TLS only on a network you trust, or through a VPN.
 
 ## Display
 

@@ -15,13 +15,12 @@ enum QuickConnectLogon {
         case onePassword(OnePasswordReference)
     }
 
-    /// `matches`: the 1Password items for the host, best first. The item used with this
-    /// address before (`remembered`) is picked when it is among them, else the first one
-    /// naming the same port; one naming the host with another port is listed, not picked.
-    /// `completion` gets nil when cancelled.
-    static func ask(for node: MRNGNode, matches found: [OnePasswordMatch.Match], remembered: String?,
+    /// `matches`: the 1Password items for the host, best first. They are only listed: a website
+    /// on the same host may well be another server's (127.0.0.1 is the address of every page
+    /// opened through a tunnel). The one picked is the item used with this address before
+    /// (`remembered`). `completion` gets nil when cancelled.
+    static func ask(for node: MRNGNode, matches: [OnePasswordListedItem], remembered: String?,
                     note: String, in window: NSWindow?, completion: @escaping (Answer?) -> Void) {
-        let matches = found.map(\.item)
         let alert = NSAlert()
         let port = node.port == MRNGNode.defaultPort(for: node.protocolType) ? "" : ":\(node.port)"
         alert.messageText = String(format: t("RDPOpen.Title"), node.hostname + port)
@@ -54,13 +53,12 @@ enum QuickConnectLogon {
         alert.addButton(withTitle: t("RDPOpen.Connect"))
         alert.addButton(withTitle: t("Delete.Cancel"))
 
-        // The item used before with this address, else the best match.
+        // The item used before with this address, else the logon is typed in.
         let references = matches.map { OnePasswordReference(vault: $0.vaultID, item: $0.id) }
         let before = remembered.flatMap { OnePasswordReference($0) }.flatMap { r in
             references.firstIndex { $0.vault == r.vault && $0.item == r.item }
         }
-        let pick = before ?? (found.first?.samePort == true ? 0 : nil)
-        source.selectItem(at: pick.map { $0 + 1 } ?? 0)
+        source.selectItem(at: before.map { $0 + 1 } ?? 0)
         let fieldsShown = Toggle { usesItem in
             user.isEnabled = !usesItem
             pass.isEnabled = !usesItem

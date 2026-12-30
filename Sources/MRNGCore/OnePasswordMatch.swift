@@ -18,19 +18,12 @@ public enum OnePasswordMatch {
         return (normalized(host), parts.port)
     }
 
-    /// An item whose website names the host. `samePort`: the website names the port asked for,
-    /// or no port at all. When false it names the host with another port (a router's web
-    /// page on 9443 for an SSH connection): often the same account, but not certainly.
-    public struct Match: Equatable {
-        public let item: OnePasswordListedItem
-        public let samePort: Bool
-    }
-
     /// The items with a website on `host`, best first: those that also name `port`, then those
-    /// that name no port, then those that name the host with another port. With `port` nil,
-    /// every website on the host counts as the same port.
-    public static func matches(_ items: [OnePasswordListedItem], host: String,
-                               port: Int?) -> [Match] {
+    /// that name no port, then those that name the host with another port (a router's web page
+    /// on 9443 for an SSH connection). With `port` nil, every website on the host counts as the
+    /// same port.
+    public static func items(_ items: [OnePasswordListedItem], host: String,
+                             port: Int?) -> [OnePasswordListedItem] {
         let wanted = normalized(host)
         guard !wanted.isEmpty else { return [] }
         var tiers: [[OnePasswordListedItem]] = [[], [], []]
@@ -43,15 +36,7 @@ public enum OnePasswordMatch {
             }
             if let rank { tiers[rank].append(item) }
         }
-        return tiers[0].map { Match(item: $0, samePort: true) }
-            + tiers[1].map { Match(item: $0, samePort: true) }
-            + tiers[2].map { Match(item: $0, samePort: false) }
-    }
-
-    /// The items of `matches`, in the same order.
-    public static func items(_ items: [OnePasswordListedItem], host: String,
-                             port: Int?) -> [OnePasswordListedItem] {
-        matches(items, host: host, port: port).map(\.item)
+        return tiers.flatMap { $0 }
     }
 
     /// Hosts compare without case, without IPv6 brackets and without a trailing dot.

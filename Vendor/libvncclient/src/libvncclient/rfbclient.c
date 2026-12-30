@@ -786,9 +786,10 @@ HandleMSLogonAuth(rfbClient *client)
   strncpy((char *)password, cred->userCredential.password, sizeof(password)-1);
   FreeUserCredential(cred);
 
-  srand(time(NULL));
-  priv = ((uint64_t)rand())<<32;
-  priv |= (uint64_t)rand();
+  /* mRemoteNXT: the private key comes from the system's secure random numbers, as in
+   * HandleUltraMSLogonIIAuth, and no longer from rand() started with the time of day, which
+   * whoever saw the logon could work out again. */
+  random_bytes(&priv, sizeof(priv));
 
   pub = rfbPowM64(gen, priv, mod);
   key = rfbPowM64(resp, priv, mod);
@@ -1976,7 +1977,8 @@ rfbClientProcessExtServerCutText(rfbClient* client, char *data, int len)
   uint32_t size;
   stream.avail_out = sizeof(size);
   stream.next_out = (unsigned char *)&size;
-  if (inflate(&stream, Z_SYNC_FLUSH) != Z_OK) {
+  /* mRemoteNXT: from upstream's eb17538d13: all four bytes of the size have to be there. */
+  if (inflate(&stream, Z_SYNC_FLUSH) != Z_OK || stream.avail_out != 0) {
     rfbClientLog("rfbClientProcessExtServerCutText. inflate size failed\n");
     inflateEnd(&stream);
     return FALSE;

@@ -12,6 +12,8 @@
 
 **A file copy from Windows fails.** Usually another program in Windows has the file open, such as a database in use, or something else was copied in the meantime. The copy also fails if the session closes or stops answering.
 
+**The app asks whether to connect without TLS.** The computer has only the old RDP encryption and no certificate, so the Mac cannot tell whether it is the right one. That is usual for Windows Server 2003 and for an xrdp server without a certificate. See [RDP](RDP.md#a-server-without-tls).
+
 **The connection fails and I need details.** Turn on **Diagnostic logging (RDP)** in Settings, under **RDP › Advanced**, connect again, and attach `~/Library/Logs/mRemoteNXT/mRemoteNXT.log` to the issue. The names of servers and files are hidden in it, unless you chose otherwise in Settings, but look through it first all the same. [RDP](RDP.md#logging) says what is left out.
 
 ## VNC
@@ -20,7 +22,7 @@
 
 **The app asks whether to send the password.** The server shows no certificate, so the Mac cannot tell whether it is the right computer. That is usual for a Mac's Screen Sharing and for UltraVNC's Windows logon. See [VNC](VNC.md#a-server-without-a-certificate).
 
-**A server with TLS is refused.** The Mac does not trust its certificate. Trust the certificate in Keychain Access, or use the server without TLS.
+**A server with TLS is refused.** The Mac does not trust its certificate. Trust the certificate in Keychain Access. Without TLS the server can still be used, but the session is [not encrypted](VNC.md#what-is-encrypted).
 
 **The connection does not open and the tab mentions a proxy.** VNC through a proxy is not supported yet.
 

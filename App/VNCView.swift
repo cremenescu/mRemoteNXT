@@ -262,7 +262,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     func vncClient(_ client: VNCClient, willLogOnVerified verified: Bool, passwordSent: Bool,
                    reply: @escaping (Bool) -> Void) {
         guard !stopped else { reply(false); return }
-        let servers = VNCServerTrust.KnownServers.shared
+        let servers = KnownServers.vnc
         let key = VNCServerTrust.key(host: client.host, port: Int(client.port))
         switch VNCServerTrust.evaluate(verified: verified, passwordSent: passwordSent,
                                        remembered: servers.server(for: key)) {
@@ -306,7 +306,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
             guard let self, !self.stopped else { reply(false); return }
             switch (response, changed) {
             case (.alertFirstButtonReturn, false), (.alertSecondButtonReturn, true):
-                VNCServerTrust.KnownServers.shared.remember(key, verified: false)
+                KnownServers.vnc.remember(key, verified: false)
                 reply(true)
             case (.alertSecondButtonReturn, false):
                 self.allowedOnce = true
@@ -861,7 +861,7 @@ struct VNCContainer: NSViewRepresentable {
     }
 }
 
-private extension NSAlert {
+extension NSAlert {
     /// Has Return and Escape both press the first button. By itself it answers to one of them, and
     /// the language decides to which: a button called "Cancel" gets Escape in place of Return.
     func cancelWithFirstButton() {

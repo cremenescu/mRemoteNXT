@@ -74,11 +74,16 @@ you're trying to solve — that's more useful than just a wish-list item.
      `App/Resources/en.lproj/Localizable.strings`. English is the source of
      truth; the other languages fall back to it for any key they are missing,
      so adding a key does not break them.
-6. Run the app locally and make sure your change actually works in the
+6. New functionality comes with tests, and a fix with one that fails without
+   it: in `Tests/MRNGCoreTests` for what needs no window, in
+   `Tests/EngineTests` for RDP and VNC sessions. What can only be seen in the
+   app, such as a window or a menu, is tried there, and the pull request says
+   how.
+7. Run the app locally and make sure your change actually works in the
    bundle (not just in unit tests). Then run the checks below that your
    change touches: a change to the RDP or VNC engine should pass the engine
    tests, with and without Address Sanitizer.
-7. Open the PR against `develop` with a short description of what changed,
+8. Open the PR against `develop` with a short description of what changed,
    why, and how you tested it.
 
 I review PRs personally and won't always be fast. If a PR sits for more
@@ -145,8 +150,8 @@ count as passed; `scripts/pr-touches-code.sh` decides.
   `FileProvider/RemoteClipboard.entitlements` from `project.yml`, so a change
   to `project.yml` comes with the files it regenerates.
 - **Clang analyzer** runs the static analyzer over the C and Objective-C and
-  fails on any finding outside `Vendor/`. LibVNCClient, in `Vendor/`, is kept
-  as upstream released it, so its findings are only listed.
+  fails on any finding outside `Vendor/`. LibVNCClient, in `Vendor/`, is
+  upstream's code with few changes, so its findings are only listed.
 - **Engine tests under Address Sanitizer** runs the engine tests again, built
   with ASan.
 - **Engine tests under Thread Sanitizer** runs them once more, built with
@@ -191,10 +196,11 @@ actionlint
 zizmor .
 ```
 
-Every Monday CI also builds and tests `main`, the code of the latest release,
-against that week's Homebrew and Xcode. When Homebrew has moved past the versions
-in `build/homebrew-versions.txt` on `develop`, it warns, as on a pull request; the
-update comes as a `deps/` pull request before the next release.
+The three checks on GitHub also run on `develop` every Monday. When Homebrew has
+moved past the versions in `build/homebrew-versions.txt`, that is a warning there
+too; the update comes as a `deps/` pull request before the next release. Once a
+week the maintainer's Mac also builds and tests `main`, the code of the latest
+release, with the Homebrew packages and the Xcode it has by then.
 
 ### Dependencies
 
@@ -206,6 +212,11 @@ the same versions. FreeRDP, OpenSSL and jpeg-turbo come from Homebrew, and
 with. An update is a pull request of its own (`deps/…`), with the same checks:
 Renovate opens them for SwiftTerm and Sparkle, Dependabot for the GitHub
 Actions.
+
+LibVNCClient is a copy in `Vendor/`, which none of them watches: a security fix
+made in [LibVNCServer](https://github.com/LibVNC/libvncserver/security/advisories)
+is brought over by hand, marked with its commit and, where a server can be made to
+send the bad data, with an engine test that fails without it.
 
 ## Translating
 

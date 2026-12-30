@@ -32,6 +32,9 @@ typedef struct {
     bool hangUpEverySession;
     /// The same, for the first session only.
     bool hangUpFirstSession;
+    /// The server offers no TLS, only RDP's own old encryption, which comes without a
+    /// certificate. rdptest_drop_tls makes it so later.
+    bool noTLS;
 } RDPTestServerOptions;
 
 /// Listens and starts accepting. NULL on failure.
@@ -39,6 +42,12 @@ RDPTestServer *rdptest_start(RDPTestServerOptions options);
 int rdptest_port(const RDPTestServer *server);
 /// Hangs up on every session, waits for their threads and frees the server.
 void rdptest_free(RDPTestServer *server);
+/// From the next connection on the server offers no TLS: how it looks to a client when
+/// someone in between answers in its place.
+void rdptest_drop_tls(RDPTestServer *server);
+/// From the next connection on the server shows another certificate, as after it was installed
+/// again, or when another computer answers in its place.
+void rdptest_change_certificate(RDPTestServer *server);
 
 // MARK: - What the server saw
 

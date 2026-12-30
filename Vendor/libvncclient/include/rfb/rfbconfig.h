@@ -3,11 +3,20 @@
  * LibVNCServer 0.9.15 kept in this folder (tag LibVNCServer-0.9.15 of
  * https://github.com/LibVNC/libvncserver, archive sha256
  * 62352c7795e231dfce044beb96156065a05a05c974e5de9e023d688d8ff675d7), in place of the file
- * CMake would generate. Every other file here is upstream's, unchanged but for two changes,
- * each marked "mRemoteNXT:" where it is made: src/libvncclient/tls_openssl.c checks a server
- * reached by IP address against the IP addresses in its certificate, and
- * src/libvncclient/rfbclient.c works out the MS-Logon II Diffie-Hellman with 64-bit integers,
- * since OpenSSL 3 refuses a modulus that small.
+ * CMake would generate. Every other file here is upstream's, unchanged but for these changes,
+ * each marked "mRemoteNXT:" where it is made:
+ *
+ * - The security fixes made upstream since that release for what the app compiles, each with
+ *   the commit it comes from: in ultra.c, tight.c, trle.c, zrle.c and, for the clipboard,
+ *   rfbclient.c, all in src/libvncclient, with a constant in include/rfb/rfbclient.h.
+ * - Two more in tight.c that were still open pull requests there on 30 December 2026: a
+ *   rectangle sent without all of its rows is refused, since the rest was read past the end of
+ *   the buffer (790), and the place in a very large desktop is worked out in 64 bits (789).
+ * - rfbclient.c works out the MS-Logon II Diffie-Hellman with 64-bit integers, since OpenSSL 3
+ *   refuses a modulus that small, and makes the key of the first MS-Logon from secure random
+ *   numbers.
+ * - tls_openssl.c checks a server reached by IP address against the IP addresses in its
+ *   certificate.
  */
 #ifndef _RFB_RFBCONFIG_H
 #define _RFB_RFBCONFIG_H 1

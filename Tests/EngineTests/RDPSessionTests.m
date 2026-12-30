@@ -12,6 +12,8 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <poll.h>
+#include <stdatomic.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -48,6 +50,9 @@ enum {
     NSString *reasonKey;
     int certificatesAsked;                   // onVerifyCertificate calls
     BOOL refuseCertificate;                  // what onVerifyCertificate answers
+    NSMutableArray<NSString *> *withoutTLS;  // onServerWithoutTLS calls, "127.0.0.1:3389"
+    BOOL refuseWithoutTLS;                   // what onServerWithoutTLS answers
+    dispatch_semaphore_t holdWithoutTLS;     // when set, it answers only once this is signalled
 }
 @end
 
@@ -57,6 +62,7 @@ enum {
         lock = [NSLock new];
         pointer = [NSMutableArray array];
         reconnecting = [NSMutableArray array];
+        withoutTLS = [NSMutableArray array];
     }
     return self;
 }
@@ -109,6 +115,21 @@ static bool s_verify_certificate(void *ctx, const char *pem, const char *host, u
     return pem && strstr(pem, "BEGIN CERTIFICATE") && !refuse;
 }
 
+static bool s_server_without_tls(void *ctx, const char *host, uint16_t port) {
+    @autoreleasepool {
+        RDPSession *e = (__bridge RDPSession *)ctx;
+        [e->lock lock];
+        [e->withoutTLS addObject:[NSString stringWithFormat:@"%s:%u", host, port]];
+        dispatch_semaphore_t hold = e->holdWithoutTLS;
+        [e->lock unlock];
+        if (hold) dispatch_semaphore_wait(hold, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC));
+        [e->lock lock];
+        BOOL refuse = e->refuseWithoutTLS;
+        [e->lock unlock];
+        return !refuse;
+    }
+}
+
 static void s_reconnecting(void *ctx, int attempt) {
     RDPSession *e = (__bridge RDPSession *)ctx;
     [e->lock lock];
@@ -155,6 +176,7 @@ typedef struct {
     const char *user, *domain, *password;
     int width, height, scale;
     int legacyGraphics;
+    BOOL nobodyToAsk;   // no onServerWithoutTLS
 } SessionArgs;
 
 /// A port on 127.0.0.1 that nothing listens on: the system hands one out, and it is let go.
@@ -210,6 +232,123 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     return d;
 }
 
+/// A server written out by hand, for what must not reach one. It answers the first packet of
+/// every connection with `answer` and keeps whatever comes after that packet.
+@interface HandServer : NSObject {
+    NSData *_answer;
+    double _hangUpAfter;        // seconds after its answer, 0 = it leaves that to the client
+    NSLock *_lock;              // for the three below
+    NSMutableData *_received;
+    int _connections;
+    BOOL _finished;
+    atomic_bool _closing;
+}
+@property (readonly) int port;
+@end
+
+@implementation HandServer
+
+- (instancetype)initWithAnswer:(NSData *)answer hangUpAfter:(double)seconds {
+    if ((self = [super init])) {
+        _answer = answer;
+        _hangUpAfter = seconds;
+        _lock = [NSLock new];
+        _received = [NSMutableData data];
+        int listener = socket(AF_INET, SOCK_STREAM, 0);
+        struct sockaddr_in a = { .sin_len = sizeof a, .sin_family = AF_INET };
+        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t len = sizeof a;
+        if (listener < 0 || bind(listener, (struct sockaddr *)&a, sizeof a) != 0 || listen(listener, 8) != 0 ||
+            getsockname(listener, (struct sockaddr *)&a, &len) != 0) {
+            if (listener >= 0) close(listener);
+            return nil;
+        }
+        _port = ntohs(a.sin_port);
+        [NSThread detachNewThreadWithBlock:^{ [self serve:listener]; }];
+    }
+    return self;
+}
+
+- (void)serve:(int)listener {
+    enum { kMost = 32 };
+    struct pollfd fds[kMost] = { { .fd = listener, .events = POLLIN } };
+    NSMutableData *first[kMost] = { nil };   // the packet being read; nil once it is answered
+    NSDate *hangUp[kMost] = { nil };
+    nfds_t count = 1;
+    while (!atomic_load(&_closing)) {
+        poll(fds, count, 20);
+        for (nfds_t i = 1; i < count; i++) {
+            const BOOL late = hangUp[i] && hangUp[i].timeIntervalSinceNow <= 0;
+            if (fds[i].fd < 0 || !(late || fds[i].revents)) continue;
+            uint8_t bytes[4096];
+            const ssize_t n = late ? 0 : recv(fds[i].fd, bytes, sizeof bytes, 0);
+            if (n <= 0) {
+                close(fds[i].fd);
+                fds[i].fd = -1;   // poll passes it over
+                continue;
+            }
+            NSData *rest = [NSData dataWithBytes:bytes length:(NSUInteger)n];
+            if (first[i]) {
+                [first[i] appendData:rest];
+                const uint8_t *p = first[i].bytes;
+                const NSUInteger have = first[i].length, want = have < 4 ? 4 : (NSUInteger)(p[2] << 8 | p[3]);
+                if (have < want) continue;
+                rest = [first[i] subdataWithRange:NSMakeRange(want, have - want)];
+                first[i] = nil;
+                send(fds[i].fd, _answer.bytes, _answer.length, 0);
+                if (_hangUpAfter > 0) hangUp[i] = [NSDate dateWithTimeIntervalSinceNow:_hangUpAfter];
+            }
+            [_lock lock];
+            [_received appendData:rest];
+            [_lock unlock];
+        }
+        if ((fds[0].revents & POLLIN) && count < kMost) {
+            const int s = accept(listener, NULL, NULL);
+            if (s < 0) continue;
+            int one = 1;
+            setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+            first[count] = [NSMutableData data];
+            fds[count++] = (struct pollfd){ .fd = s, .events = POLLIN };
+            [_lock lock];
+            _connections++;
+            [_lock unlock];
+        }
+    }
+    for (nfds_t i = 0; i < count; i++)
+        if (fds[i].fd >= 0) close(fds[i].fd);
+    [_lock lock];
+    _finished = YES;
+    [_lock unlock];
+}
+
+- (int)connections {
+    [_lock lock];
+    const int n = _connections;
+    [_lock unlock];
+    return n;
+}
+
+/// What came after the first packet, from every connection so far.
+- (NSData *)received {
+    [_lock lock];
+    NSData *copy = [_received copy];
+    [_lock unlock];
+    return copy;
+}
+
+- (void)close {
+    atomic_store(&_closing, true);
+    for (int i = 0; i < 1000; i++) {
+        [_lock lock];
+        const BOOL finished = _finished;
+        [_lock unlock];
+        if (finished) return;
+        usleep(5000);
+    }
+}
+
+@end
+
 @interface RDPSessionTests : XCTestCase {
     RDPTestServer *_server;
     RDPCore *_core;
@@ -255,6 +394,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     cb.onCursorHidden = s_pointer_hidden;
     cb.onCursorDefault = s_pointer_default;
     cb.onVerifyCertificate = s_verify_certificate;
+    if (!a.nobodyToAsk) cb.onServerWithoutTLS = s_server_without_tls;
     _core = rdpcore_create(a.host, a.port, a.user, a.domain, a.password, a.width, a.height, a.scale,
                            _sharedFolder.fileSystemRepresentation, a.legacyGraphics, cb,
                            (__bridge void *)_events);
@@ -410,6 +550,7 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     XCTAssertEqualObjects(@(logon.domain), @"CORP");
     XCTAssertEqualObjects(@(logon.password), @"s3cret pașă");
     XCTAssertTrue(logon.automatic, @"the server would ask for the password again");
+    XCTAssertEqualObjects(_events->withoutTLS, @[], @"it has TLS");
 }
 
 /// The test server takes TLS, as a Windows with Network Level Authentication off does: there
@@ -629,6 +770,225 @@ static NSData *pattern(int width, int height, uint8_t seed) {
     XCTAssertEqual(asked, 1, @"asked once, not again for the same refusal");
     XCTAssertEqual(connected, 0);
 }
+
+/// The same when a dropped session comes back to another certificate: the refusal is an answer,
+/// not a network that failed, so nothing is tried again.
+- (void)testACertificateRefusedAfterADropIsTheEnd {
+    rdpprobe_shorten_reconnect_timing(20, 30000);
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    [_events->lock lock];
+    _events->refuseCertificate = YES;
+    [_events->lock unlock];
+    rdptest_change_certificate(_server);
+    XCTAssertTrue(rdptest_hang_up(_server));
+    XCTAssertTrue([self waitForEnd:20], @"the session did not end");
+    XCTAssertEqualObjects(_events->reasonKey, @"RDP.Reason.CertificateRejected", @"error: %@", _events->error);
+    XCTAssertEqual(_events->certificatesAsked, 2);
+    XCTAssertEqualObjects(_events->reconnecting, (@[ @0, @1 ]));
+    XCTAssertEqual(rdptest_activations(_server), 1, @"signed in after the refusal");
+}
+
+// MARK: - A server without TLS
+
+/// X.224 Connection Confirm without a word about protocols, as a Windows from before TLS in
+/// Remote Desktop gives.
+static NSData *old_servers_answer(void) {
+    static const uint8_t confirm[] = { 0x03, 0x00, 0x00, 0x0B, 0x06, 0xD0, 0x00, 0x00, 0x12, 0x34, 0x00 };
+    return [NSData dataWithBytes:confirm length:sizeof confirm];
+}
+
+- (BOOL)waitForTheQuestion {
+    [self waitUntil:^BOOL(RDPSession *e) { return e->withoutTLS.count > 0 || e->ended > 0; } seconds:20];
+    [_events->lock lock];
+    const BOOL asked = _events->withoutTLS.count > 0;
+    [_events->lock unlock];
+    return asked;
+}
+
+/// While the app has not answered, nothing more goes to the server, whatever is done in the
+/// tab meanwhile (from the main thread, which the engine must not hold up), and after a no
+/// nothing ever does.
+- (void)testAServerWithoutTLSGetsNothingUntilTheAppAgrees {
+    HandServer *server = [[HandServer alloc] initWithAnswer:old_servers_answer() hangUpAfter:0];
+    _events->holdWithoutTLS = dispatch_semaphore_create(0);
+    _events->refuseWithoutTLS = YES;
+    [self connect:^(SessionArgs *a) { a->port = server.port; }];
+    XCTAssertTrue([self waitForTheQuestion], @"not asked: %@ (%@)", _events->reasonKey, _events->error);
+
+    NSDate *before = [NSDate date];
+    rdpcore_mouse_move(_core, 10, 20);
+    rdpcore_mouse_button(_core, 1, true, 10, 20);
+    rdpcore_key_special(_core, RDPCORE_KEY_ENTER, true);
+    rdpcore_resize(_core, 1024, 768, 100);
+    XCTAssertFalse(rdpcore_clipboard_announce(_core, true, false, false));
+    XCTAssertLessThan(-before.timeIntervalSinceNow, 1.0, @"the main thread waited for the answer");
+    usleep(300000);
+    XCTAssertEqualObjects(server.received, [NSData data]);
+
+    dispatch_semaphore_signal(_events->holdWithoutTLS);
+    [self expectEnd:@"RDP.Reason.NoTLS"];
+    XCTAssertNil(_events->error, @"FreeRDP's own wording would say that someone cancelled");
+    XCTAssertEqual(_events->connected, 0);
+    usleep(300000);
+    XCTAssertEqualObjects(server.received, [NSData data]);
+    XCTAssertEqual(server.connections, 1);
+    XCTAssertEqualObjects(_events->withoutTLS, (@[ [NSString stringWithFormat:@"127.0.0.1:%d", server.port] ]));
+    [server close];
+}
+
+/// The same with a server that says in so many words that it has no TLS (an xrdp set up that
+/// way): nobody signs in there.
+- (void)testARefusedServerWithoutTLSIsTheReason {
+    [self startServer:(RDPTestServerOptions){ .modern = true, .noTLS = true }];
+    _events->refuseWithoutTLS = YES;
+    [self connect:nil];
+    [self expectEnd:@"RDP.Reason.NoTLS"];
+    XCTAssertNil(_events->error);
+    const int connections = rdptest_connections(_server);
+    usleep(500000);
+    XCTAssertEqual(rdptest_connections(_server), connections, @"tried again");
+    XCTAssertEqual(_events->withoutTLS.count, 1u, @"asked once");
+    XCTAssertEqual(_events->certificatesAsked, 0);
+    XCTAssertEqual(_events->connected, 0);
+    XCTAssertEqual(rdptest_activations(_server), 0);
+}
+
+- (void)testAServerWithoutTLSThatTheAppTakesHasItsSession {
+    [self startServer:(RDPTestServerOptions){ .modern = true, .noTLS = true }];
+    [self connect:^(SessionArgs *a) {
+        a->user = "Ana.Pop";
+        a->domain = "CORP";
+    }];
+    XCTAssertTrue([self waitForSession]);
+    RDPTestLogon logon;
+    XCTAssertTrue(rdptest_logon(_server, &logon));
+    XCTAssertEqualObjects(@(logon.user), @"Ana.Pop");
+    XCTAssertEqualObjects(@(logon.domain), @"CORP");
+    XCTAssertTrue(logon.automatic);
+    NSData *tile = pattern(24, 16, 0x31);
+    XCTAssertTrue(rdptest_paint(_server, 40, 30, 24, 16, tile.bytes));
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return [self picture:tile x:40 y:30 width:24 height:16]; }
+                          seconds:10]);
+    XCTAssertTrue([self syncInput], @"no input reached the server");
+    XCTAssertEqual(_events->withoutTLS.count, 1u);
+    XCTAssertEqual(_events->certificatesAsked, 0);
+}
+
+/// Without a saved password too: what is typed at Windows' own sign-in screen goes the same way.
+- (void)testWithoutAPasswordAServerWithoutTLSIsAskedAboutToo {
+    [self startServer:(RDPTestServerOptions){ .modern = true, .noTLS = true }];
+    [self connect:^(SessionArgs *a) { a->password = NULL; }];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertEqual(_events->withoutTLS.count, 1u);
+    RDPTestLogon logon;
+    XCTAssertTrue(rdptest_logon(_server, &logon));
+    XCTAssertFalse(logon.automatic);
+}
+
+- (void)testWithNobodyToAskAServerWithoutTLSIsRefused {
+    HandServer *server = [[HandServer alloc] initWithAnswer:old_servers_answer() hangUpAfter:0];
+    [self connect:^(SessionArgs *a) {
+        a->port = server.port;
+        a->nobodyToAsk = YES;
+    }];
+    [self expectEnd:@"RDP.Reason.NoTLS"];
+    XCTAssertEqualObjects(server.received, [NSData data]);
+    [server close];
+}
+
+/// The session drops, and what answers next has no TLS: the account must not follow it there.
+/// A no ends it, without the other tries.
+- (void)testASessionThatComesBackWithoutTLSIsAskedAbout {
+    rdpprobe_shorten_reconnect_timing(20, 30000);
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertEqualObjects(_events->withoutTLS, @[]);
+    _events->refuseWithoutTLS = YES;
+    rdptest_drop_tls(_server);
+    XCTAssertTrue(rdptest_hang_up(_server));
+    XCTAssertTrue([self waitForEnd:20], @"the session did not end");
+    XCTAssertEqualObjects(_events->reasonKey, @"RDP.Reason.NoTLS", @"error: %@", _events->error);
+    XCTAssertNil(_events->error);
+    XCTAssertEqual(_events->withoutTLS.count, 1u);
+    XCTAssertEqualObjects(_events->reconnecting, (@[ @0, @1 ]));
+    XCTAssertEqual(rdptest_activations(_server), 1, @"signed in without TLS");
+}
+
+- (void)testEveryNewConnectionWithoutTLSIsAskedAbout {
+    rdpprobe_shorten_reconnect_timing(20, 30000);
+    [self startServer:(RDPTestServerOptions){ .modern = true, .noTLS = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    XCTAssertTrue(rdptest_hang_up(_server));
+    [self waitForTheNextSession];
+    XCTAssertEqual(_events->withoutTLS.count, 2u);
+    XCTAssertEqual(_events->ended, 0, @"error: %@", _events->error);
+}
+
+/// A server of a farm may send the session on to one without TLS.
+- (void)testARedirectionToAServerWithoutTLSIsAskedAbout {
+    [self startServer:(RDPTestServerOptions){ .modern = true }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForSession]);
+    _events->refuseWithoutTLS = YES;
+    rdptest_drop_tls(_server);
+    XCTAssertTrue(rdptest_redirect(_server, "tester", "LAB"));
+    [self expectEnd:@"RDP.Reason.NoTLS"];
+    XCTAssertNil(_events->error);
+    XCTAssertEqual(_events->withoutTLS.count, 1u);
+    XCTAssertEqual(rdptest_activations(_server), 1, @"signed in without TLS");
+}
+
+- (void)testATabClosedWhileTheQuestionIsUp {
+    HandServer *server = [[HandServer alloc] initWithAnswer:old_servers_answer() hangUpAfter:0];
+    _events->holdWithoutTLS = dispatch_semaphore_create(0);
+    [self connect:^(SessionArgs *a) { a->port = server.port; }];
+    XCTAssertTrue([self waitForTheQuestion]);
+    // The app takes the question down, which counts as a no.
+    _events->refuseWithoutTLS = YES;
+    rdpcore_stop(_core);
+    dispatch_semaphore_signal(_events->holdWithoutTLS);
+    XCTAssertTrue([self waitForEnd:5]);
+    XCTAssertEqualObjects(server.received, [NSData data]);
+    XCTAssertEqual(server.connections, 1);
+    [server close];
+}
+
+/// The server need not wait as long as the reader does: once it is gone, a yes finds it on a
+/// new connection, about which the app is asked again.
+- (void)testAServerThatHangsUpWhileTheQuestionIsUp {
+    HandServer *server = [[HandServer alloc] initWithAnswer:old_servers_answer() hangUpAfter:0.2];
+    _events->holdWithoutTLS = dispatch_semaphore_create(0);
+    [self connect:^(SessionArgs *a) { a->port = server.port; }];
+    XCTAssertTrue([self waitForTheQuestion]);
+    usleep(600000);
+    dispatch_semaphore_signal(_events->holdWithoutTLS);
+    XCTAssertTrue([self waitUntil:^BOOL(RDPSession *e) { return e->withoutTLS.count > 1 || e->ended > 0; } seconds:20]);
+    XCTAssertEqual(_events->withoutTLS.count, 2u, @"%@ (%@)", _events->reasonKey, _events->error);
+    dispatch_semaphore_signal(_events->holdWithoutTLS);
+    XCTAssertTrue([self waitForEnd:20]);
+    XCTAssertNotEqualObjects(_events->reasonKey, @"RDP.Reason.NoTLS");
+    XCTAssertGreaterThan(server.received.length, 0u, @"after a yes the connection goes on");
+    [server close];
+}
+
+/// Something else on the port, SSH for one, is no old Windows.
+- (void)testAPortThatIsNotRDPIsNotTakenForAnOldServer {
+    // sshd hangs up on what is no SSH greeting.
+    HandServer *server = [[HandServer alloc] initWithAnswer:[@"SSH-2.0-OpenSSH_10.0\r\n" dataUsingEncoding:NSASCIIStringEncoding]
+                                               hangUpAfter:0.1];
+    [self connect:^(SessionArgs *a) { a->port = server.port; }];
+    XCTAssertTrue([self waitForEnd:20]);
+    XCTAssertEqualObjects(_events->withoutTLS, @[]);
+    XCTAssertNotEqualObjects(_events->reasonKey, @"RDP.Reason.NoTLS");
+    XCTAssertEqualObjects(server.received, [NSData data]);
+    [server close];
+}
+
+// MARK: - Drops
 
 /// RDPView takes the "Reconnecting" notice down at the next picture, so a picture is what
 /// has to come through the new connection.

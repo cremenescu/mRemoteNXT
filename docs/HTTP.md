@@ -4,7 +4,7 @@ HTTP and HTTPS connections open the page in a tab, in WebKit, the engine Safari 
 
 ## Signing in
 
-The user name and password stored for the connection are filled into the page's sign-in form.
+The user name and password stored for the connection are filled into the page's sign-in form. With HTTP rather than HTTPS they cross the network unencrypted, like everything else on the page.
 
 ## Certificates
 

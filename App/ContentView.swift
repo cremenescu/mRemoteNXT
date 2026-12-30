@@ -1079,8 +1079,8 @@ struct SessionView: View {
                 if model.closeTabOnDisconnect { model.closeEndedTab(session.id) }
             }, onEnded: {
                 model.sessionEnded(session.id)
-            }, onNeedsReconnect: {
-                model.reconnect(session, fromFile: session.fromFile)
+            }, onNeedsReconnect: { allowedWithoutTLS in
+                model.reconnect(session, fromFile: session.fromFile, allowedWithoutTLS: allowedWithoutTLS)
             }, onReconnect: { keepWaiting, automatic in
                 // From the disconnected tab: its checkbox travels with the new session. A wait
                 // that ended by itself leaves the selection alone unless Settings says otherwise,

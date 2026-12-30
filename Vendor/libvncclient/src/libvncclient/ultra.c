@@ -126,8 +126,23 @@ HandleUltraZipBPP (rfbClient* client, int rx, int ry, int rw, int rh)
   int toRead=0;
   int inflateResult=0;
   unsigned char *ptr=NULL;
-  lzo_uint uncompressedBytes = ry + (rw * 65535);
+  unsigned char *ptr_end=NULL;
+  /* mRemoteNXT: from upstream's f4c8796417 (GHSA-jmjf-v7xp-2m4f).
+   * rw/ry come from the rectangle header and are NOT clamped for UltraZip
+   * (see HandleRFBServerMessage). Computing this in 32-bit int overflowed for
+   * large rw (e.g. rw=64511), yielding a negative raw_buffer_size: the
+   * raw_buffer allocation below was skipped (left NULL) and a bogus length was
+   * handed to lzo1x_decompress_safe(), which then wrote to the NULL buffer.
+   * Compute in 64-bit and reject out-of-range geometry up front (CWE-190). */
+  if (rw < 0 || ry < 0 || rx < 0)
+    return FALSE;
+  lzo_uint uncompressedBytes = (lzo_uint)ry + (lzo_uint)rw * 65535u;
   unsigned int numCacheRects = rx;
+
+  /* Keep the size within the int field used below (and avoid an absurd
+   * allocation); legitimate UltraZip rectangles are far smaller. */
+  if (uncompressedBytes + 500 > 0x7fffffffu)
+    return FALSE;
 
   if (!ReadFromRFBServer(client, (char *)&hdr, sz_rfbZlibHeader))
     return FALSE;
@@ -194,10 +209,19 @@ HandleUltraZipBPP (rfbClient* client, int rx, int ry, int rw, int rh)
   
   /* Put the uncompressed contents of the update on the screen. */
   ptr = (unsigned char *)client->raw_buffer;
+  ptr_end = ptr + uncompressedBytes;
   for (i=0; i<numCacheRects; i++)
   {
     unsigned short sx, sy, sw, sh;
     unsigned int se;
+
+    /* mRemoteNXT: this and the check of the raw data below are from upstream's
+     * 009008e2f4 (CVE-2026-32853).
+     * subrect header: sx(2) + sy(2) + sw(2) + sh(2) + se(4) = 12 bytes */
+    if (ptr + 12 > ptr_end) {
+      rfbClientLog("UltraZip: subrect %d header exceeds decompressed data bounds\n", i);
+      return FALSE;
+    }
 
     memcpy((char *)&sx, ptr, 2); ptr += 2;
     memcpy((char *)&sy, ptr, 2); ptr += 2;
@@ -213,8 +237,13 @@ HandleUltraZipBPP (rfbClient* client, int rx, int ry, int rw, int rh)
 
     if (se == rfbEncodingRaw)
     {
+        uint64_t rawBytes = (uint64_t)sw * sh * (BPP / 8);
+        if (rawBytes > (size_t)(ptr_end - ptr)) {
+          rfbClientLog("UltraZip: subrect %d raw data exceeds decompressed data bounds\n", i);
+          return FALSE;
+        }
         client->GotBitmap(client, (unsigned char *)ptr, sx, sy, sw, sh);
-        ptr += ((sw * sh) * (BPP / 8));
+        ptr += (size_t)rawBytes;
     }
   }  
 

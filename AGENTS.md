@@ -31,7 +31,7 @@ file and those disagree, they win.
 | `App/VNC` | The VNC engine on LibVNCClient, laid out the same way. |
 | `App/Resources/<language>.lproj` | The interface text, one folder per language. |
 | `FileProvider` | The extension that shows files copied in an RDP session in the Finder. |
-| `Vendor/libvncclient` | LibVNCClient as upstream released it. Not edited here. |
+| `Vendor/libvncclient` | LibVNCClient 0.9.15 with the security fixes made since. Leave it as it is otherwise; each change is marked `mRemoteNXT:` and listed at the top of `include/rfb/rfbconfig.h`. |
 | `Tests/MRNGCoreTests` | The package tests, run with `swift test`. |
 | `Tests/EngineTests` | The RDP and VNC engines against servers started inside the test process. |
 | `docs` | The guide, copied to the Wiki after a merge into `develop`. Edit `docs/`, never the Wiki. |

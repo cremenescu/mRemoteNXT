@@ -238,8 +238,9 @@ final class SettingsFileTests: XCTestCase {
             which the settings file covers.
             """)
 
-        // The types the pages get things from: singletons and environment objects.
-        var used = matches(#"\b([A-Z]\w*)\.shared\b"#, in: source)
+        // The types the pages get things from: singletons (KnownServers has one for each
+        // protocol) and environment objects.
+        var used = matches(#"\b([A-Z]\w*)\.(?:shared|vnc|rdp)\b"#, in: source)
             .union(matches(#"@EnvironmentObject\s+(?:\w+\s+)*var\s+\w+\s*:\s*(\w+)"#, in: source))
         used = used.filter { !$0.hasPrefix("NS") && $0 != "Preferences" }
         XCTAssertTrue(used.isSubset(of: stores), """
