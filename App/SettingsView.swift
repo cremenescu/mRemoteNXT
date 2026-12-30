@@ -578,7 +578,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.borderless)
                     }
-                    TextField(t("Settings.ToolCommandPlaceholder"), text: edited.commandLine,
+                    TextField(t("Settings.ToolCommandPlaceholder"), text: onOneLine(edited.commandLine),
                               prompt: Text(t("Settings.ToolCommandPlaceholder")))
                         .font(.system(.callout, design: .monospaced))
                 }
@@ -613,6 +613,19 @@ struct SettingsView: View {
             guard let at = prefs.externalTools.firstIndex(where: { $0.id == tool.id }) else { return }
             prefs.externalTools[at] = changed
         }
+    }
+
+    /// A log that got into a command by mistake, before `TextEditing` refused it, shown on one line:
+    /// what a field is slow at is the number of lines, and with thousands of them this page did not
+    /// open. A field writes its text back as soon as it has the keyboard; the command stays as it is
+    /// until somebody changes it.
+    private func onOneLine(_ command: Binding<String>) -> Binding<String> {
+        func shown() -> String {
+            let whole = command.wrappedValue
+            guard whole.utf16.count > TextEditing.longest else { return whole }
+            return whole.components(separatedBy: .newlines).joined(separator: " ")
+        }
+        return Binding(get: shown) { if $0 != shown() { command.wrappedValue = $0 } }
     }
 
     // MARK: - Rows

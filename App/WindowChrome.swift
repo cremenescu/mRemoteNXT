@@ -82,7 +82,10 @@ final class QuitGuardDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             WhatsNewWindow.showAfterUpdateIfNeeded()
         }
-        MainActor.assumeIsolated { SettingsFileStore.shared.start() }
+        MainActor.assumeIsolated {
+            SettingsFileStore.shared.start()
+            TextEditing.refuseLongPastes()
+        }
     }
 
     /// The settings file, if one is kept, gets what changed since its last write.
