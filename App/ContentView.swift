@@ -1105,13 +1105,8 @@ struct SessionView: View {
         case .http:
             HTTPContainer(session: session, isActive: isActive)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .externalApp:
-            // Only reached when the tool cannot be run: none named, or none by that name.
-            unsupported(session.node.externalApp.isEmpty
-                        ? t("Error.ExternalAppNone")
-                        : String(format: t("Error.ExternalAppMissing"), session.node.externalApp))
-        case .unsupported:
-            unsupported(String(format: t("Error.NotImplemented"), session.node.protocolType))
+        case .externalApp, .unsupported:
+            nothingToOpen
         }
     }
 
@@ -1122,11 +1117,25 @@ struct SessionView: View {
         }
     }
 
-    private func unsupported(_ msg: String) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: session.node.sfSymbol).font(.system(size: 36))
-            Text("\(session.node.hostname):\(session.node.port)").font(.headline)
-            Text(msg).foregroundStyle(.secondary)
+    /// Why there was nothing to open. Once the connection's settings or the list of tools have
+    /// changed and there is, the way in instead of a reason that no longer holds.
+    private var nothingToOpen: some View {
+        let node = session.node
+        let reason: String? = switch model.opening(node).kind {
+        case .externalApp where node.externalApp.isEmpty: t("Error.ExternalAppNone")
+        case .externalApp: String(format: t("Error.ExternalAppMissing"), node.externalApp)
+        case .unsupported: String(format: t("Error.NotImplemented"), node.protocolType)
+        default: nil
+        }
+        return VStack(spacing: 10) {
+            Image(systemName: node.sfSymbol).font(.system(size: 36))
+            Text("\(node.hostname):\(node.port)").font(.headline)
+            if let reason {
+                Text(reason).foregroundStyle(.secondary)
+            } else {
+                Button(t("Context.Connect")) { model.reconnect(session) }
+                    .buttonStyle(.borderedProminent)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
