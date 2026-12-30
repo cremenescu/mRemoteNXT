@@ -625,7 +625,7 @@ struct TerminalContainer: NSViewRepresentable {
     let session: Session
     let isActive: Bool
     let fontSize: Double
-    var theme: String = "Implicit"
+    var theme: String = TerminalThemes.stock
     var cursorBlinkSpeed: CursorBlinkSpeed = .medium
     var optionAsMetaKey: Bool = false
     var scrollbackLines: Int = 10000

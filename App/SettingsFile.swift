@@ -227,7 +227,7 @@ enum SettingsFileTable {
         .toggle("Passwords", "ShowPasswordPlain", .passwords, "Settings.ShowPasswordPlain", \.showPasswordPlain),
         .points("Terminal", "FontSize", .terminal, "Settings.TerminalFontSize", \.terminalFontSize, 8...28),
         .text("Terminal", "Theme", .terminal, "Settings.TerminalTheme", \.terminalTheme) {
-            TerminalThemes.names.map { ($0, $0) }
+            TerminalThemes.names.map { ($0, TerminalThemes.title(of: $0)) }
         },
         .choice("Terminal", "CursorBlinkSpeed", .terminal, "Settings.CursorBlink", \.cursorBlinkSpeed) {
             CursorBlinkSpeed.allCases.map { ($0, $0.label) }
