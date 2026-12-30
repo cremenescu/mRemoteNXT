@@ -51,7 +51,7 @@ enum QuickConnectLogon {
         source.widthAnchor.constraint(lessThanOrEqualToConstant: 300 - label.fittingSize.width - 8).isActive = true
         alert.accessoryView = stack
         alert.addButton(withTitle: t("RDPOpen.Connect"))
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
 
         // The item used before with this address, else the logon is typed in.
         let references = matches.map { OnePasswordReference(vault: $0.vaultID, item: $0.id) }

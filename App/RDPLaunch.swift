@@ -114,7 +114,7 @@ enum RDPLaunch {
         for f in [user, pass] { f.widthAnchor.constraint(equalToConstant: 280).isActive = true }
         alert.accessoryView = stack
         alert.addButton(withTitle: t("RDPOpen.Connect"))
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         alert.window.initialFirstResponder = user.stringValue.isEmpty ? user : pass
 
         let finish: (NSApplication.ModalResponse) -> Void = { response in

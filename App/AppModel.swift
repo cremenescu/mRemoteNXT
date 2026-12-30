@@ -1807,7 +1807,7 @@ final class AppModel: ObservableObject {
         field.stringValue = session.title
         alert.accessoryView = field
         alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         if alert.runModal() == .alertFirstButtonReturn {
             renameSession(session.id, to: field.stringValue)
         }

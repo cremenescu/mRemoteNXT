@@ -136,7 +136,7 @@ final class QuitGuardDelegate: NSObject, NSApplicationDelegate {
             return t("Quit.BodyUnsaved")
         }()
         alert.addButton(withTitle: t("Quit.Confirm"))   // first = default
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         if dirty { alert.addButton(withTitle: t("Quit.SaveAndQuit")) }
 
         switch alert.runModal() {

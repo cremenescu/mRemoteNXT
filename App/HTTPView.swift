@@ -47,6 +47,9 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
     var autofillPass: String = ""
     /// The hostname from confCons.xml. Credentials go to this host and nowhere else.
     var expectedHost: String = ""
+    /// The certificate turned down for the page being opened. WebKit tries once more by itself, and
+    /// the same question came back as soon as it was answered.
+    private var refusedFingerprint: String?
 
     private func isExpected(_ host: String) -> Bool {
         !expectedHost.isEmpty && host.caseInsensitiveCompare(expectedHost) == .orderedSame
@@ -78,11 +81,16 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
                 completionHandler(.useCredential, URLCredential(trust: trust))
                 return
             }
-            askAboutCertificate(host: space.host, fingerprint: fingerprint) { accepted in
+            if refusedFingerprint == fingerprint {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
+            askAboutCertificate(host: space.host, fingerprint: fingerprint) { [weak self] accepted in
                 if accepted {
                     TrustedCertificates.trust(host: space.host, fingerprint: fingerprint)
                     completionHandler(.useCredential, URLCredential(trust: trust))
                 } else {
+                    self?.refusedFingerprint = fingerprint
                     completionHandler(.cancelAuthenticationChallenge, nil)
                 }
             }
@@ -112,13 +120,18 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
         alert.alertStyle = .critical
         alert.messageText = String(format: t("Cert.Title"), host)
         alert.informativeText = String(format: t("Cert.Body"), fingerprint)
-        alert.addButton(withTitle: t("Delete.Cancel"))          // first = default = safe
+        alert.addButton(withTitle: t("Delete.Cancel"))
         alert.addButton(withTitle: t("Cert.Trust"))
+        alert.cancelWithFirstButton()
         if let window {
             alert.beginSheetModal(for: window) { decision($0 == .alertSecondButtonReturn) }
         } else {
             decision(alert.runModal() == .alertSecondButtonReturn)
         }
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        refusedFingerprint = nil
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
