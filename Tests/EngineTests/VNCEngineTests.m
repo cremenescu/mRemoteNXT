@@ -835,6 +835,51 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     [self expectAskedVerified:NO passwordSent:YES];
 }
 
+/// The first MS-Logon, which a server that speaks RFB 3.3 can name by itself. Its key used to be
+/// made from the time of day, which is no secret: whoever saw the logon could make it again and
+/// read the account.
+- (void)testOldMSLogonDoesNotMakeItsKeyFromTheTime {
+    const uint64_t gen = 5, mod = 0xFFFFFFFFFFFFFFC5ull, secret = 0x0123456789ABCDEFull;
+    __block uint64_t clientPublic = 0;
+    __block NSString *user, *password;
+    [self serve:^(FakeVNC *s) {
+        char version[13];
+        uint32_t type = htonl(0xFFFFFFFA);
+        uint8_t numbers[24], pub[8], name[256], pass[64], key[8];
+        if (!fakevnc_version(s, "RFB 003.003\n", version) || !fakevnc_send(s, &type, 4)) return;
+        put_be64(numbers, gen);
+        put_be64(numbers + 8, mod);
+        put_be64(numbers + 16, powmod64(gen, secret, mod));
+        if (!fakevnc_send(s, numbers, sizeof numbers) || !fakevnc_recv(s, pub, 8) ||
+            !fakevnc_recv(s, name, sizeof name) || !fakevnc_recv(s, pass, sizeof pass))
+            return;
+        clientPublic = get_be64(pub);
+        put_be64(key, powmod64(clientPublic, secret, mod));
+        NSData *n = mslogon_decrypt(key, name, sizeof name), *p = mslogon_decrypt(key, pass, sizeof pass);
+        user = n ? c_field(n.bytes, n.length) : nil;
+        password = p ? c_field(p.bytes, p.length) : nil;
+        if (fakevnc_security_result(s, true, NULL) && fakevnc_init(s, 32, 32, "Old Windows", NULL))
+            fakevnc_wait_for_close(s, 30);
+    }];
+    const time_t before = time(NULL);
+    [self connect:^(VNCCoreConfig *cfg) {
+        cfg->auth = VNCCORE_AUTH_WINDOWS;
+        cfg->username = "tester";
+        cfg->password = "pa55word";
+    }];
+    XCTAssertTrue([self waitForConnected]);
+    const time_t after = time(NULL);
+    [self closeCleanly];
+    XCTAssertTrue(fakevnc_wait(_server, 10));
+    XCTAssertEqualObjects(user, @"tester");
+    XCTAssertEqualObjects(password, @"pa55word");
+    for (time_t t = before; t <= after; t++) {
+        srand((unsigned)t);
+        const uint64_t high = (uint64_t)rand() << 32, guess = high | (uint64_t)rand();
+        XCTAssertNotEqual(powmod64(gen, guess, mod), clientPublic, @"the key is the one of %ld", (long)t);
+    }
+}
+
 /// A modulus of 0 or 1 makes the exchange meaningless (0 would divide by zero): the client
 /// stops there, before the account goes out.
 - (void)testMSLogonIIRefusesAModulusBelowTwo {

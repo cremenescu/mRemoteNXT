@@ -10,7 +10,8 @@
  *   the commit it comes from: in ultra.c, tight.c, trle.c, zrle.c and, for the clipboard,
  *   rfbclient.c, all in src/libvncclient, with a constant in include/rfb/rfbclient.h.
  * - rfbclient.c works out the MS-Logon II Diffie-Hellman with 64-bit integers, since OpenSSL 3
- *   refuses a modulus that small.
+ *   refuses a modulus that small, and makes the key of the first MS-Logon from secure random
+ *   numbers.
  * - tls_openssl.c checks a server reached by IP address against the IP addresses in its
  *   certificate.
  */
