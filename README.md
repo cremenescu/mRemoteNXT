@@ -22,20 +22,25 @@ and the tabs+panels layout.
 > features are missing and exotic configurations can hit bugs. See
 > [Coming from mRemoteNG](docs/Coming-from-mRemoteNG.md).
 >
-> **1.0 is on its way**: 0.11.0-beta, then a release candidate in early
-> January. The plan, the timeline and how to help are in
+> **1.0 is on its way**: 0.99.0-beta, then a release candidate. The plan,
+> the timeline and how to help are in
 > [The road to mRemoteNXT 1.0](https://github.com/cremenescu/mRemoteNXT/discussions/56).
+>
+> **What 1.0 promises**: from then on, an update never costs you your data.
+> mRemoteNXT reads and writes `confCons.xml` without losing anything, and your
+> connections and settings carry over every update with no steps by hand. A
+> change that breaks this would be 2.0.
 
 ## Screenshots
 
-![Main view — connection tree with an SSH tab open](examples/screenshots/screenshot-hero.png)
+![Main window: the connection tree on the left, an SSH session in a tab](examples/screenshots/screenshot-hero.png)
 
 <details>
 <summary>More screenshots</summary>
 
 ![Empty workspace placeholder when no connection is open](examples/screenshots/screenshot-main.png)
 
-![Settings — Appearance pane (UI font size, terminal theme, row height, toggles)](examples/screenshots/screenshot-settings.png)
+![Settings, the Appearance page: font size, row height, tab previews, the menu bar in full screen](examples/screenshots/screenshot-settings.png)
 
 </details>
 
@@ -156,6 +161,13 @@ Razvan Cremenescu — <https://github.com/cremenescu>
 
 Thanks to everyone who has contributed to mRemoteNXT:
 
+- [@mazycz](https://github.com/mazycz) — Czech localization, checking the
+  certificates of RDP servers, reconnecting a tab when its server is back,
+  Quick Connect, switching to a connection's open tab, what each Command key
+  does in RDP, RDP function and navigation keys sent by position, connection
+  icons drawn sharp at every size, and fixes for several `.rdp` files opened
+  in a row, the reason shown when a server restarts, and Option+arrow in the
+  terminal.
 - [@LeMarchini](https://github.com/LeMarchini) — Brazilian Portuguese localization.
 - [@emircankavas](https://github.com/emircankavas) — Turkish localization, and
   the two keyboard reports behind 0.8.6 and 0.8.9 that fixed Option/AltGr

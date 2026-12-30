@@ -21,9 +21,14 @@ cu tab-uri si paneluri.
 > features lipsa si bug-uri care apar pe configuri exotice. Vezi
 > [Coming from mRemoteNG](docs/Coming-from-mRemoteNG.md) (in engleza).
 >
-> **Urmeaza 1.0**: 0.11.0-beta, apoi un release candidate la inceputul lui
-> ianuarie. Planul, calendarul si cum poti ajuta sunt in
+> **Urmeaza 1.0**: 0.99.0-beta, apoi un release candidate. Planul, calendarul
+> si cum poti ajuta sunt in
 > [The road to mRemoteNXT 1.0](https://github.com/cremenescu/mRemoteNXT/discussions/56) (in engleza).
+>
+> **Ce promite 1.0**: de atunci incolo, un update nu te costa niciodata datele.
+> mRemoteNXT citeste si scrie `confCons.xml` fara sa piarda nimic, iar
+> conexiunile si setarile trec prin orice update fara sa faci ceva de mana. O
+> schimbare care ar strica asta ar fi 2.0.
 
 ## Descarcari
 
@@ -50,7 +55,7 @@ cu tab-uri si paneluri.
 
 ![Spatiul de lucru gol, cand nu e nicio conexiune deschisa](examples/screenshots/screenshot-main.png)
 
-![Settings, panoul Appearance](examples/screenshots/screenshot-settings.png)
+![Settings, pagina Appearance](examples/screenshots/screenshot-settings.png)
 
 </details>
 
@@ -149,6 +154,13 @@ Razvan Cremenescu — <https://github.com/cremenescu>
 
 Multumiri tuturor celor care au contribuit la mRemoteNXT:
 
+- [@mazycz](https://github.com/mazycz) — localizare in ceha, verificarea
+  certificatelor serverelor RDP, reconectarea unui tab cand serverul lui
+  revine, Quick Connect, trecerea la tabul deja deschis al unei conexiuni, ce
+  face fiecare tasta Command in RDP, tastele de functii si de navigare trimise
+  dupa pozitie in RDP, iconitele conexiunilor clare la orice marime, si
+  reparatii pentru mai multe fisiere `.rdp` deschise la rand, motivul aratat
+  cand reporneste un server si Option+sageata in terminal.
 - [@LeMarchini](https://github.com/LeMarchini) — localizare portugheza braziliana.
 - [@emircankavas](https://github.com/emircankavas) — localizare turceasca, si
   cele doua raportari de tastatura din spatele lui 0.8.6 si 0.8.9, care au

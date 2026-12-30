@@ -20,6 +20,8 @@ mRemoteNXT updates itself through Sparkle. It checks once a day on its own, and 
 
 The first time a new version runs, it opens its release notes (**What's new**). That can be turned off in [Settings](Settings.md).
 
+From 1.0 on, an update never costs you your data. mRemoteNXT reads and writes `confCons.xml` without losing anything, and your connections and settings carry over every update with no steps by hand. A change that breaks this would be 2.0.
+
 ## From source
 
 See [BUILD.md](../BUILD.md). You need Xcode, Homebrew, `freerdp` and `xcodegen`.
