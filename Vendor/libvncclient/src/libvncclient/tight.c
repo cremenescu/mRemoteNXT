@@ -407,8 +407,10 @@ InitFilterCopyBPP (rfbClient* client, int rw, int rh)
 static void
 FilterCopyBPP (rfbClient* client, int srcx, int srcy, int numRows)
 {
+  /* mRemoteNXT: from pull request 789 at LibVNCServer, here and in the three filters below: in
+     int, the place in a very large desktop came out before the start of the picture. */
   CARDBPP *dst =
-    (CARDBPP *)&client->frameBuffer[(srcy * client->width + srcx) * BPP / 8];
+    (CARDBPP *)&client->frameBuffer[((size_t)srcy * client->width + srcx) * (BPP / 8)];
   int y;
 
 #if BPP == 32
@@ -452,8 +454,9 @@ InitFilterGradientBPP (rfbClient* client, int rw, int rh)
 static void
 FilterGradient24 (rfbClient* client, int srcx, int srcy, int numRows)
 {
+  /* mRemoteNXT: size_t, as in FilterCopyBPP. */
   CARDBPP *dst =
-    (CARDBPP *)&client->frameBuffer[(srcy * client->width + srcx) * BPP / 8];
+    (CARDBPP *)&client->frameBuffer[((size_t)srcy * client->width + srcx) * (BPP / 8)];
   int x, y, c;
   uint8_t thisRow[TIGHT_GRADIENT_MAX_WIDTH*3];
   uint8_t pix[3];
@@ -493,8 +496,9 @@ FilterGradient24 (rfbClient* client, int srcx, int srcy, int numRows)
 static void
 FilterGradientBPP (rfbClient* client, int srcx, int srcy, int numRows)
 {
+  /* mRemoteNXT: size_t, as in FilterCopyBPP. */
   CARDBPP *dst =
-    (CARDBPP *)&client->frameBuffer[(srcy * client->width + srcx) * BPP / 8];
+    (CARDBPP *)&client->frameBuffer[((size_t)srcy * client->width + srcx) * (BPP / 8)];
   int x, y, c;
   CARDBPP *src = (CARDBPP *)client->buffer;
   uint16_t *thatRow = (uint16_t *)client->tightPrevRow;
@@ -588,8 +592,9 @@ static void
 FilterPaletteBPP (rfbClient* client, int srcx, int srcy, int numRows)
 {
   int x, y, b, w;
+  /* mRemoteNXT: size_t, as in FilterCopyBPP. */
   CARDBPP *dst =
-    (CARDBPP *)&client->frameBuffer[(srcy * client->width + srcx) * BPP / 8];
+    (CARDBPP *)&client->frameBuffer[((size_t)srcy * client->width + srcx) * (BPP / 8)];
   uint8_t *src = (uint8_t *)client->buffer;
   CARDBPP *palette = (CARDBPP *)client->tightPalette;
 

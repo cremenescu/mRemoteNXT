@@ -1845,6 +1845,39 @@ static uint32_t bgr233_round_trip(uint32_t rgb) {
     } as:rgb width:W height:H];
 }
 
+/// Nothing is wrong in these: the desktop is so large that the place of its last row, counted in
+/// bits, does not fit in 32 of them, and each of Tight's filters drew before the picture.
+- (void)testTightDrawsTheLastRowOfAVeryLargeDesktop {
+    enum { W = 16384, H = 4097 };     // the last row starts at pixel 2^26
+    static const uint32_t colours[3] = { 0x204060, 0x336699, 0xA0B0C0 };
+    [self serve:^(FakeVNC *s) {
+        if (!open_session(s, "RFB 003.008\n", W, H, "Large", NULL, NULL, NULL)) return;
+        // Two pixels each, too few to come compressed or with a length before them.
+        NSMutableData *left = [solid(colours[2], 1, true) mutableCopy];     // the gradient filter's: a
+        left.length = 6;                                                    // colour, then no difference
+        if (begin_rect(s, 0, H - 1, 2, 1, TIGHT) && send_u8(s, 0x00) && send_data(s, solid(colours[0], 2, true)) &&
+            begin_rect(s, 2, H - 1, 2, 1, TIGHT) && send_u8(s, 0x40) && send_u8(s, 1) && send_u8(s, 1) &&
+            send_data(s, solid(0, 1, true)) && send_data(s, solid(colours[1], 1, true)) && send_u8(s, 0xC0) &&
+            begin_rect(s, W - 2, H - 1, 2, 1, TIGHT) && send_u8(s, 0x40) && send_u8(s, 2) && send_data(s, left))
+            fakevnc_wait_for_close(s, 30);
+    }];
+    [self connect:nil];
+    XCTAssertTrue([self waitForConnected]);
+    BOOL (^lastRow)(VNCEvents *) = ^BOOL(VNCEvents *e) {
+        static const int at[6] = { 0, 1, 2, 3, W - 2, W - 1 };
+        if (e->imageWidth != W || e->imageHeight != H) return NO;
+        const uint8_t *row = (const uint8_t *)e->image.bytes + (size_t)(H - 1) * (size_t)e->imageStride;
+        for (int i = 0; i < 6; i++) {
+            uint32_t px;
+            memcpy(&px, row + (size_t)at[i] * 4, sizeof px);
+            if ((px & 0xFFFFFF) != colours[i / 2]) return NO;
+        }
+        return YES;
+    };
+    XCTAssertTrue([self waitUntil:lastRow seconds:20], @"the last row was drawn somewhere else");
+    [self closeCleanly];
+}
+
 /// GHSA-rf6f-xrv2-9p7h: the length of a run goes on for as long as its bytes are 255, and the
 /// place it was read into moved on with every run.
 - (void)testTRLERunThatDoesNotEndIsRefused {
