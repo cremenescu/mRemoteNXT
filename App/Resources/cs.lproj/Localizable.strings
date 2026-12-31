@@ -70,6 +70,7 @@
 "Settings.UIFontSize" = "Velikost písma rozhraní: %d";
 "Settings.TerminalFontSize" = "Velikost písma terminálu: %d";
 "Settings.TerminalTheme" = "Motiv terminálu";
+"Settings.TerminalThemeDefault" = "Výchozí";
 "Settings.Scrollback" = "Historie terminálu";
 "Settings.ScrollbackLines" = "%@ řádků";
 "Settings.ScrollbackNote" = "Kolik historie si terminál pamatuje. Platí i pro otevřené karty; více řádků znamená více paměti.";
@@ -171,6 +172,7 @@
 "Settings.SharedFolderClear" = "Vymazat";
 "Settings.SharedFolderNote" = "V relaci se objeví jako jednotka pod \\\\tsclient, čitelná i zapisovatelná z obou stran. Dokud je prázdná, nic se nesdílí. Platí pro relace otevřené potom.";
 "Settings.LanguagePicker" = "Jazyk rozhraní";
+"Settings.LanguageMenusNote" = "Standardní nabídky macOS se změní při příštím spuštění mRemoteNXT.";
 "Settings.ToolsMacros" = "Dostupná makra: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Název";
 "Settings.ToolCommandPlaceholder" = "Příkaz (např. ping -c 5 %Host%)";
@@ -240,6 +242,10 @@
 "Editor.JumpHostNone" = "Připojuje se přímo k hostiteli výše.";
 "Editor.JumpHostMissing" = "Vybraný skokový server už v tomto souboru není, takže se připojuje přímo.";
 "Editor.JumpHostChain" = "Trasa: %@";
+"Editor.JumpHost.Search" = "Hledat podle názvu, adresy nebo složky";
+"Editor.JumpHost.Used" = "Použitá jako skokové servery";
+"Editor.JumpHost.All" = "Všechna připojení SSH";
+"Editor.JumpHost.NotFound" = "Výrazu „%@“ neodpovídá žádné připojení SSH.";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Sdílet složku (přesměrování disku)";
 "Editor.Field.RedirectSound" = "Zvuk";
@@ -292,6 +298,9 @@
 "Delete.Connection" = "Připojení se smaže.";
 "Delete.Confirm" = "Smazat";
 "Delete.Cancel" = "Zrušit";
+"Sort.Title" = "Seřadit celý seznam podle abecedy?";
+"Sort.Message" = "V každé složce se připojení a složky seřadí společně podle názvů. Tuto akci nelze vrátit zpět.";
+"Sort.Confirm" = "Seřadit";
 "Quit.Title" = "Ukončit mRemoteNXT?";
 "Quit.BodySessions" = "Otevřená připojení (%d) se odpojí.";
 "Quit.BodyUnsaved" = "Konfigurace má neuložené změny.";
@@ -416,6 +425,13 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.VNCDiagnosticLoggingNote" = "Zapisuje do ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
 "Settings.VNCLogHideServers" = "Skrýt v logu názvy a adresy serverů (VNC)";
 "Settings.VNCLogHideServersNote" = "Místo nich je v logu <server 1> nebo <private IPv4 1>, se stejným číslem pro stejný server až do ukončení aplikace. Když je volba vypnutá, může název, který si server sám dává, přenést do logu účet, pod kterým běží. Hesla se do logu nedostanou v žádném případě.";
+"Settings.VNCServersRemembered" = "Zapamatované servery: %d";
+"Settings.VNCServersNote" = "Server, který nepředkládá certifikát, dostane uživatelské jméno a heslo, až když s tím budete souhlasit, jednou pro každý server; na zapomenutý server budete dotázáni znovu. V seznamu jsou i servery, které certifikát předložily: pokud ho některý přestane předkládat, budete upozorněni.";
+"Settings.VNCServersTitle" = "Zapamatované servery VNC";
+"Settings.VNCServersEmpty" = "Žádné zapamatované servery";
+"Settings.VNCServersForget" = "Zapomenout vybrané servery";
+"Settings.VNCServerAccepted" = "Nepředkládá certifikát · přijat %@";
+"Settings.VNCServerVerified" = "Předkládá certifikát, kterému tento Mac důvěřuje · od %@";
 "Editor.Gateway" = "Brána vzdálené plochy";
 "Editor.Field.GatewayUsage" = "Použití";
 "Editor.Gateway.Never" = "Nikdy";
@@ -468,6 +484,8 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Menu.ShowTabBars" = "Zobrazit lišty karet";
 "Menu.NextTab" = "Další karta";
 "Menu.PreviousTab" = "Předchozí karta";
+"Menu.CustomizeToolbar" = "Upravit panel nástrojů…";
+"Menu.SortAlphabetically" = "Seřadit podle abecedy…";
 "Settings.LeftCommand" = "Levá klávesa Command (RDP a VNC)";
 "Settings.RightCommand" = "Pravá klávesa Command (RDP a VNC)";
 "Settings.CommandKey.Mac" = "Mac";
@@ -551,6 +569,11 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "VNC.Reason.LogonFailed" = "Přihlášení selhalo: heslo, nebo uživatelské jméno a heslo nebyly přijaty.";
 "VNC.Reason.ConnectionLost" = "Spojení se serverem bylo ztraceno.";
 "VNC.Reason.ProxyUnsupported" = "Toto připojení vede přes proxy nastavenou v mRemoteNG. mRemoteNXT zatím proxy pro VNC nepodporuje a bez ní se nepřipojí.";
+"VNC.Trust.NewTitle" = "Odeslat heslo počítači %@ (%@)?";
+"VNC.Trust.NewBody" = "Tento Mac nemůže ověřit totožnost tohoto počítače, který žádá o uživatelské jméno a heslo, aniž by předložil certifikát. U VNC je to obvyklé, na Macích se Sdílením obrazovky i na počítačích s Windows a UltraVNC. Jiný počítač, který by odpověděl místo něj, by získal uživatelské jméno a heslo tohoto připojení, takže pokračujte jen v síti, které důvěřujete.";
+"VNC.Trust.ChangedTitle" = "%@ (%@) UŽ NEPŘEDKLÁDÁ CERTIFIKÁT";
+"VNC.Trust.ChangedBody" = "Při předchozích připojeních tento počítač prokázal svou totožnost certifikátem, kterému tento Mac důvěřuje. Teď žádá o heslo bez certifikátu. Stává se to po změně jeho nastavení VNC, ale přesně takhle vypadá i odposlech spojení s cílem přečíst vaše heslo. Nepokračujte, pokud nevíte, proč se to změnilo.";
+"VNC.Trust.ConnectAnyway" = "Přesto připojit";
 "Context.VNCScale" = "Přizpůsobit velikosti";
 "Context.VNCViewOnly" = "Jen sledovat";
 "Context.ConnectionInfo" = "Informace o připojení…";
@@ -661,6 +684,10 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Cert.ConnectOnce" = "Připojit jednou";
 "Cert.TrustNew" = "Důvěřovat novému certifikátu";
 "Cert.Cancel" = "Zrušit";
+"RDP.NoTLS.NewTitle" = "Připojit se k %@ (%@) bez TLS?";
+"RDP.NoTLS.NewBody" = "Tento počítač nabízí jen staré šifrování RDP bez certifikátu, takže tento Mac nemůže ověřit jeho totožnost. Je to obvyklé u starých verzí Windows, například Windows Server 2003, a u serveru xrdp bez certifikátu. Kdo se dostane mezi tento Mac a počítač, může přečíst heslo i všechno, co v relaci vidíte a píšete, takže pokračujte jen v síti, které důvěřujete.";
+"RDP.NoTLS.ChangedTitle" = "%@ (%@) UŽ NEPOUŽÍVÁ TLS";
+"RDP.NoTLS.ChangedBody" = "Při předchozích připojeních tento počítač předložil certifikát. Teď nabízí jen staré šifrování RDP bez certifikátu. Stává se to po změně jeho nastavení Vzdálené plochy, ale přesně takhle vypadá i odposlech spojení s cílem přečíst vaše heslo. Nepokračujte, pokud nevíte, proč se to změnilo.";
 "Settings.CertPolicy" = "Certifikáty RDP";
 "Settings.CertPolicy.Ask" = "Zeptat se, když nejsou důvěryhodné (doporučeno)";
 "Settings.CertPolicy.Strict" = "Odmítnout, když nejsou důvěryhodné";
@@ -677,6 +704,9 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Vydán pro %@ · platný do %@ · přijat %@";
 "Settings.CertOlder" = "Přijat dříve, než se začaly ukládat podrobnosti";
+"Settings.RDPServersNote" = "Server bez TLS nepředkládá certifikát, takže volba výše platí i pro něj. Když se aplikace zeptá, souhlasíte jednou pro každý server; na zapomenutý server budete dotázáni znovu. V seznamu jsou i servery, jejichž certifikátu tento Mac důvěřuje: pokud některý přestane používat TLS, budete upozorněni.";
+"Settings.RDPServersTitle" = "Zapamatované servery RDP";
+"Settings.RDPServerAccepted" = "Nepoužívá TLS · přijat %@";
 "Settings.RDPNewerGraphics" = "Povolit novější grafické režimy, 10 až 10.7 (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Vypnuto: server použije grafický režim 8 nebo 8.1. Zapnuto: může zvolit i některý z novějších, které přinášejí H.264 v plných barvách (AVC444). Pokud se obraz relace rozpadá, zkuste opačné nastavení. Platí pro relace otevřené po změně.";
 "Settings.RDPLogHideServers" = "Skrýt v logu názvy a adresy serverů (RDP)";

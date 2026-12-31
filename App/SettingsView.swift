@@ -381,7 +381,7 @@ struct SettingsView: View {
         Section {
             slider(t("Settings.TerminalFontSize"), $prefs.terminalFontSize, 8...28)
             Picker(t("Settings.TerminalTheme"), selection: $prefs.terminalTheme) {
-                ForEach(TerminalThemes.names, id: \.self) { Text($0).tag($0) }
+                ForEach(TerminalThemes.names, id: \.self) { Text(TerminalThemes.title(of: $0)).tag($0) }
             }
             Picker(t("Settings.CursorBlink"), selection: $prefs.cursorBlinkSpeed) {
                 ForEach(CursorBlinkSpeed.allCases) { s in
@@ -565,10 +565,11 @@ struct SettingsView: View {
     /// The external tools: a name and a command line each, the macros said above them.
     @ViewBuilder private var toolsPage: some View {
         Section {
-            ForEach($prefs.externalTools) { $tool in
+            ForEach(prefs.externalTools) { tool in
+                let edited = binding(to: tool)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        TextField(t("Settings.ToolNamePlaceholder"), text: $tool.name,
+                        TextField(t("Settings.ToolNamePlaceholder"), text: edited.name,
                                   prompt: Text(t("Settings.ToolNamePlaceholder")))
                         Button(role: .destructive) {
                             prefs.externalTools.removeAll { $0.id == tool.id }
@@ -577,7 +578,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.borderless)
                     }
-                    TextField(t("Settings.ToolCommandPlaceholder"), text: $tool.commandLine,
+                    TextField(t("Settings.ToolCommandPlaceholder"), text: onOneLine(edited.commandLine),
                               prompt: Text(t("Settings.ToolCommandPlaceholder")))
                         .font(.system(.callout, design: .monospaced))
                 }
@@ -600,6 +601,31 @@ struct SettingsView: View {
                 Label(t("Settings.ToolAdd"), systemImage: "plus")
             }
         }
+    }
+
+    /// The tool with this id, wherever it stands. A binding out of `ForEach($…)` goes by the place in
+    /// the list, and the field that has the keyboard reads its text once more after its tool is deleted:
+    /// with the last tool that place is gone, and the app with it.
+    private func binding(to tool: ExternalTool) -> Binding<ExternalTool> {
+        Binding {
+            prefs.externalTools.first { $0.id == tool.id } ?? tool
+        } set: { changed in
+            guard let at = prefs.externalTools.firstIndex(where: { $0.id == tool.id }) else { return }
+            prefs.externalTools[at] = changed
+        }
+    }
+
+    /// A log that got into a command by mistake, before `TextEditing` refused it, shown on one line:
+    /// what a field is slow at is the number of lines, and with thousands of them this page did not
+    /// open. A field writes its text back as soon as it has the keyboard; the command stays as it is
+    /// until somebody changes it.
+    private func onOneLine(_ command: Binding<String>) -> Binding<String> {
+        func shown() -> String {
+            let whole = command.wrappedValue
+            guard whole.utf16.count > TextEditing.longest else { return whole }
+            return whole.components(separatedBy: .newlines).joined(separator: " ")
+        }
+        return Binding(get: shown) { if $0 != shown() { command.wrappedValue = $0 } }
     }
 
     // MARK: - Rows

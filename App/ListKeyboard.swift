@@ -11,6 +11,7 @@ import SwiftUI
 /// The session asks for it every time it is drawn, which is how it gets it back after a search,
 /// a sheet or a closed tab. It is refused while a text field is typed in, and while the list has
 /// the keyboard: from a click in the list until a tab is picked or a session is clicked.
+/// A tab that is no longer in front gives it up.
 @MainActor
 enum WindowKeyboard {
     /// The list is the table on the first side of the split view.
@@ -27,6 +28,17 @@ enum WindowKeyboard {
             guard let window = view.window, window.firstResponder !== view,
                   !(window.firstResponder is NSText), !isInList(of: window) else { return }
             window.makeFirstResponder(view)
+        }
+    }
+
+    /// For a tab behind another one, whenever it is drawn. Not every tab has a view that takes
+    /// the keyboard: one still reading its logon has none, nor has one that could not be opened.
+    /// Behind such a tab the session went on hearing what was typed, passwords included.
+    static func takeBack(from tab: NSView) {
+        DispatchQueue.main.async {
+            guard let window = tab.window, let holder = window.firstResponder as? NSView,
+                  holder.isDescendant(of: tab) else { return }
+            window.makeFirstResponder(nil)
         }
     }
 

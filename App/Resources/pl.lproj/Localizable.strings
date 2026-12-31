@@ -70,6 +70,7 @@
 "Settings.UIFontSize" = "Rozmiar czcionki interfejsu: %d";
 "Settings.TerminalFontSize" = "Rozmiar czcionki terminala: %d";
 "Settings.TerminalTheme" = "Motyw terminala";
+"Settings.TerminalThemeDefault" = "Domyślny";
 "Settings.Scrollback" = "Bufor przewijania";
 "Settings.ScrollbackLines" = "%@ wierszy";
 "Settings.ScrollbackNote" = "Ile historii przechowuje terminal. Dotyczy też otwartych kart; więcej wierszy to więcej pamięci.";
@@ -171,6 +172,7 @@
 "Settings.SharedFolderClear" = "Wyczyść";
 "Settings.SharedFolderNote" = "Pojawia się w sesji jako dysk w \\\\tsclient, z odczytem i zapisem po obu stronach. Dopóki pole jest puste, nic nie jest udostępniane. Dotyczy sesji otwartych później.";
 "Settings.LanguagePicker" = "Język interfejsu";
+"Settings.LanguageMenusNote" = "Standardowe menu macOS zmienią się przy następnym uruchomieniu mRemoteNXT.";
 "Settings.ToolsMacros" = "Dostępne makra: %Host% %Username% %Port% %Password% %Domain% %Name%";
 "Settings.ToolNamePlaceholder" = "Nazwa";
 "Settings.ToolCommandPlaceholder" = "Polecenie (np. ping -c 5 %Host%)";
@@ -240,6 +242,10 @@
 "Editor.JumpHostNone" = "Łączy się bezpośrednio z hostem powyżej.";
 "Editor.JumpHostMissing" = "Wybranego hosta pośredniczącego nie ma już w tym pliku, więc połączenie jest bezpośrednie.";
 "Editor.JumpHostChain" = "Trasa: %@";
+"Editor.JumpHost.Search" = "Szukaj według nazwy, adresu lub folderu";
+"Editor.JumpHost.Used" = "Używane jako hosty pośredniczące";
+"Editor.JumpHost.All" = "Wszystkie połączenia SSH";
+"Editor.JumpHost.NotFound" = "Żadne połączenie SSH nie pasuje do „%@”.";
 "Editor.Field.Panel" = "Panel";
 "Editor.Field.RedirectDiskDrives" = "Udostępnij folder (przekierowanie dysku)";
 "Editor.Field.RedirectSound" = "Dźwięk";
@@ -292,6 +298,9 @@
 "Delete.Connection" = "Połączenie zostanie usunięte.";
 "Delete.Confirm" = "Usuń";
 "Delete.Cancel" = "Anuluj";
+"Sort.Title" = "Posortować całą listę alfabetycznie?";
+"Sort.Message" = "W każdym folderze połączenia i foldery zostaną ułożone razem w kolejności nazw. Tego nie można cofnąć.";
+"Sort.Confirm" = "Sortuj";
 "Quit.Title" = "Zamknąć mRemoteNXT?";
 "Quit.BodySessions" = "Nadal otwarte połączenia: %d. Zostaną rozłączone.";
 "Quit.BodyUnsaved" = "Konfiguracja ma niezapisane zmiany.";
@@ -416,6 +425,13 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "Settings.VNCDiagnosticLoggingNote" = "Zapisuje do ~/Library/Logs/mRemoteNXT/mRemoteNXT-VNC.log";
 "Settings.VNCLogHideServers" = "Ukrywaj nazwy i adresy serwerów w dzienniku (VNC)";
 "Settings.VNCLogHideServersNote" = "W dzienniku w ich miejscu jest <server 1> lub <private IPv4 1>, z tym samym numerem dla tego samego serwera aż do zamknięcia aplikacji. Gdy to jest wyłączone, nazwa, którą serwer sam sobie nadaje, może wprowadzić do dziennika konto, na którym działa. Hasła są pomijane w obu przypadkach.";
+"Settings.VNCServersRemembered" = "Zapamiętane serwery: %d";
+"Settings.VNCServersNote" = "Serwer, który nie przedstawia certyfikatu, otrzymuje nazwę użytkownika i hasło dopiero po wyrażeniu zgody, raz dla każdego serwera; o zapomniany serwer zapytamy ponownie. Na liście są też serwery, które przedstawiły certyfikat: jeśli któryś przestanie go przedstawiać, pojawi się ostrzeżenie.";
+"Settings.VNCServersTitle" = "Zapamiętane serwery VNC";
+"Settings.VNCServersEmpty" = "Brak zapamiętanych serwerów";
+"Settings.VNCServersForget" = "Zapomnij zaznaczone serwery";
+"Settings.VNCServerAccepted" = "Nie przedstawia certyfikatu · zaakceptowany %@";
+"Settings.VNCServerVerified" = "Przedstawia certyfikat, któremu ten Mac ufa · od %@";
 "Editor.Gateway" = "Brama usług pulpitu zdalnego";
 "Editor.Field.GatewayUsage" = "Użycie";
 "Editor.Gateway.Never" = "Nigdy";
@@ -468,6 +484,8 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "Menu.ShowTabBars" = "Pokaż paski kart";
 "Menu.NextTab" = "Pokaż następną kartę";
 "Menu.PreviousTab" = "Pokaż poprzednią kartę";
+"Menu.CustomizeToolbar" = "Dostosuj pasek narzędzi…";
+"Menu.SortAlphabetically" = "Sortuj alfabetycznie…";
 "Settings.LeftCommand" = "Lewy klawisz Command (RDP i VNC)";
 "Settings.RightCommand" = "Prawy klawisz Command (RDP i VNC)";
 "Settings.CommandKey.Mac" = "Mac";
@@ -551,6 +569,11 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "VNC.Reason.LogonFailed" = "Logowanie nie powiodło się: hasło albo nazwa użytkownika i hasło nie zostały przyjęte.";
 "VNC.Reason.ConnectionLost" = "Połączenie z serwerem zostało utracone.";
 "VNC.Reason.ProxyUnsupported" = "To połączenie prowadzi przez serwer proxy ustawiony w mRemoteNG. mRemoteNXT nie obsługuje jeszcze proxy dla VNC i nie łączy się z jego pominięciem.";
+"VNC.Trust.NewTitle" = "Wysłać hasło do %@ (%@)?";
+"VNC.Trust.NewBody" = "Ten Mac nie może sprawdzić tożsamości tego komputera, który prosi o nazwę użytkownika i hasło, nie przedstawiając certyfikatu. To normalne w przypadku VNC: na Macach z Udostępnianiem ekranu i na komputerach Windows z UltraVNC. Inny komputer, który odpowiedziałby w jego miejsce, otrzymałby nazwę użytkownika i hasło tego połączenia, więc kontynuuj tylko w sieci, której ufasz.";
+"VNC.Trust.ChangedTitle" = "%@ (%@) NIE PRZEDSTAWIA JUŻ CERTYFIKATU";
+"VNC.Trust.ChangedBody" = "Przy poprzednich połączeniach ten komputer potwierdził swoją tożsamość certyfikatem, któremu ten Mac ufa. Teraz prosi o hasło bez certyfikatu. Dzieje się tak po zmianie jego ustawień VNC, ale dokładnie tak samo wyglądałoby przechwycenie połączenia przez kogoś, kto chce odczytać hasło. Nie kontynuuj, jeśli nie wiesz, dlaczego się to zmieniło.";
+"VNC.Trust.ConnectAnyway" = "Połącz mimo to";
 "Context.VNCScale" = "Dopasuj do okna";
 "Context.VNCViewOnly" = "Tylko podgląd";
 "Context.ConnectionInfo" = "Informacje o połączeniu…";
@@ -661,6 +684,10 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "Cert.ConnectOnce" = "Połącz jednorazowo";
 "Cert.TrustNew" = "Zaufaj nowemu certyfikatowi";
 "Cert.Cancel" = "Anuluj";
+"RDP.NoTLS.NewTitle" = "Połączyć z %@ (%@) bez TLS?";
+"RDP.NoTLS.NewBody" = "Ten komputer oferuje tylko stare szyfrowanie RDP, bez certyfikatu, więc ten Mac nie może sprawdzić jego tożsamości. To normalne w starych wersjach Windows, takich jak Windows Server 2003, i na serwerze xrdp bez certyfikatu. Ktoś, kto znajdzie się między tym Macem a komputerem, może odczytać hasło oraz wszystko, co widzisz i wpisujesz w sesji, więc kontynuuj tylko w sieci, której ufasz.";
+"RDP.NoTLS.ChangedTitle" = "%@ (%@) NIE UŻYWA JUŻ TLS";
+"RDP.NoTLS.ChangedBody" = "Przy poprzednich połączeniach ten komputer przedstawił certyfikat. Teraz oferuje tylko stare szyfrowanie RDP, bez certyfikatu. Dzieje się tak po zmianie jego ustawień Pulpitu zdalnego, ale dokładnie tak samo wyglądałoby przechwycenie połączenia przez kogoś, kto chce odczytać hasło. Nie kontynuuj, jeśli nie wiesz, dlaczego się to zmieniło.";
 "Settings.CertPolicy" = "Certyfikaty RDP";
 "Settings.CertPolicy.Ask" = "Pytaj, gdy certyfikat nie jest zaufany (zalecane)";
 "Settings.CertPolicy.Strict" = "Odrzucaj, gdy certyfikat nie jest zaufany";
@@ -677,6 +704,9 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "Settings.CertFingerprint" = "SHA-256 %@";
 "Settings.CertIssued" = "Wystawiony dla %@ · ważny do %@ · zaufany %@";
 "Settings.CertOlder" = "Zaufany, zanim zaczęto zapisywać szczegóły";
+"Settings.RDPServersNote" = "Serwer bez TLS nie przedstawia certyfikatu, więc powyższy wybór dotyczy także jego. Gdy aplikacja pyta, zgodę wyraża się raz dla każdego serwera; o zapomniany serwer zapytamy ponownie. Na liście są też serwery, których certyfikatowi ten Mac ufa: jeśli któryś przestanie używać TLS, pojawi się ostrzeżenie.";
+"Settings.RDPServersTitle" = "Zapamiętane serwery RDP";
+"Settings.RDPServerAccepted" = "Nie używa TLS · zaakceptowany %@";
 "Settings.RDPNewerGraphics" = "Zezwalaj na nowsze tryby graficzne, od 10 do 10.7 (RDP)";
 "Settings.RDPNewerGraphicsNote" = "Wyłączone: serwer używa trybu graficznego 8 lub 8.1. Włączone: może też wybrać jeden z nowszych, które dają H.264 w pełnym kolorze (AVC444). Jeśli obraz sesji się rozpada, spróbuj odwrotnego ustawienia. Dotyczy sesji otwartych później.";
 "Settings.RDPLogHideServers" = "Ukrywaj nazwy i adresy serwerów w dzienniku (RDP)";

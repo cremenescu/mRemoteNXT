@@ -70,6 +70,7 @@
 "Settings.UIFontSize" = "UI font size: %d";
 "Settings.TerminalFontSize" = "Terminal font size: %d";
 "Settings.TerminalTheme" = "Terminal theme";
+"Settings.TerminalThemeDefault" = "Default";
 "Settings.Scrollback" = "Terminal scrollback";
 "Settings.ScrollbackLines" = "%@ lines";
 "Settings.ScrollbackNote" = "How much history a terminal keeps. Applies to open tabs too; more lines means more memory.";

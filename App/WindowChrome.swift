@@ -82,12 +82,23 @@ final class QuitGuardDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             WhatsNewWindow.showAfterUpdateIfNeeded()
         }
-        MainActor.assumeIsolated { SettingsFileStore.shared.start() }
+        MainActor.assumeIsolated {
+            SettingsFileStore.shared.start()
+            TextEditing.refuseLongPastes()
+        }
     }
 
     /// The settings file, if one is kept, gets what changed since its last write.
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated { SettingsFileStore.shared.writeIfChanged() }
+        // AppKit leaves with exit(), and there FreeRDP and OpenSSL take their own things down,
+        // the log among them, with the threads of the open sessions still at work: a session
+        // that was reconnecting just then ended the quit in a crash report. What is added last
+        // runs first, once AppKit is done, and nothing of the kind comes after it.
+        atexit {
+            fflush(nil)
+            _exit(0)
+        }
     }
 
     /// Keep the app alive with no windows open, like Finder or Mail: the menu bar stays,
@@ -128,7 +139,7 @@ final class QuitGuardDelegate: NSObject, NSApplicationDelegate {
             return t("Quit.BodyUnsaved")
         }()
         alert.addButton(withTitle: t("Quit.Confirm"))   // first = default
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         if dirty { alert.addButton(withTitle: t("Quit.SaveAndQuit")) }
 
         switch alert.runModal() {

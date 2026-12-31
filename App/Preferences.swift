@@ -23,7 +23,7 @@ final class Preferences: ObservableObject {
     @Published var terminalFontSize: Double = 13 {
         didSet { UserDefaults.standard.set(terminalFontSize, forKey: "terminalFontSize") }
     }
-    @Published var terminalTheme: String = "Implicit" {
+    @Published var terminalTheme: String = TerminalThemes.stock {
         didSet { UserDefaults.standard.set(terminalTheme, forKey: "terminalTheme") }
     }
     /// Scrollback buffer, in lines. SwiftTerm's own default is only 500, which loses the

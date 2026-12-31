@@ -41,8 +41,8 @@ to use one so that the pull request is ready for review. The short version is in
 - **Generated and vendored files left alone.** The Xcode project is generated from
   `project.yml` and stays out of git, apart from `Package.resolved`. If `xcodegen generate`
   changes a tracked file you did not mean to change, such as `App/Info.plist`, leave it out of
-  the commit and say so in the pull request. `Vendor/libvncclient` stays as upstream released
-  it.
+  the commit and say so in the pull request. `Vendor/libvncclient` is upstream's code, with only
+  the changes listed at the top of its `include/rfb/rfbconfig.h`.
 - **Tests that test something.** When the tool writes a test for a fix, undo the fix and check
   that the test fails. A test that passes either way proves nothing.
 - **A license you can vouch for.** mRemoteNXT is GPL-2.0-or-later. Code a tool reproduces from

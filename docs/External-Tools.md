@@ -19,3 +19,5 @@ Right-click a connection and choose the tool under **External tools**. It runs i
 ## External applications
 
 mRemoteNG's external application connections (`IntApp`) name an external tool. In mRemoteNXT they run that tool in a terminal tab, with the connection's host, user, port and password; choose the tool under **Connection › External application**. A graphical program opens in its own window instead of inside the tab.
+
+The tools themselves are not in `confCons.xml`, only the names the connections use. With a file from Windows, add each tool here once, under the name it has there and with a command for the Mac. For connections that open their page with a tool called Chrome, that command is `open -a "Google Chrome" https://%Host%`.

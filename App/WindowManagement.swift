@@ -353,7 +353,7 @@ final class WindowCloseGuard: NSObject, NSWindowDelegate {
             return t("CloseWindow.BodyUnsaved")
         }()
         alert.addButton(withTitle: t("CloseWindow.Confirm"))   // first = default
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         if dirty { alert.addButton(withTitle: t("CloseWindow.SaveAndClose")) }
 
         switch alert.runModal() {

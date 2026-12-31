@@ -146,6 +146,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)endRemoteFileTransfer;
 /// The pasteboard was just written on this session's behalf; don't offer it back to the remote.
 - (void)noteOwnPasteboardWrite;
+/// Offers the remote what the Mac's pasteboard holds, if that changed since the last time. The
+/// client does it by itself a few times a second and before every key and click; this is for a
+/// caller that sees a paste coming.
+- (void)offerPasteboardIfChanged;
 
 // Semantic input (coordinates in the RDP desktop's pixel space).
 - (void)mouseMoveToX:(int)x y:(int)y;

@@ -385,9 +385,9 @@ static void notifyDisconnected(RDPCore *core, const char *err, const char *reaso
     if (core->cb.onDisconnected) core->cb.onDisconnected(core->ctx, err, reasonKey);
 }
 
-// Error info codes from [MS-RDPBCGR] 2.2.5.1.1 that FreeRDP does not define (as of 3.34),
-// so it reports them only as ERRINFO_UNKNOWN. Windows sends them when it shuts down or
-// restarts with sessions open.
+// Error info codes from [MS-RDPBCGR] 2.2.5.1.1 that Windows sends when it shuts down or
+// restarts with sessions open. FreeRDP has names for them only from 3.35.0 on (before that they
+// were ERRINFO_UNKNOWN); with the numbers here the app builds with either.
 #define MRNG_ERRINFO_SERVER_SHUTDOWN 0x00000019
 #define MRNG_ERRINFO_SERVER_REBOOT 0x0000001A
 

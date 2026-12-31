@@ -2,6 +2,6 @@
 # tree was last built and tested with. scripts/check-homebrew-versions.sh compares them
 # with Homebrew and warns when one is behind, on pull requests and every Monday.
 # Moving to a newer one: brew upgrade, build, run the tests, then change its line here.
-freerdp 3.34.1
+freerdp 3.35.1
 openssl@4 4.1.1
-jpeg-turbo 3.2.1
+jpeg-turbo 3.2.2

@@ -149,7 +149,7 @@ final class RemoteClipboardServer {
         alert.messageText = t("RemoteFiles.Disabled.Title")
         alert.informativeText = t("RemoteFiles.Disabled.Body")
         alert.addButton(withTitle: t("RemoteFiles.Disabled.Open"))
-        alert.addButton(withTitle: t("RemoteFiles.Disabled.Later"))
+        alert.addCancelButton(withTitle: t("RemoteFiles.Disabled.Later"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         // Login Items & Extensions; File Providers is a row in its Extensions part.
         if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {

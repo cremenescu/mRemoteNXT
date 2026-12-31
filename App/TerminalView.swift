@@ -625,7 +625,7 @@ struct TerminalContainer: NSViewRepresentable {
     let session: Session
     let isActive: Bool
     let fontSize: Double
-    var theme: String = "Implicit"
+    var theme: String = TerminalThemes.stock
     var cursorBlinkSpeed: CursorBlinkSpeed = .medium
     var optionAsMetaKey: Bool = false
     var scrollbackLines: Int = 10000
@@ -700,7 +700,7 @@ struct TerminalContainer: NSViewRepresentable {
         term.optionAsMetaKey = optionAsMetaKey
         // The host sizes the terminal only while it is on screen; tell it which that is.
         host.isActive = isActive
-        if isActive { WindowKeyboard.offer(to: term) }
+        if isActive { WindowKeyboard.offer(to: term) } else { WindowKeyboard.takeBack(from: host) }
     }
 
     /// What to spawn, plus the cleanup the parent owes once the child exists.
