@@ -47,6 +47,31 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
     var autofillPass: String = ""
     /// The hostname from confCons.xml. Credentials go to this host and nowhere else.
     var expectedHost: String = ""
+    /// The certificate turned down for the page being opened. WebKit tries once more by itself, and
+    /// the same question came back as soon as it was answered.
+    private var refusedFingerprint: String?
+    /// Opened once this view is in its window. A server nearby can answer sooner than that, and the
+    /// question about its certificate had no window to be a sheet of: it came up in the middle of
+    /// the screen, in the way of every window.
+    var firstPage: URL?
+    /// The question while it is up. It goes with the tab, like those of RDP and VNC.
+    private weak var trustAlert: NSAlert?
+    private var stopped = false
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil, let url = firstPage else { return }
+        firstPage = nil
+        load(URLRequest(url: url))
+    }
+
+    /// The tab was closed: nothing more is asked or trusted.
+    func stop() {
+        stopped = true
+        stopLoading()
+        guard let sheet = trustAlert?.window, let parent = sheet.sheetParent else { return }
+        parent.endSheet(sheet, returnCode: .cancel)
+    }
 
     private func isExpected(_ host: String) -> Bool {
         !expectedHost.isEmpty && host.caseInsensitiveCompare(expectedHost) == .orderedSame
@@ -78,11 +103,16 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
                 completionHandler(.useCredential, URLCredential(trust: trust))
                 return
             }
-            askAboutCertificate(host: space.host, fingerprint: fingerprint) { accepted in
+            guard refusedFingerprint != fingerprint, !stopped, let window else {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
+            askAboutCertificate(in: window, host: space.host, fingerprint: fingerprint) { [weak self] accepted in
                 if accepted {
                     TrustedCertificates.trust(host: space.host, fingerprint: fingerprint)
                     completionHandler(.useCredential, URLCredential(trust: trust))
                 } else {
+                    self?.refusedFingerprint = fingerprint
                     completionHandler(.cancelAuthenticationChallenge, nil)
                 }
             }
@@ -104,21 +134,24 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
         completionHandler(.performDefaultHandling, nil)
     }
 
-    /// Sheet if we have a window to hang it off, modal dialog otherwise. Either way the
-    /// answer arrives once, on the main thread, and the caller resumes the challenge with it.
-    private func askAboutCertificate(host: String, fingerprint: String,
+    /// The answer arrives once, on the main thread, and the caller resumes the challenge with it.
+    private func askAboutCertificate(in window: NSWindow, host: String, fingerprint: String,
                                      decision: @escaping (Bool) -> Void) {
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = String(format: t("Cert.Title"), host)
         alert.informativeText = String(format: t("Cert.Body"), fingerprint)
-        alert.addButton(withTitle: t("Delete.Cancel"))          // first = default = safe
+        alert.addButton(withTitle: t("Delete.Cancel"))
         alert.addButton(withTitle: t("Cert.Trust"))
-        if let window {
-            alert.beginSheetModal(for: window) { decision($0 == .alertSecondButtonReturn) }
-        } else {
-            decision(alert.runModal() == .alertSecondButtonReturn)
+        alert.cancelWithFirstButton()
+        trustAlert = alert
+        alert.beginSheetModal(for: window) { [weak self] response in
+            decision(response == .alertSecondButtonReturn && self?.stopped == false)
         }
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        refusedFingerprint = nil
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -239,19 +272,24 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
     }
 }
 
+extension HTTPSWebView: SessionPreviewing {
+    /// WebKit draws a page only on request and answers later: there is none to show at once.
+    func previewImage() -> CGImage? { nil }
+}
+
 struct HTTPContainer: NSViewRepresentable {
     let session: Session
+    let isActive: Bool
 
     func makeNSView(context: Context) -> HTTPSWebView {
         let config = WKWebViewConfiguration()
         let webView = HTTPSWebView(frame: .zero, configuration: config)
+        SessionViews.shared.register(session.id, webView)
         webView.autofillUser = session.username
         webView.autofillPass = session.password
         webView.expectedHost = session.node.hostname
         webView.navigationDelegate = webView
-        if let url = Self.url(for: session.node) {
-            webView.load(URLRequest(url: url))
-        }
+        webView.firstPage = Self.url(for: session.node)
         return webView
     }
 
@@ -260,6 +298,11 @@ struct HTTPContainer: NSViewRepresentable {
         nsView.autofillUser = session.username
         nsView.autofillPass = session.password
         nsView.expectedHost = session.node.hostname
+        if isActive { WindowKeyboard.offer(to: nsView) } else { WindowKeyboard.takeBack(from: nsView) }
+    }
+
+    static func dismantleNSView(_ nsView: HTTPSWebView, coordinator: ()) {
+        nsView.stop()
     }
 
     static func url(for node: MRNGNode) -> URL? {

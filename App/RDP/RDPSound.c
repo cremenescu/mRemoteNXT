@@ -182,6 +182,10 @@ static void snd_log_report(const char *what, const SndReport *report) {
 
 // Caller holds ringLock.
 static void snd_ring_write_locked(MrngSound *snd, const BYTE *data, size_t size) {
+    if (snd->ringCap == 0) {            // no format taken yet, so no ring: nowhere to keep it
+        snd->droppedBytes += size;
+        return;
+    }
     if (size > snd->ringCap) {          // more than the ring holds: keep the newest
         snd->droppedBytes += size - snd->ringCap;
         data += size - snd->ringCap;

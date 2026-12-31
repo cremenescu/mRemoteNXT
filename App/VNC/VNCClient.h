@@ -26,6 +26,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)vncClient:(VNCClient *)client didUpdateCursor:(CGImageRef)image hotSpot:(CGPoint)hotSpot;
 /// Text the server put on its clipboard.
 - (void)vncClient:(VNCClient *)client didReceiveClipboardText:(NSString *)text;
+/// Asked before anything made from the password goes to the server, which waits for `reply`.
+/// `verified`: it has proved who it is, with a certificate this Mac trusts. `sent`: the logon
+/// hands it the password itself, and not only an answer worked out from it, as the classic VNC
+/// one does. NO ends the connection, with nothing of the password sent. Without this method, a
+/// server that is not verified does not get the password. Asked again when the server hung up
+/// before a YES, which has the connection made once more.
+- (void)vncClient:(VNCClient *)client willLogOnVerified:(BOOL)verified passwordSent:(BOOL)sent
+            reply:(void (^)(BOOL allow))reply;
 @end
 
 /// Wrapper around LibVNCClient: connects on its own thread and hands the delegate the
@@ -34,8 +42,16 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, weak) id<VNCClientDelegate> delegate;
 
+/// The server it connects to, whatever has become of the connection it was made from.
+@property (nonatomic, readonly, copy) NSString *host;
+@property (nonatomic, readonly) int port;
+
 /// Writes LibVNCClient's messages to <directory>/mRemoteNXT-VNC.log while enabled.
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory;
+
+/// Whether that log leaves out the names and addresses of servers from now on. It does until
+/// this is called.
++ (void)setLogHidesServers:(BOOL)servers;
 
 /// encodings: LibVNCClient's list of encoding names, preferred first. windowsLogon: the
 /// server is logged on to with a Windows account (UltraVNC MS-Logon II) instead of the

@@ -4,6 +4,7 @@
 
 import SwiftUI
 import AppKit
+import Combine
 import MRNGCore
 
 /// A VNC session's tab: the remote desktop, fitted into the tab or shown at one remote pixel
@@ -22,6 +23,8 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     private var desktop = CGSize.zero
     private var lastImage: CGImage?
 
+    /// Called when the session is on.
+    var onConnected: (() -> Void)?
     /// Called on disconnect AFTER a successful connection (not on connect failure).
     var onDisconnect: (() -> Void)?
     /// Called whenever the session stops, failed connections included: the tab is dead.
@@ -34,6 +37,9 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     private let imageLayer = CALayer()
     private let overlay = VNCOverlayView()
     private var statusLayer: CATextLayer?
+    /// What stands there, to be written again when the language changes.
+    private var statusText: (() -> String)?
+    private var languageNews: AnyCancellable?
 
     private var cadObserver: NSObjectProtocol?
     private var resignKeyObserver: NSObjectProtocol?
@@ -97,7 +103,9 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         addSubview(overlay)
 
         applyMode()
-        showStatus(String(format: t("VNC.Connecting"), session.node.hostname))
+        let host = session.node.hostname
+        showStatus(String(format: t("VNC.Connecting"), host))
+        languageNews = LanguageManager.shared.objectWillChange.sink { [weak self] in self?.writeStatus() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) unsupported") }
@@ -110,9 +118,23 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     }
 
     func stop() {
+        stopped = true
+        dismissServerQuestion()
         clipboardTimer?.invalidate()
         clipboardTimer = nil
         client?.stop()
+    }
+    /// Set once the session is closed: an answer about its server arriving after that is ignored.
+    private var stopped = false
+    /// "Connect Once" was the answer. A server that hung up while it waited for it is connected to
+    /// again, and the same answer holds.
+    private var allowedOnce = false
+    /// The question about the server on screen, so a closed session can take it down.
+    private weak var serverAlert: NSAlert?
+
+    private func dismissServerQuestion() {
+        guard let sheet = serverAlert?.window, let parent = sheet.sheetParent else { return }
+        parent.endSheet(sheet, returnCode: .cancel)
     }
 
     func previewImage() -> CGImage? { lastImage }
@@ -197,6 +219,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         desktop = CGSize(width: Int(width), height: Int(height))
         needsLayout = true
         startClipboard()
+        onConnected?()
     }
 
     func vncClient(_ client: VNCClient, didUpdate image: CGImage) {
@@ -232,8 +255,73 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         lastPasteboardChange = pb.changeCount
     }
 
+    /// The connection is about to log on. A server that has proved who it is gets the password,
+    /// and so does one the user let have it before; about any other the user is asked first.
+    /// See VNCServerTrust for the order of the checks.
+    @objc(vncClient:willLogOnVerified:passwordSent:reply:)
+    func vncClient(_ client: VNCClient, willLogOnVerified verified: Bool, passwordSent: Bool,
+                   reply: @escaping (Bool) -> Void) {
+        guard !stopped else { reply(false); return }
+        let servers = KnownServers.vnc
+        let key = VNCServerTrust.key(host: client.host, port: Int(client.port))
+        switch VNCServerTrust.evaluate(verified: verified, passwordSent: passwordSent,
+                                       remembered: servers.server(for: key)) {
+        case .logOn:
+            if verified { servers.remember(key, verified: true) }
+            reply(true)
+        case .askNew where allowedOnce:
+            reply(true)
+        case .askNew:
+            askAboutServer(client.host, key: key, changed: false, reply: reply)
+        case .askChanged:
+            askAboutServer(client.host, key: key, changed: true, reply: reply)
+        }
+    }
+
+    /// Whether a server that cannot prove who it is may have the password, as a sheet on this
+    /// window. The tab may not be the one on screen, so the title names the connection.
+    /// `changed`: it did prove it before.
+    private func askAboutServer(_ host: String, key: String, changed: Bool,
+                                reply: @escaping (Bool) -> Void) {
+        let alert = NSAlert()
+        if changed {
+            // The dangerous case: Return does not go on either.
+            alert.alertStyle = .critical
+            alert.messageText = String(format: t("VNC.Trust.ChangedTitle"), host, session.node.name)
+            alert.informativeText = t("VNC.Trust.ChangedBody")
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.addButton(withTitle: t("VNC.Trust.ConnectAnyway"))
+            alert.cancelWithFirstButton()
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = String(format: t("VNC.Trust.NewTitle"), host, session.node.name)
+            alert.informativeText = t("VNC.Trust.NewBody")
+            alert.addButton(withTitle: t("Cert.TrustAndRemember"))
+            alert.addButton(withTitle: t("Cert.ConnectOnce"))
+            alert.addCancelButton(withTitle: t("Cert.Cancel"))
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            // The session was closed while the question was up: nobody to log on any more.
+            guard let self, !self.stopped else { reply(false); return }
+            switch (response, changed) {
+            case (.alertFirstButtonReturn, false), (.alertSecondButtonReturn, true):
+                KnownServers.vnc.remember(key, verified: false)
+                reply(true)
+            case (.alertSecondButtonReturn, false):
+                self.allowedOnce = true
+                reply(true)
+            default:
+                reply(false)
+            }
+        }
+        guard let window else { finish(alert.runModal()); return }
+        serverAlert = alert
+        alert.beginSheetModal(for: window, completionHandler: finish)
+    }
+
     func vncClient(_ client: VNCClient, didDisconnectWithError error: String?, reason: String?) {
         connected = false
+        dismissServerQuestion()
         clipboardTimer?.invalidate()
         clipboardTimer = nil
         // The explanation first; LibVNCClient's own wording under it.
@@ -264,6 +352,8 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
         }
     }
 
+    /// Asked by the timer, and before a key or a button goes down: what is copied and pasted
+    /// at once has to get there before its Paste.
     private func sendPasteboardIfChanged() {
         guard canSendInput, Self.clipboardEnabled, isActiveTab, window?.isKeyWindow == true else { return }
         let pb = NSPasteboard.general
@@ -336,7 +426,13 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
 
     // MARK: - Status overlay
 
-    private func showStatus(_ text: String) {
+    private func showStatus(_ text: @autoclosure @escaping () -> String) {
+        statusText = text
+        writeStatus()
+    }
+
+    private func writeStatus() {
+        guard let text = statusText?() else { return }
         let tl = statusLayer ?? CATextLayer()
         tl.string = text
         tl.fontSize = 14
@@ -368,6 +464,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     private func clearStatus() {
         statusLayer?.removeFromSuperlayer()
         statusLayer = nil
+        statusText = nil
     }
 
     // MARK: - Remote pointer
@@ -465,6 +562,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     func mouse(_ e: NSEvent, press: Int32 = 0, release: Int32 = 0) {
         guard canSendInput else { buttons = 0; return }
         guard let p = remotePoint(e) else { return }
+        if press != 0 { sendPasteboardIfChanged() }
         buttons = (buttons | press) & ~release
         lastPointer = p
         client?.pointerAt(x: p.x, y: p.y, buttons: buttons)
@@ -517,6 +615,8 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
     /// stands in for Ctrl, both Command keys or the one chosen in Settings, as in RDP.
     override func flagsChanged(with event: NSEvent) {
         guard canSendInput else { return }
+        // Before Ctrl or Command, not only before the V: the server needs a moment for it.
+        sendPasteboardIfChanged()
         let flags = event.modifierFlags
         let ctrl = flags.contains(.control) || (!serverIsMac && RDPNSView.redirectedCommandHeld(flags))
         send(&sentCtrl, ctrl, Keysym.controlL)
@@ -540,6 +640,7 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
             if let keysym = pressedKeys.removeValue(forKey: e.keyCode) { client?.key(keysym, down: false) }
             return
         }
+        sendPasteboardIfChanged()
         let flags = e.modifierFlags
         let commandToServer = serverIsMac ? flags.contains(.command) : RDPNSView.redirectedCommandHeld(flags)
         // A Command key that stays with the Mac: whatever reaches us with it held was not a
@@ -576,8 +677,14 @@ final class VNCNSView: NSView, VNCClientDelegate, SessionPreviewing {
             keysym = k
         }
         // A press still held (key repeat) is sent again, as keyboards do.
-        pressedKeys[e.keyCode] = keysym
         client?.key(keysym, down: true)
+        // While Command is held, AppKit tells of no key that it was let go of: it would stay
+        // down on the server.
+        if flags.contains(.command) {
+            client?.key(keysym, down: false)
+        } else {
+            pressedKeys[e.keyCode] = keysym
+        }
     }
 
     override func resignFirstResponder() -> Bool {
@@ -718,11 +825,13 @@ extension AppModel {
 struct VNCContainer: NSViewRepresentable {
     let session: Session
     let isActive: Bool
+    var onConnected: () -> Void = {}
     var onDisconnect: () -> Void = {}
     var onEnded: () -> Void = {}
 
     func makeNSView(context: Context) -> SessionHostView<VNCNSView> {
         let view = VNCNSView(session: session)
+        view.onConnected = onConnected
         view.onDisconnect = onDisconnect
         view.onEnded = onEnded
         SessionViews.shared.register(session.id, view)
@@ -731,6 +840,7 @@ struct VNCContainer: NSViewRepresentable {
         // it is shown.
         let host = SessionHostView(content: view, hiddenSizing: .whenActive)
         host.isActive = isActive
+        SessionFullScreen.register(host, for: session.id)
         return host
     }
 
@@ -739,15 +849,10 @@ struct VNCContainer: NSViewRepresentable {
         view.ensureStarted()
         view.fits = session.vncFitsNow
         view.viewOnly = session.vncViewOnlyNow
-        view.isActiveTab = isActive
+        // A session out in full screen is on screen whichever tab is picked here.
+        view.isActiveTab = isActive || host.isLent
         host.isActive = isActive
-        guard isActive else { return }
-        DispatchQueue.main.async {
-            guard let w = view.window else { return }
-            // Don't steal focus while the user is typing in a text field (e.g. search).
-            if w.firstResponder is NSText { return }
-            if w.firstResponder !== view { w.makeFirstResponder(view) }
-        }
+        if !isActive { WindowKeyboard.takeBack(from: host) } else if !host.isLent { WindowKeyboard.offer(to: view) }
     }
 
     static func dismantleNSView(_ host: SessionHostView<VNCNSView>, coordinator: ()) {

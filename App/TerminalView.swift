@@ -31,6 +31,45 @@ enum CursorBlinkSpeed: String, CaseIterable, Identifiable {
     }
 }
 
+/// When an SSH, Telnet or SFTP tab closes by itself once its session has ended: PuTTY's
+/// "Close window on exit", with its three settings in its order.
+enum TerminalCloseOnExit: String, CaseIterable, Identifiable {
+    case always
+    /// The tab stays, as it always did. The default.
+    case never
+    /// Only after a session that ended normally, as after exit or logout. One that could not
+    /// connect, was refused or broke keeps its tab, with the reason in it.
+    case clean
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .always: return t("Settings.TerminalCloseOnExit.Always")
+        case .never: return t("Settings.TerminalCloseOnExit.Never")
+        case .clean: return t("Settings.TerminalCloseOnExit.Clean")
+        }
+    }
+
+    /// Whether a session ended the way "Only on clean exit" means. `status` is what SwiftTerm
+    /// reports: on macOS (1.21, its forkpty path) waitpid's raw status, not the exit code, and
+    /// nil when reading the terminal failed. `connected`: the program got through to the server.
+    static func endedCleanly(_ kind: Session.Kind, status: Int32?, connected: Bool) -> Bool {
+        switch kind {
+        case .ssh, .sftp:
+            // Both exit with 255 on an error of their own (no connection, logon refused,
+            // connection lost) and otherwise with the status of the remote session, whatever
+            // it is. A process killed by a signal did not end cleanly either.
+            guard let status, status & 0x7f == 0 else { return false }
+            return (status >> 8) & 0xff != 255
+        case .telnet:
+            // Telnet exits with 1 both when the server closes the session and when it never
+            // got through, so what tells the two apart is whether it got through.
+            return connected
+        default:
+            return false
+        }
+    }
+}
+
 /// Terminal with PuTTY-style behavior: copy-on-select + right-click paste.
 ///
 /// In addition:
@@ -90,56 +129,138 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
     // fabricate. Doing it here removes the external dependency, and keeps the password out
     // of another process entirely.
 
-    /// One password still owed, and the machine it belongs to.
-    private struct PendingAnswer {
-        /// Host as ssh will name it in the prompt; "" when there is nothing to match on.
-        let host: String
-        let password: String
-    }
-
-    /// Passwords still owed, in the order ssh will ask for them: the jump hosts as it dials
-    /// them, then the target.
-    private var pendingAnswers: [PendingAnswer] = []
+    /// Passwords still owed, under the number SSHPrompt gives their machine: 0 is the target,
+    /// 1 the jump host in front of it, 2 the one before that.
+    private var pendingAnswers: [Int: String] = [:]
     /// After this, stop watching. Authentication is the first thing that happens; anything
     /// asking for a password later in the session is somebody else's business.
     private var promptDeadline: Date?
     /// Tail of what the remote has written, kept short — only the end of it can be a prompt.
     private var recentOutput = ""
-    /// Hosts already answered, so a re-prompt is recognised as one.
-    private var answeredHosts: [String] = []
 
     /// Arm the answers for one connection attempt. Called at spawn.
     ///
-    /// Entries without a password are dropped rather than kept as placeholders: a hop that
-    /// authenticates by key never prompts at all, and a queue holding its empty slot would
-    /// answer the next machine's prompt with nothing and burn one of its three attempts.
-    func armPasswordPrompts(_ answers: [(host: String, password: String)]) {
+    /// `passwords` has one for every machine, in the order ssh logs on to them: the jump hosts,
+    /// then the target. A machine with none saved keeps its place with an empty one.
+    func armPasswordPrompts(_ passwords: [String]) {
         recentOutput = ""
-        answeredHosts = []
-        pendingAnswers = answers
-            .filter { !$0.password.isEmpty }
-            .map { PendingAnswer(host: $0.host, password: $0.password) }
+        pendingAnswers = [:]
+        for (machine, password) in passwords.reversed().enumerated() where !password.isEmpty {
+            pendingAnswers[machine] = password
+        }
         guard !pendingAnswers.isEmpty else { return }
         promptDeadline = Date().addingTimeInterval(15)
     }
 
-    /// Stop watching, for good. Called once the queue empties, on the first key the user
-    /// types, and whenever a prompt cannot be attributed to a machine with confidence.
+    /// Stop watching, for good. Called on the first key the user types, and when nothing has
+    /// asked for fifteen seconds.
     ///
     /// The keystroke is the guard sshpass cannot have: once you have touched the keyboard,
     /// either you are at a shell or you are answering the prompt yourself, and in both cases
     /// nothing later in this session should be answered for you. It is what keeps a `sudo`
     /// run seconds after connecting from being handed the connection's password.
     func disarmPasswordPrompt() {
-        pendingAnswers = []
+        pendingAnswers = [:]
         promptDeadline = nil
         recentOutput = ""
-        answeredHosts = []
     }
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
+        lookForConnection(in: slice)
         answerPromptIfPresent(slice)
+    }
+
+    // MARK: - Noticing the connection
+    //
+    // No program reports that it got through, so the app goes by what each one does at that
+    // moment:
+    //
+    //   * ssh takes the terminal out of line mode as the session opens, to send every key as
+    //     it is typed. Until then it only turns the echo off, for a password. The same goes
+    //     through jump hosts, a ProxyCommand and a connection shared with ControlMaster, and
+    //     nothing is added to ssh's options that ~/.ssh/config may set too.
+    //   * sftp stays in line mode, even at its own prompt, and writes "Connected to host."
+    //   * telnet writes "Escape character is '^]'.", before anything from the server and only
+    //     once connected (checked with the telnet Homebrew installs, Apple's BSD telnet from
+    //     remote_cmds).
+    //   * an external tool connects to nothing the app knows of: running is all it does.
+
+    /// The session opened on the server, or the external tool started. Stays true once the
+    /// session has ended.
+    private(set) var connected = false
+    var onConnected: () -> Void = {}
+
+    private enum ConnectionSign {
+        case leavesLineMode
+        case writes(Data)
+    }
+    /// What is still waited for; nil once it came, or when there is nothing to wait for.
+    private var awaitedSign: ConnectionSign?
+    /// The end of what was written, kept in case the sign comes in two pieces.
+    private var outputTail = Data()
+    private var lineModeTimer: Timer?
+
+    /// Called at spawn.
+    func watchForConnection(of session: Session) {
+        switch session.kind {
+        case .ssh:
+            awaitedSign = .leavesLineMode
+            // Looked at whenever something arrives, and on a timer for the server that says
+            // nothing after the logon.
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkLineMode() }
+            timer.tolerance = 0.5
+            RunLoop.main.add(timer, forMode: .common)
+            lineModeTimer = timer
+        case .sftp:
+            // The whole line: a server's banner, which comes first, may well say "Connected to"
+            // something. sftp names the host as it was given, without an IPv6 address's brackets.
+            let host = session.node.hostname.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            awaitedSign = .writes(Data("Connected to \(host).".utf8))
+        case .telnet:
+            awaitedSign = .writes(Data("Escape character is".utf8))
+        case .externalTool:
+            // Not at once: this runs while SwiftUI makes the view, when the model may not change.
+            DispatchQueue.main.async { [weak self] in self?.noteConnected() }
+        default:
+            break
+        }
+    }
+
+    private func lookForConnection(in slice: ArraySlice<UInt8>) {
+        switch awaitedSign {
+        case nil:
+            return
+        case .leavesLineMode:
+            checkLineMode()
+        case .writes(let sign):
+            outputTail.append(contentsOf: slice)
+            if outputTail.range(of: sign) != nil {
+                noteConnected()
+            } else {
+                outputTail = Data(outputTail.suffix(sign.count - 1))
+            }
+        }
+    }
+
+    private func checkLineMode() {
+        guard process.running else { stopLooking(); return }
+        var modes = termios()
+        guard tcgetattr(process.childfd, &modes) == 0 else { return }
+        if modes.c_lflag & tcflag_t(ICANON) == 0 { noteConnected() }
+    }
+
+    private func noteConnected() {
+        stopLooking()
+        connected = true
+        onConnected()
+    }
+
+    private func stopLooking() {
+        awaitedSign = nil
+        outputTail = Data()
+        lineModeTimer?.invalidate()
+        lineModeTimer = nil
     }
 
     private func answerPromptIfPresent(_ slice: ArraySlice<UInt8>) {
@@ -149,7 +270,10 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
         recentOutput += String(decoding: slice, as: UTF8.self)
         if recentOutput.count > 300 { recentOutput = String(recentOutput.suffix(300)) }
 
+        // ssh starts its prompt on a line of its own. What stands above it is no part of it: a
+        // banner about passwords, over a prompt for a code, is not a question for one.
         let tail = recentOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: \.isNewline).last ?? ""
         // A passphrase unlocks a private key and is not this password; answering it with the
         // account's password would hand it to the wrong prompt entirely.
         guard !tail.lowercased().contains("passphrase") else { return }
@@ -157,36 +281,18 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
         // rather than a sentence mentioning one.
         guard tail.contains("assword"), tail.hasSuffix(":") else { return }
 
-        // A wrong password makes ssh ask the same machine again. Answering that from the
-        // queue would hand one server's password to a server it does not belong to, so a
-        // prompt naming a machine already answered ends the watching instead.
-        if answeredHosts.contains(where: { tail.contains($0) }) { disarmPasswordPrompt(); return }
-
-        // OpenSSH writes "user@host's password:", so the prompt normally names the machine
-        // it is for. Going by that beats going in order: a hop that turned out to have a key
-        // never prompts, and strict order would then give its password to the next machine
-        // down the chain. A server printing a bare "Password:" leaves nothing to match on,
-        // and is answered only when the whole attempt owes exactly one password and has not
-        // spent it — a direct connection, where there is no other machine it could be.
-        let index: Int
-        if let matched = pendingAnswers.firstIndex(where: { !$0.host.isEmpty && tail.contains($0.host) }) {
-            index = matched
-        } else if answeredHosts.isEmpty && pendingAnswers.count == 1 {
-            index = 0
-        } else {
-            disarmPasswordPrompt()
-            return
-        }
-
-        let answer = pendingAnswers[index]
-        // Everything before the match is a hop ssh got past without asking.
-        pendingAnswers.removeFirst(index + 1)
-        if !answer.host.isEmpty { answeredHosts.append(answer.host) }
+        // A password goes only to the machine it was saved for, and which one is asking is not
+        // read from the prompt (see SSHPrompt). A machine with none saved is left for the user
+        // to answer, and so is one that asks again, because the password was wrong.
+        guard let machine = SSHPrompt.machineAsking(under: process.shellPid),
+              let password = pendingAnswers[machine] else { return }
+        // The machines before this one are behind: ssh got past them, asking or not.
+        pendingAnswers = pendingAnswers.filter { $0.key < machine }
         recentOutput = ""
         // Each machine in the chain gets its own fifteen seconds; a slow bastion must not
         // eat the budget the target still needs.
         promptDeadline = pendingAnswers.isEmpty ? nil : Date().addingTimeInterval(15)
-        send(txt: answer.password + "\r")
+        send(txt: password + "\r")
     }
 
     override init(frame: CGRect) {
@@ -288,9 +394,12 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
             // Any key at all ends the one-shot password answer, whatever else this monitor
             // decides to do with the event afterwards.
             if self.window?.firstResponder === self { self.disarmPasswordPrompt() }
+            // Only the four modifier keys count: AppKit also sets .numericPad and .function
+            // on every arrow key, so comparing all device-independent flags never matched
+            // and Option+arrow reached SwiftTerm, which drops it.
             guard !self.optionAsMetaKey,
                   self.window?.firstResponder === self,
-                  event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .option
+                  event.modifierFlags.intersection([.shift, .control, .option, .command]) == .option
             else { return event }
             switch event.keyCode {
             case 123: self.send(txt: "\u{1b}b"); return nil   // Left
@@ -345,6 +454,8 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
     }
 
     @objc private func rightClickPaste() {
+        // The Return pressed next is for what was pasted.
+        if window?.firstResponder !== self { window?.makeFirstResponder(self) }
         if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
             pasteIntoTerminal(text)
         }
@@ -479,6 +590,7 @@ final class MRNGTerminalView: LocalProcessTerminalView, SessionPreviewing {
 
     deinit {
         autoScrollTimer?.invalidate()
+        lineModeTimer?.invalidate()
         if let m = mouseUpMonitor { NSEvent.removeMonitor(m) }
         if let m = wheelMonitor { NSEvent.removeMonitor(m) }
         if let m = shiftClickMonitor { NSEvent.removeMonitor(m) }
@@ -513,15 +625,18 @@ struct TerminalContainer: NSViewRepresentable {
     let session: Session
     let isActive: Bool
     let fontSize: Double
-    var theme: String = "Implicit"
+    var theme: String = TerminalThemes.stock
     var cursorBlinkSpeed: CursorBlinkSpeed = .medium
     var optionAsMetaKey: Bool = false
     var scrollbackLines: Int = 10000
     /// Called when the underlying terminal reports a new title via OSC 0/1/2.
     /// AppModel uses it to rename the SwiftUI tab live (e.g. `user@host:cwd`).
     var onTitleChange: (String) -> Void = { _ in }
-    /// The ssh/telnet/sftp process ended: the tab is dead until reconnected.
-    var onEnded: () -> Void = {}
+    /// The session opened on the server, or the external tool started.
+    var onConnected: () -> Void = {}
+    /// The ssh/telnet/sftp process ended: the tab is dead until reconnected. True when the
+    /// session ended cleanly (TerminalCloseOnExit.endedCleanly).
+    var onEnded: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> TerminalCoordinator { TerminalCoordinator() }
 
@@ -530,7 +645,10 @@ struct TerminalContainer: NSViewRepresentable {
         term.font = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
         TerminalThemes.apply(theme, to: term)
         context.coordinator.onTitleChange = onTitleChange
-        context.coordinator.onProcessExit = { _ in onEnded() }
+        context.coordinator.onProcessExit = { [weak term] status in
+            onEnded(TerminalCloseOnExit.endedCleanly(session.kind, status: status,
+                                                     connected: term?.connected ?? false))
+        }
         SessionViews.shared.register(session.id, term)
         term.processDelegate = context.coordinator
         // changeScrollback() is the supported way to resize the buffer: it updates
@@ -541,11 +659,11 @@ struct TerminalContainer: NSViewRepresentable {
         term.terminal.changeScrollback(max(500, scrollbackLines))
         term.isActiveTab = isActive
         term.optionAsMetaKey = optionAsMetaKey
+        term.onConnected = onConnected
+        term.watchForConnection(of: session)
         // Arm before the process starts: ssh can ask for the password within milliseconds.
         if session.kind == .ssh || session.kind == .sftp {
-            term.armPasswordPrompts(
-                session.hops.map { (host: $0.host, password: $0.password) }
-                    + [(host: session.node.hostname, password: session.password)])
+            term.armPasswordPrompts(session.hops.map(\.password) + [session.password])
         }
         let launch = Self.command(for: session)
         term.startProcess(executable: launch.executable, args: launch.args,
@@ -582,13 +700,7 @@ struct TerminalContainer: NSViewRepresentable {
         term.optionAsMetaKey = optionAsMetaKey
         // The host sizes the terminal only while it is on screen; tell it which that is.
         host.isActive = isActive
-        // Give the terminal first responder status when its tab becomes active.
-        guard isActive else { return }
-        DispatchQueue.main.async {
-            guard let window = term.window else { return }
-            if window.firstResponder is NSText { return } // user is typing in search etc.
-            if window.firstResponder !== term { window.makeFirstResponder(term) }
-        }
+        if isActive { WindowKeyboard.offer(to: term) } else { WindowKeyboard.takeBack(from: host) }
     }
 
     /// What to spawn, plus the cleanup the parent owes once the child exists.
@@ -614,33 +726,41 @@ struct TerminalContainer: NSViewRepresentable {
             // itself once ssh asks for it — see armPasswordPrompt. sshpass used to do that
             // job from the outside and had to be installed separately; there is no reason to
             // shell out to a second process for a prompt this app can already see.
-            return Launch(executable: "/usr/bin/ssh",
-                           args: ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + [
-                "-o", "UserKnownHostsFile=\(appKnownHostsPath())",
-                "-o", "StrictHostKeyChecking=accept-new",
-                target,
-            ])
+            let sshArgs = ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
+                + knownHostsArgs() + [target]
+            // A Quick Connect typed without a user: ask for one, as PuTTY does. Left to
+            // itself ssh would log on as this Mac's account (or ~/.ssh/config's User),
+            // which looks as if the app had filled it in. The answer goes to ssh as -l,
+            // in front of the rest, so it stays one argument whatever is typed.
+            if session.temporary && user.isEmpty {
+                // 255 when nothing is typed, as for ssh's own errors: a logon given up is not
+                // a clean exit, so Close tab on exit leaves the tab under Only on clean exit.
+                let script = #"printf 'login as: '; IFS= read -r u || exit 255; "#
+                    + #"[ -n "$u" ] || exit 255; exec /usr/bin/ssh -l "$u" "$@""#
+                return Launch(executable: "/bin/sh", args: ["-c", script, "ssh"] + sshArgs)
+            }
+            return Launch(executable: "/usr/bin/ssh", args: sshArgs)
         case .telnet:
-            return Launch(executable: "/usr/bin/telnet", args: [host, "\(port)"])
+            guard let telnet = Executables.telnet() else {
+                return Launch(executable: "/bin/echo", args: [t("Telnet.NotFound")])
+            }
+            return Launch(executable: telnet.path, args: Executables.telnetArguments(host: host, port: port))
         case .sftp:
             return Launch(executable: "/usr/bin/sftp",
-                           args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + [
-                // SFTP spells the port with an uppercase -P, but reads -J the same way.
-                "-o", "UserKnownHostsFile=\(appKnownHostsPath())",
-                "-o", "StrictHostKeyChecking=accept-new",
-                target,
-            ])
+                          // SFTP spells the port with an uppercase -P, but reads -J the same way.
+                          args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
+                            + knownHostsArgs() + [target])
         case .externalTool:
-            // %Password% expanded to $MRNG_PASSWORD upstream in AppModel.substituteMacros;
-            // the value travels in the environment so it stays out of the command line.
-            var env: [String]? = nil
-            if !session.password.isEmpty {
-                env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
-                    + ["MRNG_PASSWORD=\(session.password)"]
-            }
-            return Launch(executable: "/bin/sh",
-                          args: ["-lc", session.command ?? "echo 'no command'"],
-                          environment: env)
+            // The connection's values reach the shell in the environment, never in the command
+            // line, which only refers to them: see ToolCommand. The user name, the domain and
+            // the password are the session's, so they may come from 1Password.
+            let tool = ToolCommand(template: session.template ?? "echo 'no command'", values: [
+                .host: host, .username: user, .port: "\(port)", .domain: session.domain,
+                .name: node.name, .description: node.descr, .password: session.password,
+            ])
+            return Launch(executable: "/bin/sh", args: ["-lc", tool.command],
+                          environment: Terminal.getEnvironmentVariables(termName: "xterm-256color")
+                              + tool.environment.map { "\($0.key)=\($0.value)" })
         default:
             return Launch(executable: "/bin/echo", args: ["Protocol not implemented in the terminal."])
         }
@@ -656,6 +776,15 @@ struct TerminalContainer: NSViewRepresentable {
     static func jumpArgs(_ session: Session) -> [String] {
         guard !session.hops.isEmpty else { return [] }
         return ["-J", session.hops.map(\.spec).joined(separator: ",")] + jumpKeyArgs(session)
+    }
+
+    /// Settings: ssh asks the server every 30 seconds whether it is still there, and gives up
+    /// after three questions left without an answer, two minutes at the latest after the server
+    /// went away. Without it a session nobody types in only notices once macOS checks the idle
+    /// connection, after two hours.
+    static func keepAliveArgs() -> [String] {
+        guard UserDefaults.standard.bool(forKey: "sshKeepAlive") else { return [] }
+        return ["-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3"]
     }
 
     /// The key this session logs on with, when its 1Password item is an SSH key.
@@ -683,7 +812,9 @@ struct TerminalContainer: NSViewRepresentable {
 
     /// App-specific known_hosts (separate from ~/.ssh/known_hosts), so we don't
     /// collide with old system entries and we can auto-accept on first connect.
-    static func appKnownHostsPath() -> String {
-        AppSupport.directory.appendingPathComponent("known_hosts").path
+    private static func knownHostsArgs() -> [String] {
+        let file = AppSupport.directory.appendingPathComponent("known_hosts")
+        KnownHosts.bringKeys(to: file)
+        return KnownHosts.options(file)
     }
 }

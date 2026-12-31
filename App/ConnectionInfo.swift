@@ -19,9 +19,10 @@ enum ConnectionInfoWindow {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 440, height: 360),
                             styleMask: [.titled, .closable, .resizable, .utilityWindow],
                             backing: .buffered, defer: false)
-        panel.title = String(format: t("Info.Title"), session.title)
         panel.isReleasedWhenClosed = false
-        panel.contentView = NSHostingView(rootView: ConnectionInfoView(session: session))
+        let hosting = NSHostingView(rootView: ConnectionInfoView(session: session))
+        hosting.sceneBridgingOptions = .title
+        panel.contentView = hosting
         panel.center()
         let id = session.id
         var token: NSObjectProtocol?
@@ -71,6 +72,7 @@ private struct ConnectionInfoView: View {
         }
         .padding(16)
         .frame(minWidth: 380, minHeight: 300)
+        .navigationTitle(String(format: t("Info.Title"), session.title))
         .onAppear(perform: refresh)
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in refresh() }
     }

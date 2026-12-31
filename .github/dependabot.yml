@@ -1,0 +1,21 @@
+# Dependabot keeps the GitHub Actions in .github/workflows current, one pull request a week
+# for all of them. The Swift packages are Renovate's (.github/renovate.json); FreeRDP,
+# OpenSSL and jpeg-turbo are checked by CI against build/homebrew-versions.txt.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # A version is offered a week after its release, not the three days Dependabot waits by
+    # default, so a compromised release has time to be found and taken down. Security updates
+    # do not wait.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [ci, dependencies]
+    commit-message:
+      prefix: CI

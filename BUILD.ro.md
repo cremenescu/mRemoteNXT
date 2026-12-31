@@ -24,7 +24,7 @@ brew install freerdp xcodegen
 (`HEADER_SEARCH_PATHS`, `LIBRARY_SEARCH_PATHS`).
 
 VNC-ul e LibVNCClient, compilat din `Vendor/libvncclient` ca parte a proiectului.
-Leaga `openssl@3` si `jpeg-turbo`, pe care `freerdp` le aduce deja.
+Leaga `openssl@4` si `jpeg-turbo`, pe care `freerdp` le aduce deja.
 
 ## 2. Generare proiect Xcode
 
@@ -35,6 +35,10 @@ xcodegen generate
 
 Asta produce `mRemoteNXT.xcodeproj` din `project.yml` + `Package.swift`.
 Re-ruleaza ori de cate ori adaugi/sterge fisiere in `App/`.
+
+Din proiectul generat doar
+`project.xcworkspace/xcshareddata/swiftpm/Package.resolved` e in git. El fixeaza
+versiunile SwiftTerm si Sparkle, iar `xcodegen generate` il lasa neatins.
 
 ## 3. Build
 
@@ -72,8 +76,6 @@ open /Applications/mRemoteNXT.app
 - **`'freerdp/freerdp.h' not found`** — `brew install freerdp`. Verifica `ls /opt/homebrew/opt/freerdp/include/freerdp3/freerdp/freerdp.h`.
 - **`Cannot find type 'MRNGCore' in scope`** — ruleaza `xcodegen generate` dupa
   ce ai adaugat fisiere noi in `App/`.
-- **Warning despre deployment target** (e.g. `dylib built for macOS 26`) — benign,
-  dylib-urile brew sunt construite pentru macOS 26 dar app-ul ruleaza fara probleme.
 
 ## 6. Validare crypto (optional, CLI)
 

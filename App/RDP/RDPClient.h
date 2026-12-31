@@ -51,6 +51,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// accepted unseen.
 - (void)rdpClient:(RDPClient *)client gatewayMessage:(NSString *)message
   consentRequired:(BOOL)consentRequired reply:(void (^)(BOOL accept))reply;
+/// The TLS certificate of the server (or of the RD Gateway, when `isGateway`) has to be
+/// judged before the connection goes on. `pem` is the whole chain, leaf first; host and
+/// port are what was connected to. Called on the main thread; call `reply` once — YES to
+/// go on, NO to refuse. Without this method every certificate is refused.
+- (void)rdpClient:(RDPClient *)client verifyCertificatePEM:(NSString *)pem
+             host:(NSString *)host port:(int)port isGateway:(BOOL)isGateway
+            reply:(void (^)(BOOL accept))reply;
+/// The server has no TLS, only RDP's own old encryption: there is no certificate to judge.
+/// Asked before the password is sent, and again at each new connection of the session; host
+/// and port are what was connected to. Called on the main thread; call `reply` once — YES to
+/// go on, NO to refuse. Without this method every such server is refused.
+- (void)rdpClient:(RDPClient *)client serverWithoutTLS:(NSString *)host port:(int)port
+            reply:(void (^)(BOOL accept))reply;
 @end
 
 /// Wrapper around FreeRDP3: connects on its own thread, software GDI rendering (BGRA),
@@ -61,6 +74,17 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Enable/disable FreeRDP diagnostic logging to <directory>/mRemoteNXT.log (DEBUG level).
 + (void)setDiagnosticLogging:(BOOL)enabled directory:(NSString *)directory;
+
+/// What that log leaves out from now on, besides the account and the cookies of a session, which
+/// are never in it: the names and addresses of servers, and the names of files, folders and
+/// sound outputs. Both are left out until this is called.
++ (void)setLogHidesServers:(BOOL)servers files:(BOOL)files;
+
+/// YES while a rotated diagnostic log is being gzipped in the background.
++ (BOOL)diagnosticLogBusy;
+
+/// Calls `done` on the main queue once no rotated log is being gzipped, or after `seconds`.
++ (void)whenDiagnosticLogIdleWithin:(NSTimeInterval)seconds then:(void (^)(void))done;
 
 /// One-time OpenSSL init: loads the legacy provider so NTLM (MD4) works against
 /// non-AD Windows hosts. Call once at app launch, before any connection.
@@ -88,6 +112,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Where the session's sound plays, as mRemoteNG's RedirectSound spells it:
 /// BringToThisComputer, LeaveAtRemoteComputer or DoNotPlay (also anything else). Set before -start.
 - (void)setSound:(NSString *)redirectSound;
+
+/// Lets the server pick one of the newer versions of the graphics pipeline, 10 to 10.7, not
+/// only 8 or 8.1. Set before -start.
+- (void)setNewerGraphics:(BOOL)on;
 
 /// Reach the host through an RD Gateway. Set before -start. usage: 1 = always, 2 = detect.
 /// The credentials are the ones to log on to the gateway with — the connection's own when
@@ -118,6 +146,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)endRemoteFileTransfer;
 /// The pasteboard was just written on this session's behalf; don't offer it back to the remote.
 - (void)noteOwnPasteboardWrite;
+/// Offers the remote what the Mac's pasteboard holds, if that changed since the last time. The
+/// client does it by itself a few times a second and before every key and click; this is for a
+/// caller that sees a paste coming.
+- (void)offerPasteboardIfChanged;
 
 // Semantic input (coordinates in the RDP desktop's pixel space).
 - (void)mouseMoveToX:(int)x y:(int)y;
@@ -126,6 +158,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)keyChar:(uint16_t)unicode down:(BOOL)down;
 - (void)keyScancode:(uint8_t)code extended:(BOOL)extended down:(BOOL)down;
 - (void)keySpecial:(NSInteger)key down:(BOOL)down;                 // see RDPKey* below
+/// Pause, press and release together (E1 1D 45). Nothing goes on the key's release.
+- (void)keyPause;
+/// The set-1 scancode of a Mac key from WinPR's table: the low byte is the code, 0x100
+/// marks the E0 prefix, 0 means none.
++ (uint16_t)scancodeForMacKeyCode:(uint16_t)keyCode;
 
 @end
 

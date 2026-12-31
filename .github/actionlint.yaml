@@ -1,0 +1,5 @@
+# actionlint, run by CI's Workflow lint job. xcode-27 is a runner GitHub hosts, newer than
+# the list of labels actionlint knows; actionlint takes unknown labels only as self-hosted.
+self-hosted-runner:
+  labels:
+    - xcode-27

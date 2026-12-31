@@ -1,0 +1,160 @@
+# The macOS checks, on GitHub's own machines: only by hand, and before every release, as the one
+# run on a machine that has nothing of ours on it. On a pull request and after a merge they run
+# on the maintainer's Mac, because GitHub's macOS runners came late or not at all; a GitHub App,
+# Mac Checks, shows them on the commit under the names of the jobs below. The Mac has its own
+# copy of these steps, so what a pull request changes in them runs only here: start this workflow
+# on its branch.
+name: CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+
+env:
+  # The Xcode the releases are built with.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ENV_HINTS: "1"
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: |
+          brew install freerdp xcodegen
+          brew list --versions freerdp openssl@4 jpeg-turbo xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      # xcodegen writes App/Info.plist, FileProvider/Info.plist and
+      # FileProvider/RemoteClipboard.entitlements from project.yml, and those files are in git:
+      # a change to project.yml has to come with them as it regenerates them.
+      - name: Check that generating the project changes no committed file
+        run: |
+          changes=$(git status --porcelain --untracked-files=all)
+          if [ -n "$changes" ]; then
+            echo "::error::xcodegen generate changed files that are in git. Run it, then commit what it wrote:"
+            echo "$changes"
+            git diff
+            exit 1
+          fi
+
+      - name: Build the app
+        run: >-
+          xcodebuild build -project mRemoteNXT.xcodeproj -scheme mRemoteNXT
+          -configuration Debug -derivedDataPath .build-ci
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
+      - name: Engine tests (RDP and VNC)
+        run: >-
+          xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests
+          -derivedDataPath .build-ci -resultBundlePath .build-ci/EngineTests.xcresult
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
+      # MutationTests runs with a fixed seed on the Mac, so a failure on a pull request repeats
+      # exactly; here it tries a new seed each time and prints it.
+      - name: Core tests
+        env:
+          MRNG_FUZZ_SEED: random
+        run: swift test
+
+      - name: Keep the engine test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-tests
+          path: .build-ci/EngineTests.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  analyzer:
+    name: Clang analyzer
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Analyze the C and Objective-C code
+        run: scripts/check-analyzer.sh .build-ci
+
+  sanitizer:
+    name: Engine tests under Address Sanitizer
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Engine tests with Address Sanitizer
+        run: >-
+          xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests
+          -derivedDataPath .build-ci -enableAddressSanitizer YES
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
+  thread-sanitizer:
+    # The RDP and VNC engines run their sessions on threads of their own, beside the main
+    # thread that opens, resizes and closes them: TSan reports any memory the two touch
+    # without a lock or an atomic between them.
+    name: Engine tests under Thread Sanitizer
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install FreeRDP and XcodeGen
+        run: brew install freerdp xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Engine tests with Thread Sanitizer
+        run: >-
+          xcodebuild test -project mRemoteNXT.xcodeproj -scheme EngineTests
+          -derivedDataPath .build-ci -enableThreadSanitizer YES
+          -onlyUsePackageVersionsFromResolvedFile
+          -skipPackagePluginValidation -skipMacroValidation
+
+  translations:
+    name: Translations
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the translations against English
+        run: scripts/check-translations.py

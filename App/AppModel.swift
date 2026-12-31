@@ -10,15 +10,32 @@ import MRNGCore
 
 /// An open session backed by a tab.
 struct Session: Identifiable {
-    enum Kind { case ssh, telnet, http, externalApp, rdp, vnc, sftp, externalTool, unsupported }
+    enum Kind {
+        case ssh, telnet, http, externalApp, rdp, vnc, sftp, externalTool, unsupported
+
+        /// There was nothing to open: no such tool in the app, or a protocol it does not have.
+        /// The tab says which.
+        var isEmpty: Bool { self == .externalApp || self == .unsupported }
+
+        /// Whether its tab has the light that says how the session stands: it is a connection
+        /// to a server, or a tool that runs. A web page is neither.
+        var hasLight: Bool {
+            switch self {
+            case .ssh, .telnet, .sftp, .rdp, .vnc, .externalTool: return true
+            case .http, .externalApp, .unsupported: return false
+            }
+        }
+    }
     let id = UUID()
     var title: String
     let kind: Kind
     let node: MRNGNode
     let panel: String
-    /// For .externalTool: its command line, and the same with the macros replaced.
+    /// For .externalTool: its command line, macros and all. They are filled in at launch
+    /// (TerminalView, with ToolCommand).
     var template: String? = nil
-    var command: String? = nil
+    /// For .externalTool: the tool the connection itself names, not one picked from its menu.
+    var ownTool = false
     /// The connection's password in the file, decrypted. Empty while the connection logs on
     /// from 1Password.
     var filePassword: String = ""
@@ -40,6 +57,13 @@ struct Session: Identifiable {
     /// remote pixel per point, and whether it is only watched. nil = as the connection says.
     var vncFits: Bool? = nil
     var vncViewOnly: Bool? = nil
+    /// RDP, for this tab only: the "reconnect when available" checkbox as last set on the
+    /// disconnected tab, so it survives the reconnect. nil = as Settings says.
+    var rdpReconnectWhenAvailable: Bool? = nil
+    /// RDP servers without TLS ("host:port") that were let through once, with Connect Once.
+    /// Handed on when the tab connects again by itself to go on with older graphics, which is
+    /// still the same connection to the person who answered.
+    var rdpAllowedWithoutTLS: Set<String> = []
 
     enum LogonState: Equatable {
         case ready
@@ -55,6 +79,14 @@ struct Session: Identifiable {
     var gatewayUsername: String { read[.gateway]?.username ?? node.gatewayUsername }
     var gatewayDomain: String { read[.gateway]?.domain ?? node.gatewayDomain }
     var gatewayPassword: String { read[.gateway]?.password ?? fileGatewayPassword }
+
+    // What there is to do with it, in its tab's menu and in the bar above it.
+
+    /// It shows a desktop, which can have a Space of its own.
+    var showsDesktop: Bool { kind == .rdp || kind == .vnc }
+    /// A desktop that is only watched takes no keys.
+    var takesCtrlAltDel: Bool { kind == .rdp || kind == .vnc && !vncViewOnlyNow }
+    var copiesPassword: Bool { !password.isEmpty || !temporary && node.usesOnePassword }
 
     /// What stands before and after the connection's name in the title, so the tab follows
     /// when the connection is renamed. nil when the title is not the name's (renamed by
@@ -85,6 +117,37 @@ struct Session: Identifiable {
             let literal = host.contains(":") ? "[\(host)]" : host
             let hostPort = port == 22 ? literal : "\(literal):\(port)"
             return user.isEmpty ? hostPort : "\(user)@\(hostPort)"
+        }
+    }
+}
+
+/// Where the session of a tab stands: the light on the tab's icon.
+enum SessionState {
+    case connecting, connected, ended
+
+    /// In words, for the pointer and for VoiceOver. An external tool runs rather than connects.
+    func label(for kind: Session.Kind) -> String {
+        switch self {
+        case .connecting: return t("TabLight.Connecting")
+        case .connected: return t(kind == .externalTool ? "TabLight.Running" : "TabLight.Connected")
+        case .ended: return t(kind == .externalTool ? "TabLight.Finished" : "TabLight.NotConnected")
+        }
+    }
+}
+
+/// What a double-click in the sidebar does with a connection that already has a tab, one whose
+/// session has ended included.
+enum DoubleClickWithTab: String, CaseIterable, Identifiable {
+    case newTab
+    /// What the app did before there was a choice. The default.
+    case reconnectEnded
+    case switchToTab
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .newTab: return t("Settings.DoubleClickWithTab.NewTab")
+        case .reconnectEnded: return t("Settings.DoubleClickWithTab.Ended")
+        case .switchToTab: return t("Settings.DoubleClickWithTab.Go")
         }
     }
 }
@@ -143,8 +206,13 @@ final class AppModel: ObservableObject {
     private var extendingSelection = false
     @Published var searchText: String = ""
     @Published var sessions: [Session] = [] {
-        didSet { persistSessionState() }
+        didSet {
+            persistSessionState()
+            SessionFullScreen.sessionsChanged(in: self)
+        }
     }
+    /// Sessions out of their tabs, each alone in full screen; kept by SessionFullScreen.
+    @Published var fullScreenSessionIDs: Set<UUID> = []
     @Published var selectedSessionID: UUID? {
         didSet {
             // Whatever changed the tab — a click, a shortcut, a closed tab — the preview of
@@ -158,6 +226,8 @@ final class AppModel: ObservableObject {
             persistSessionState()
         }
     }
+    /// The session whose tab is on the screen.
+    var frontSession: Session? { sessions.first { $0.id == selectedSessionID } }
     private var lastSelectedByPanel: [String: UUID] = [:]
     @Published var selectedPanel: String? {
         didSet { persistSessionState() }
@@ -166,10 +236,16 @@ final class AppModel: ObservableObject {
         didSet { saveExpanded() }
     }
     @Published var dirty = false
+    /// Successful saves so far. Discard in the connection editor compares it with the count
+    /// at opening: a file written in between holds what is being discarded, so the document
+    /// stays dirty instead of going back to clean.
+    private(set) var saveCount = 0
     @Published var treeVersion = 0
     /// Node id the sidebar should scroll to; consumed (reset to nil) by the list.
     @Published var scrollTarget: String?
     @Published var pendingDelete: MRNGNode?
+    /// Sorting the whole list was asked for and waits for a yes.
+    @Published var asksToSort = false
     /// Tab being dragged in the session bar, the tab it is over, and which side of it.
     /// Driven by a DragGesture rather than the system drag-and-drop: mRemoteNG does the
     /// same on Windows (DockPanelSuite captures the mouse and filters WM_MOUSEMOVE /
@@ -237,7 +313,16 @@ final class AppModel: ObservableObject {
     /// It used to be saved and restored, but selectedNodeID isn't, so quitting with the
     /// editor open reopened it on an empty selection — a blank sheet with no buttons and
     /// no way out.
-    @Published var editorVisible: Bool = false
+    ///
+    /// Opening it notes the node as it is. Closing it any other way than Apply and close —
+    /// Discard, Escape, Cancel on the empty sheet — puts that back (`editorClosed`). Escape
+    /// closes the sheet without going through the Discard button, so it is handled here.
+    @Published var editorVisible: Bool = false {
+        didSet {
+            guard editorVisible != oldValue else { return }
+            if editorVisible { editorOpened() } else { editorClosed() }
+        }
+    }
     /// The panel switcher and the tab strip, hidden to give the session their room.
     @Published var tabBarsHidden = false
     /// Bound to the split view, so full screen can put the sidebar away and bring it back.
@@ -288,7 +373,20 @@ final class AppModel: ObservableObject {
     var closeTabOnDisconnect: Bool {
         get { prefs.closeTabOnDisconnect } set { prefs.closeTabOnDisconnect = newValue }
     }
+    var vncCloseTabOnDisconnect: Bool { prefs.vncCloseTabOnDisconnect }
+
+    /// Whether an SSH, Telnet or SFTP tab closes now that its session has ended (Settings,
+    /// Close tab on exit). An External Tool's tab stays, with what the tool printed.
+    func closesTab(of kind: Session.Kind, clean: Bool) -> Bool {
+        guard kind == .ssh || kind == .telnet || kind == .sftp else { return false }
+        switch prefs.terminalCloseOnExit {
+        case .always: return true
+        case .never: return false
+        case .clean: return clean
+        }
+    }
     var tabHoverPreview: Bool { prefs.tabHoverPreview }
+    var rdpReconnectBringsTabToFront: Bool { prefs.rdpReconnectBringsTabToFront }
 
     /// The tab whose live preview is showing, and where the tab sits in the window.
     struct TabPreview: Equatable {
@@ -384,6 +482,10 @@ final class AppModel: ObservableObject {
         // Never write out a file that is still locked: its passwords are encrypted with a
         // passphrase we haven't been given, and nothing here should touch it unattended.
         guard needsMasterPassword == nil else { return }
+        // Nor while the connection editor is open: what it holds can still be discarded,
+        // and a file written now would keep a new connection, or an edit, that Discard then
+        // takes back only in memory. The first tick after it closes saves it.
+        guard !editorVisible else { return }
         save()
     }
 
@@ -630,6 +732,9 @@ final class AppModel: ObservableObject {
                 }
             }
             if needsMasterPassword == nil { upgradeIfLegacy() }
+        } catch ConfConsError.kdfIterationsOutOfRange(let count) {
+            self.doc = nil
+            self.loadError = String(format: t("Error.KdfIterationsOutOfRange"), count)
         } catch {
             self.doc = nil
             self.loadError = String(format: t("Error.ParseFailed"), "\(error)")
@@ -828,40 +933,87 @@ final class AppModel: ObservableObject {
     /// longer, for files that already have the others.
     static let newConnectionTypes = ["RDP", "VNC", "SSH2", "Telnet", "HTTP", "HTTPS", "IntApp"]
 
-    /// A connection just created, until its editor is closed. Discarding the editor takes
-    /// the connection away again and leaves everything as it was before.
-    private var newConnection: (id: String, dirtyBefore: Bool, selectedBefore: String?, discarded: Bool)?
+    /// A connection or folder just created and what was there before it, for as long as it
+    /// only exists because of its editor.
+    private typealias NewNode = (id: String, dirtyBefore: Bool, savesBefore: Int, selectedBefore: String?)
+    /// The new node the editor is open on.
+    private var newNode: NewNode?
+    /// A new node whose editor was closed without Apply: taken away once the sheet is gone.
+    private var discardedNode: NewNode?
+    /// The node the editor opened on, as it was then.
+    private var editorOpening: (id: String, attributes: [String: String], dirtyBefore: Bool, savesBefore: Int)?
+    /// Apply and close is what is closing the editor.
+    private var editorApplied = false
 
     /// Adds a connection to the selected folder and opens its editor.
     func addConnection(type: String = "RDP") {
-        let before = (dirty, selectedNodeID)
-        let node = MRNGNode.makeConnection(name: t("Connection.NewConnectionName"), protocolType: type)
+        addNew(MRNGNode.makeConnection(name: t("Connection.NewConnectionName"), protocolType: type))
+    }
+
+    /// Adds a folder to the selected folder and opens its editor, as for a connection: closed
+    /// without Apply, it is not made after all.
+    func addFolder() {
+        addNew(MRNGNode.makeContainer(name: t("Connection.NewFolderName")))
+    }
+
+    private func addNew(_ node: MRNGNode) {
+        // With no file open there is nothing to add to, and the editor would come up empty.
+        guard doc != nil else { return }
+        // One discarded a moment ago whose sheet is still on its way out.
+        takeAwayDiscarded()
+        let before = (dirty, saveCount, selectedNodeID)
         insertNew(node)
-        newConnection = (node.id, before.0, before.1, false)
+        newNode = (node.id, before.0, before.1, before.2)
         editorVisible = true
     }
 
-    /// Discard in the editor. False unless the connection only exists because of it.
-    func discardNewConnection(_ nodeID: String) -> Bool {
-        guard newConnection?.id == nodeID else { return false }
-        newConnection?.discarded = true
-        return true
+    /// Apply and close in the editor: what it changed stays, a new node too.
+    func applyEditor() {
+        editorApplied = true
+        editorVisible = false
+    }
+
+    private func editorOpened() {
+        editorApplied = false
+        editorOpening = node(byID: selectedNodeID).map { ($0.id, $0.attributes, dirty, saveCount) }
+    }
+
+    /// Any way out but Apply and close puts back what the editor changed. A new node goes
+    /// away altogether, once the sheet is gone (`editorDismissed`).
+    private func editorClosed() {
+        let opening = editorOpening, applied = editorApplied
+        editorOpening = nil
+        editorApplied = false
+        if let new = newNode {
+            newNode = nil
+            if !applied { discardedNode = new }
+            return
+        }
+        guard !applied, let opening, let node = node(byID: opening.id),
+              node.attributes != opening.attributes else { return }
+        node.attributes = opening.attributes
+        // The sidebar and the open tabs follow the name as it is typed, so they follow it back.
+        markDirty()
+        // Clean again only if it was clean at opening and nothing was written since: a save
+        // in between put the edits being discarded into the file.
+        dirty = opening.dirtyBefore || saveCount != opening.savesBefore
     }
 
     /// Once the editor is off the screen, not while it is closing: it shows the selected
     /// node, and removing that under it would leave it showing another one on the way out.
     func editorDismissed() {
-        guard let new = newConnection else { return }
-        newConnection = nil
-        guard new.discarded, let node = node(byID: new.id) else { return }
-        deleteNode(node)
-        dirty = new.dirtyBefore
-        selectedNodeID = new.selectedBefore
+        takeAwayDiscarded()
     }
 
-    func addFolder() {
-        let node = MRNGNode.makeContainer(name: t("Connection.NewFolderName"))
-        insertNew(node)
+    private func takeAwayDiscarded() {
+        guard let gone = discardedNode else { return }
+        discardedNode = nil
+        guard let node = node(byID: gone.id) else { return }
+        deleteNode(node)
+        // Clean again only if nothing was written while it existed: otherwise the file
+        // still has it, and only another save takes it out.
+        dirty = gone.dirtyBefore || saveCount != gone.savesBefore
+        selectedNodeID = gone.selectedBefore
     }
 
     func duplicateNode(_ node: MRNGNode) {
@@ -1177,54 +1329,55 @@ final class AppModel: ObservableObject {
         do {
             try xml.write(to: url, atomically: true, encoding: .utf8)
             dirty = false
+            saveCount &+= 1
         } catch {
             loadError = String(format: t("Error.SaveFailed"), error.localizedDescription)
         }
     }
 
     /// Copy the file aside before overwriting it, then drop the oldest copies beyond the
-    /// configured count. Same shape as mRemoteNG (FileBackupCreator + FileBackupPruner):
-    /// one copy per save, newest N kept, count 0 turns the feature off.
-    ///
-    /// One deliberate difference: a count of 0 only stops NEW copies, it does not delete
-    /// the ones already there. mRemoteNG's pruner would remove all of them, and quietly
-    /// throwing away every backup because a setting was toggled is not a trade worth making.
+    /// configured count. Same shape as mRemoteNG (FileBackupCreator + FileBackupPruner): one
+    /// copy per save, newest N kept, count 0 turns the feature off. The settings file is
+    /// backed up by the same code (FileBackups), so the two rotate alike in a shared folder.
     private func backUp(_ url: URL) {
-        let keep = prefs.backupKeepCount
-        guard keep > 0, FileManager.default.fileExists(atPath: url.path) else { return }
-        let backups = url.deletingLastPathComponent()
-            .appendingPathComponent("backups", isDirectory: true)
-        try? FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
-
-        // Named after the file being saved, not a fixed "confCons": several documents can
-        // live in one folder and share this backups directory, and a shared name would let
-        // one document's rotation delete another's copies.
-        let base = url.deletingPathExtension().lastPathComponent
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd_HHmmss"
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        let stamp = fmt.string(from: Date())
-        try? FileManager.default.copyItem(
-            at: url, to: backups.appendingPathComponent("\(base)-\(stamp).xml"))
-
-        prune(backups, base: base, keep: keep)
+        FileBackups.backUp(url, keep: prefs.backupKeepCount)
     }
 
-    private func prune(_ dir: URL, base: String, keep: Int) {
-        guard let all = try? FileManager.default.contentsOfDirectory(
-                at: dir, includingPropertiesForKeys: nil) else { return }
-        // Strict match on our own naming, so nothing else the user keeps in that folder is
-        // ever a candidate for deletion.
-        let escaped = NSRegularExpression.escapedPattern(for: base)
-        guard let re = try? NSRegularExpression(
-                pattern: "^\(escaped)-\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.xml$") else { return }
-        let mine = all.map(\.lastPathComponent).filter { name in
-            re.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+    /// The file was moved to `url` (Settings › Saving › Connection files). What the app keeps
+    /// under its path goes with it: the master password remembered in the Keychain, the open
+    /// folders of the tree, the sessions to reopen and its place in the list at launch. The
+    /// copies made so far stay in the backups folder of the old place; the next save makes
+    /// one beside the new.
+    func fileMoved(to url: URL) {
+        guard let old = fileURL else { return }
+        let defaults = UserDefaults.standard
+        MasterPasswordStore.move(from: old, to: url)
+        // What a file replaced at the new path left under it goes first.
+        let oldExpanded = AppModel.expandedKey(for: old.path)
+        let newExpanded = AppModel.expandedKey(for: url.path)
+        defaults.removeObject(forKey: newExpanded)
+        if let ids = defaults.array(forKey: oldExpanded) { defaults.set(ids, forKey: newExpanded) }
+        defaults.removeObject(forKey: oldExpanded)
+        // The saved state names its file too, and is only reopened for that one.
+        let oldSessions = AppModel.sessionsKey(for: old.path)
+        let newSessions = AppModel.sessionsKey(for: url.path)
+        defaults.removeObject(forKey: newSessions)
+        if let data = defaults.data(forKey: oldSessions),
+           let state = try? JSONDecoder().decode(SavedSessionState.self, from: data),
+           let moved = try? JSONEncoder().encode(SavedSessionState(
+               file: url.path, items: state.items, selectedNodeID: state.selectedNodeID,
+               selectedSftp: state.selectedSftp, selectedPanel: state.selectedPanel)) {
+            defaults.set(moved, forKey: newSessions)
         }
-        // The stamp sorts lexicographically, so descending by name is newest first.
-        for name in mine.sorted(by: >).dropFirst(keep) {
-            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        defaults.removeObject(forKey: oldSessions)
+        if defaults.string(forKey: "lastOpenedFile") == old.path {
+            defaults.set(url.path, forKey: "lastOpenedFile")
         }
+        fileURL = url
+        // A file still locked is unlocked from where it is now.
+        if let locked = lockedFile { lockedFile = (url, locked.check) }
+        if needsMasterPassword != nil { needsMasterPassword = url }
+        WindowRegistry.shared.syncOpenDocuments()
     }
 
     func kind(for node: MRNGNode) -> Session.Kind {
@@ -1239,36 +1392,79 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Tabs whose connection has stopped — closed by the server, failed to connect, or the
-    /// ssh process gone. Kept so opening the connection again revives its tab in place.
-    private var endedSessions = Set<UUID>()
+    /// Where the session of each open tab stands. One closed by the server, that failed to
+    /// connect or whose process is gone has ended; its tab stays, and can be reconnected in
+    /// place. A tab without a light is only in here once it has ended: a web page whose logon
+    /// could not be read from 1Password, or a tab that had nothing to open.
+    @Published private(set) var sessionStates: [UUID: SessionState] = [:]
     /// Reads from 1Password under way, by session (see SessionLogons).
     var logonTasks: [UUID: Task<Void, Never>] = [:]
 
-    func sessionEnded(_ id: UUID) {
-        endedSessions.insert(id)
+    func sessionConnected(_ id: UUID) {
+        if sessionStates[id] == .connecting { sessionStates[id] = .connected }
     }
 
-    func connect(_ node: MRNGNode) {
-        guard !node.isContainer else { return }
-        // mRemoteNG's "external application": run the External Tool the connection names,
-        // with the connection's macros. On Windows it may be docked into the tab; here it runs
-        // in a terminal tab, like every external tool.
-        if node.protocolType == "IntApp", let tool = externalTool(named: node.externalApp) {
-            runTool(tool, on: node, title: node.name)
-            return
-        }
-        // A tab of this connection that has died is brought back where it is, rather than
-        // opening a second one beside it. A live tab is left alone: opening again while one
-        // is connected still means another session.
+    /// The connection dropped and is being made again by itself (RDP).
+    func sessionReconnecting(_ id: UUID) {
+        if sessionStates[id] == .connected { sessionStates[id] = .connecting }
+    }
+
+    /// For good: reconnecting the tab makes a new session.
+    func sessionEnded(_ id: UUID) {
+        // A tab that was closed has nothing left to say, though its process still reports its end.
+        if sessions.contains(where: { $0.id == id }) { sessionStates[id] = .ended }
+        // Back in its tab, with the reason it ended on it and Reconnect in the tab's menu.
+        SessionFullScreen.leave(id)
+    }
+
+    /// The tabs `node` is open in, as opening it again sees them: the first with a live session
+    /// and the first whose session has ended, in the order of the tab bar. A file transfer or
+    /// a tool picked from the connection's menu is not one of them.
+    func tabs(of node: MRNGNode) -> (live: Session?, ended: Session?) {
         let wanted = kind(for: node)
-        if let dead = sessions.first(where: { $0.node === node && $0.kind == wanted && endedSessions.contains($0.id) }) {
-            reconnect(dead)
-            return
+        let mine = sessions.filter {
+            $0.node === node && !$0.temporary
+                && ($0.kind == wanted || $0.kind.isEmpty || wanted == .externalApp && $0.ownTool)
         }
-        let session = Session(title: node.name, kind: wanted, node: node,
+        return (mine.first { sessionStates[$0.id] != .ended }, mine.first { sessionStates[$0.id] == .ended })
+    }
+
+    /// What `node` opens as, with what Settings has now. mRemoteNG's "external application"
+    /// (IntApp) runs the External Tool the connection names, with the connection's macros. On
+    /// Windows it may be docked into the tab; here it runs in a terminal tab, like every
+    /// external tool.
+    func opening(_ node: MRNGNode) -> (kind: Session.Kind, template: String?) {
+        let kind = kind(for: node)
+        guard kind == .externalApp, let tool = externalTool(named: node.externalApp) else { return (kind, nil) }
+        return (.externalTool, tool.commandLine)
+    }
+
+    /// `newTab`: always open another session, as the tab menu's Duplicate does. Otherwise, for
+    /// a connection that already has a tab, what Settings says a double-click does.
+    func connect(_ node: MRNGNode, newTab: Bool = false) {
+        guard !node.isContainer else { return }
+        if !newTab, prefs.doubleClickWithTab != .newTab {
+            let tabs = tabs(of: node)
+            if prefs.doubleClickWithTab == .switchToTab, let live = tabs.live {
+                showSession(live.id)
+                return
+            }
+            if let ended = tabs.ended {
+                reconnect(ended)
+                return
+            }
+        }
+        let now = opening(node)
+        var session = Session(title: node.name, kind: now.kind, node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
+        session.template = now.template
+        session.ownTool = now.kind == .externalTool
         open(session, nameInTitle: .plain)
+    }
+
+    /// How a session stands as it starts.
+    private func firstState(of kind: Session.Kind) -> SessionState? {
+        kind.isEmpty ? .ended : kind.hasLight ? .connecting : nil
     }
 
     /// Adds the tab and brings it forward.
@@ -1276,10 +1472,11 @@ final class AppModel: ObservableObject {
         var session = session
         session.nameInTitle = nameInTitle
         prepare(&session)
+        sessionStates[session.id] = firstState(of: session.kind)
         sessions.append(session)
-        selectedSessionID = session.id
-        selectedPanel = session.panel
+        bringForward(session)
         startReading(session)
+        if opensInFullScreen(session) { SessionFullScreen.request(session.id, model: self) }
     }
 
     /// Distinct panels (in first-seen order) among the currently open sessions.
@@ -1311,15 +1508,47 @@ final class AppModel: ObservableObject {
         tabBarsHidden = saved.tabBarsHidden
     }
 
+    /// The tab menu's Full screen: one session alone in a Space of its own, or back in its
+    /// tab. The window's own full screen above takes every tab along; this takes one.
+    func setFullScreen(_ session: Session, _ on: Bool) {
+        if on {
+            SessionFullScreen.request(session.id, model: self)
+        } else {
+            SessionFullScreen.leave(session.id)
+        }
+    }
+
+    /// A connection set to Full screen (mRemoteNG's Fullscreen resolution, or screen mode 2
+    /// in an .rdp file) opens that way, and goes back to it on every reconnect.
+    private func opensInFullScreen(_ session: Session) -> Bool {
+        session.kind == .rdp && session.node.resolution == "Fullscreen"
+    }
+
+    /// Brings a session's tab forward, in its panel.
+    func showSession(_ id: UUID) {
+        guard let session = sessions.first(where: { $0.id == id }) else { return }
+        bringForward(session)
+    }
+
+    /// A tab that was picked or opened, and with it the keyboard, which the list keeps when a
+    /// tab comes to the front by itself.
+    private func bringForward(_ session: Session) {
+        selectedSessionID = session.id
+        selectedPanel = session.panel
+        keyboardToFrontSession()
+    }
+
+    private func keyboardToFrontSession() {
+        WindowKeyboard.passFromList(to: selectedSessionID, in: WindowRegistry.shared.window(for: self))
+    }
+
     /// The next or previous tab, in the order the tab bars show them, panels included —
     /// the way across when the bars are hidden.
     func selectAdjacentSession(_ delta: Int) {
         let ordered = panels().flatMap { sessions(inPanel: $0) }
         guard !ordered.isEmpty else { return }
         let current = ordered.firstIndex { $0.id == selectedSessionID } ?? (delta > 0 ? -1 : 0)
-        let next = ordered[((current + delta) % ordered.count + ordered.count) % ordered.count]
-        selectedPanel = next.panel
-        selectedSessionID = next.id
+        bringForward(ordered[((current + delta) % ordered.count + ordered.count) % ordered.count])
     }
 
     func selectPanel(_ panel: String) {
@@ -1331,11 +1560,19 @@ final class AppModel: ObservableObject {
         } else if let first = inPanel.first {
             selectedSessionID = first.id
         }
+        keyboardToFrontSession()
+    }
+
+    /// A tab closing by itself because its session ended and Settings says so. Not while
+    /// quitting: the tabs open then are the ones the next launch brings back.
+    func closeEndedTab(_ id: UUID) {
+        guard !WindowRegistry.shared.isTerminating else { return }
+        closeSession(id)
     }
 
     func closeSession(_ id: UUID) {
         stopReading(id)
-        endedSessions.remove(id)
+        sessionStates[id] = nil
         sessions.removeAll { $0.id == id }
         if selectedSessionID == id {
             // Prefer a session in the current panel; otherwise the last session.
@@ -1346,12 +1583,27 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Every other tab of the session's panel closed, the way Disconnect closes one; the
+    /// kept tab comes to the front.
+    func closeOtherSessions(keeping session: Session) {
+        for other in sessions(inPanel: session.panel) where other.id != session.id {
+            closeSession(other.id)
+        }
+        bringForward(session)
+    }
+
     /// Reconnect: replace the session with a new one (fresh id) -> the view is
     /// recreated and the underlying process restarts.
     ///
     /// `fromFile`: logons to take from the file although they are in 1Password.
-    func reconnect(_ session: Session, fromFile: Set<LogonPart> = []) {
+    /// `allowedWithoutTLS`: what the new session has in rdpAllowedWithoutTLS.
+    /// select: bring the tab to the front. Off, the selection stays where it is, unless it
+    /// was this tab, which then keeps it under its new id.
+    func reconnect(_ session: Session, fromFile: Set<LogonPart> = [], allowedWithoutTLS: Set<String> = [],
+                   select: Bool = true) {
         guard let idx = sessions.firstIndex(where: { $0.id == session.id }) else { return }
+        // A session out in full screen goes back out once it is connected again.
+        let wasOut = SessionFullScreen.isOut(session.id)
         stopReading(session.id)
         // The password is read again, from the node or from 1Password, instead of reusing the
         // one captured when the tab was first opened. Editing the credentials of a failed
@@ -1359,8 +1611,14 @@ final class AppModel: ObservableObject {
         // way to pick up the change was closing the tab and opening it again from the sidebar.
         // Everything else (host, user, domain) is already read live from the node at connect
         // time. A temporary session has nothing stored to re-read: it keeps what it was given.
-        var fresh = Session(title: session.title, kind: session.kind, node: session.node, panel: session.panel)
-        fresh.template = session.template
+        //
+        // A tab keeps its protocol, except where there was nothing to open or the connection
+        // named the tool: that one opens as the connection and the list of tools are now.
+        let looksAgain = session.kind.isEmpty || session.ownTool
+        let now = looksAgain ? opening(session.node) : (kind: session.kind, template: session.template)
+        var fresh = Session(title: session.title, kind: now.kind, node: session.node, panel: session.panel)
+        fresh.template = now.template
+        fresh.ownTool = looksAgain && now.kind == .externalTool
         fresh.temporary = session.temporary
         fresh.filePassword = session.filePassword
         fresh.fileGatewayPassword = session.fileGatewayPassword
@@ -1368,30 +1626,89 @@ final class AppModel: ObservableObject {
         // The tab menu's VNC choices are the tab's, so they outlast a reconnect.
         fresh.vncFits = session.vncFits
         fresh.vncViewOnly = session.vncViewOnly
+        fresh.rdpReconnectWhenAvailable = session.rdpReconnectWhenAvailable
+        fresh.rdpAllowedWithoutTLS = allowedWithoutTLS
         fresh.fromFile = fromFile
         prepare(&fresh)
-        endedSessions.remove(session.id)
+        sessionStates[session.id] = nil
+        sessionStates[fresh.id] = firstState(of: fresh.kind)
         sessions[idx] = fresh
-        selectedSessionID = fresh.id
-        selectedPanel = fresh.panel
+        if select || selectedSessionID == session.id {
+            selectedSessionID = fresh.id
+            selectedPanel = fresh.panel
+            if select { keyboardToFrontSession() }
+        }
         startReading(fresh)
+        if wasOut || opensInFullScreen(fresh) { SessionFullScreen.request(fresh.id, model: self) }
     }
 
     func duplicate(_ session: Session) {
         if session.temporary {
             connectTemporary(session.node, password: session.password)
         } else {
-            connect(session.node)
+            connect(session.node, newTab: true)
         }
     }
 
-    /// A connection that is not part of the configuration (see RDPLaunch).
+    /// A connection that is not part of the configuration (see RDPLaunch and quickConnect).
     func connectTemporary(_ node: MRNGNode, password: String) {
-        var session = Session(title: node.name, kind: .rdp, node: node,
+        var session = Session(title: node.name, kind: kind(for: node), node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
         session.temporary = true
         session.filePassword = password
         open(session, nameInTitle: .plain)
+    }
+
+    // MARK: - Quick Connect
+
+    /// The Quick Connect field's: connect to what was typed, over `protocolType`, without
+    /// adding anything to the configuration. RDP and VNC ask for the logon first, as an .rdp
+    /// file does, in a sheet on `window` (the field's); both may be left empty, for a VNC
+    /// server without a password. The terminal protocols ask in the terminal, HTTP needs
+    /// nothing up front. `completion` gets false when the text is no address, or the logon
+    /// was cancelled.
+    func quickConnect(_ text: String, protocolType: String, in window: NSWindow?,
+                      completion: @escaping (Bool) -> Void = { _ in }) {
+        guard let address = QuickConnectAddress.parse(text) else {
+            NSSound.beep()
+            completion(false)
+            return
+        }
+        let node = address.makeConnection(protocolType: protocolType)
+        var entry = QuickConnectHistoryEntry(address: address.withoutProtocol, protocolType: protocolType)
+        let open: (String) -> Void = { [weak self] password in
+            QuickConnectHistory.remember(entry)
+            self?.connectTemporary(node, password: password)
+            completion(true)
+        }
+        let asks = protocolType == "RDP" || protocolType == "VNC"
+        guard asks || protocolType == "SSH2" else { open(""); return }
+        // The document window the field belongs to. In full screen the toolbar sits in a
+        // window of its own, which is no place for the sheet.
+        let sheetWindow = WindowRegistry.shared.window(for: self) ?? window
+        let remembered = QuickConnectHistory.entries.first {
+            $0.text.caseInsensitiveCompare(entry.text) == .orderedSame
+        }?.onePassword
+        Task { @MainActor in
+            // The 1Password items whose website names the host. SSH asks in the terminal
+            // as before when there are none; RDP and VNC always ask in the sheet.
+            let matches = await OnePasswordService.shared.items(forHost: node.hostname, port: node.port)
+            guard asks || !matches.isEmpty else { open(""); return }
+            QuickConnectLogon.ask(for: node, matches: matches, remembered: remembered,
+                                  note: t("QuickConnect.NotSaved"), in: sheetWindow) { answer in
+                switch answer {
+                case nil:
+                    completion(false)
+                case .typed(let password):
+                    open(password)
+                case .onePassword(let reference):
+                    node.attributes["ExternalCredentialProvider"] = OnePasswordReference.providerName
+                    node.attributes["UserViaAPI"] = reference.text
+                    entry.onePassword = reference.text
+                    open("")
+                }
+            }
+        }
     }
 
     // MARK: - Session restore (remember open connections across launches)
@@ -1415,7 +1732,7 @@ final class AppModel: ObservableObject {
         let items = open.map {
             SavedSessionState.Item(nodeID: $0.node.id, sftp: $0.kind == .sftp, panel: $0.panel)
         }
-        let sel = sessions.first { $0.id == selectedSessionID }
+        let sel = frontSession
         let state = SavedSessionState(
             file: file,
             items: items,
@@ -1448,7 +1765,8 @@ final class AppModel: ObservableObject {
               state.file == file else { return }
         for item in state.items {
             guard let node = node(byID: item.nodeID), !node.isContainer else { continue }
-            if item.sftp { openSFTP(node) } else { connect(node) }
+            // Every saved tab comes back, two of one connection included.
+            if item.sftp { openSFTP(node) } else { connect(node, newTab: true) }
         }
         if let sn = state.selectedNodeID,
            let match = sessions.first(where: { $0.node.id == sn && ($0.kind == .sftp) == state.selectedSftp }) {
@@ -1459,34 +1777,6 @@ final class AppModel: ObservableObject {
 
     // MARK: - External Tools
 
-    /// Wrap a value in single quotes so the shell reads it as one literal word, with the
-    /// only character that can end such a quote spliced out. Without this, a connection
-    /// named `x; rm -rf ~` ran as two commands — and names come from confCons.xml files
-    /// that are routinely handed around between people.
-    private static func shellQuoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-
-    /// Values are substituted already quoted, so a template writes `ping %Host%`, not
-    /// `ping "%Host%"` — quoting a macro yourself now nests quotes instead of protecting it.
-    ///
-    /// The user name and domain are the session's: they may come from 1Password.
-    func substituteMacros(_ template: String, node: MRNGNode, username: String, domain: String) -> String {
-        var s = template
-        let map: [String: String] = [
-            "%Host%": node.hostname, "%Hostname%": node.hostname,
-            "%Username%": username, "%User%": username,
-            "%Port%": "\(node.port)", "%Domain%": domain,
-            "%Name%": node.name, "%Description%": node.descr,
-        ]
-        for (k, v) in map { s = s.replacingOccurrences(of: k, with: Self.shellQuoted(v)) }
-        // The password is the one value that never becomes text: it is passed to the shell
-        // in the environment, and the macro expands to a reference to it. Command lines are
-        // world-readable to this user's processes; environments are not on public display.
-        s = s.replacingOccurrences(of: "%Password%", with: "\"$MRNG_PASSWORD\"")
-        return s
-    }
-
     /// The External Tool an IntApp connection names (its ExtApp), as mRemoteNG matches it:
     /// by display name, ignoring case.
     func externalTool(named name: String) -> ExternalTool? {
@@ -1496,16 +1786,11 @@ final class AppModel: ObservableObject {
     }
 
     /// Run an external tool in a terminal tab (via /bin/sh -lc).
-    func runTool(_ tool: ExternalTool, on node: MRNGNode, title: String? = nil) {
-        var session = Session(title: title ?? "\(tool.name): \(node.name)", kind: .externalTool, node: node,
+    func runTool(_ tool: ExternalTool, on node: MRNGNode) {
+        var session = Session(title: "\(tool.name): \(node.name)", kind: .externalTool, node: node,
                               panel: node.panel.isEmpty ? "General" : node.panel)
         session.template = tool.commandLine
-        let around: Session.NameInTitle? = switch title {
-        case nil: Session.NameInTitle(prefix: "\(tool.name): ")
-        case node.name: .plain
-        default: nil
-        }
-        open(session, nameInTitle: around)
+        open(session, nameInTitle: Session.NameInTitle(prefix: "\(tool.name): "))
     }
 
     /// Open an SFTP tab (a terminal running sftp) for an SSH connection.
@@ -1532,6 +1817,8 @@ final class AppModel: ObservableObject {
     /// Send Ctrl+Alt+Del to the given RDP or VNC session.
     func sendCtrlAltDel(_ session: Session) {
         NotificationCenter.default.post(name: .mrngSendCAD, object: session.id)
+        // The password is typed next.
+        if session.id == selectedSessionID { keyboardToFrontSession() }
     }
 
     func promptAndRename(_ session: Session) {
@@ -1541,7 +1828,7 @@ final class AppModel: ObservableObject {
         field.stringValue = session.title
         alert.accessoryView = field
         alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: t("Delete.Cancel"))
+        alert.addCancelButton(withTitle: t("Delete.Cancel"))
         if alert.runModal() == .alertFirstButtonReturn {
             renameSession(session.id, to: field.stringValue)
         }
@@ -1613,8 +1900,10 @@ final class AppModel: ObservableObject {
     }
 
     private func expandedKey() -> String? {
-        fileURL.map { "expanded:" + $0.path }
+        fileURL.map { AppModel.expandedKey(for: $0.path) }
     }
+
+    private static func expandedKey(for path: String) -> String { "expanded:" + path }
 
     private func saveExpanded() {
         guard let key = expandedKey() else { return }

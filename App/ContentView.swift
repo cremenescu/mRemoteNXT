@@ -279,7 +279,7 @@ struct NewConnectionTypeItems: View {
     }
 
     /// Drawn in its color beforehand: a menu shows a plain symbol in the text color.
-    private static func icon(_ type: String) -> NSImage {
+    static func icon(_ type: String) -> NSImage {
         let info = MRNGNode.icon(forProtocol: type)
         let image = NSImage(systemSymbolName: info.symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(paletteColors: [NSColor(info.color)])) ?? NSImage()
@@ -290,12 +290,13 @@ struct NewConnectionTypeItems: View {
 
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
-    @EnvironmentObject var lang: LanguageManager
 
     var body: some View {
         NavigationSplitView(columnVisibility: $model.sidebarVisibility) {
             sidebar
                 .frame(minWidth: 280)
+                // With any item of SwiftUI's own the window would get a toolbar of its making.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
         }
@@ -313,61 +314,6 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
         }
-        // Customizable: every item carries a stable id, so macOS offers View > Customize
-        // Toolbar and remembers what was put where, per window. The default layout is the
-        // one that was hardcoded before, so nothing moves until it is moved on purpose.
-        .toolbar(id: "main") {
-            ToolbarItem(id: "newConnection", placement: .navigation) {
-                // A click makes an RDP connection, as it always has; the arrow has the rest.
-                Menu {
-                    NewConnectionTypeItems { model.addConnection(type: $0) }
-                } label: {
-                    Label(t("Toolbar.NewConnection"), systemImage: "plus.rectangle")
-                } primaryAction: {
-                    model.addConnection()
-                }
-                .help(t("Toolbar.NewConnection"))
-            }
-            ToolbarItem(id: "newFolder", placement: .navigation) {
-                Button { model.addFolder() } label: {
-                    Label(t("Toolbar.NewFolder"), systemImage: "folder.badge.plus")
-                }
-                .help(t("Toolbar.NewFolder"))
-            }
-            ToolbarItem(id: "save", placement: .navigation) {
-                Button { model.save() } label: {
-                    Label(t("Toolbar.Save"),
-                          systemImage: model.dirty ? "square.and.arrow.down.fill" : "square.and.arrow.down")
-                }
-                .help(t("Toolbar.Save"))
-                .disabled(!model.dirty)
-            }
-            ToolbarItem(id: "expandAll", placement: .navigation) {
-                Button { model.expandAll() } label: {
-                    Label(t("Toolbar.ExpandAll"), systemImage: "arrow.up.backward.and.arrow.down.forward")
-                }
-                .help(t("Toolbar.ExpandAll"))
-            }
-            ToolbarItem(id: "collapseAll", placement: .navigation) {
-                Button { model.collapseAll() } label: {
-                    Label(t("Toolbar.CollapseAll"), systemImage: "arrow.down.forward.and.arrow.up.backward")
-                }
-                .help(t("Toolbar.CollapseAll"))
-            }
-            ToolbarItem(id: "sort", placement: .navigation) {
-                Button { model.sortAlphabetical() } label: {
-                    Label(t("Toolbar.SortAlphabetical"), systemImage: "arrow.up.arrow.down")
-                }
-                .help(t("Toolbar.SortAlphabetical"))
-            }
-            ToolbarItem(id: "edit", placement: .navigation) {
-                Button { if model.selectedNodeID != nil { model.editorVisible = true } } label: {
-                    Label(t("Toolbar.EditSelected"), systemImage: "slider.horizontal.3")
-                }
-                .help(t("Toolbar.EditSelected"))
-                .disabled(model.selectedNodeID == nil)
-            }
-        }
         // The window title is SwiftUI's to own. It used to be poked straight onto the
         // NSWindow from WindowChrome, which raced with this modifier — an empty title set
         // by SwiftUI could land after the file name and wipe it, which is exactly what
@@ -379,7 +325,6 @@ struct ContentView: View {
         // Gives the proxy icon, so Cmd- or right-clicking the title shows the full path —
         // the quick way to tell apart several confCons.xml files in different folders.
         .navigationDocument(model.fileURL ?? URL(fileURLWithPath: "/"))
-        .id(lang.choice) // force whole tree rebuild on language switch
         .confirmationDialog(
             String(format: t("Delete.Title"), model.pendingDelete?.name ?? ""),
             isPresented: Binding(get: { model.pendingDelete != nil },
@@ -390,6 +335,13 @@ struct ContentView: View {
             Button(t("Delete.Cancel"), role: .cancel) { model.pendingDelete = nil }
         } message: { node in
             Text(node.isContainer ? t("Delete.Folder") : t("Delete.Connection"))
+        }
+        // Every folder is put in another order at once, and nothing puts it back.
+        .confirmationDialog(t("Sort.Title"), isPresented: $model.asksToSort) {
+            Button(t("Sort.Confirm")) { model.sortAlphabetical() }
+            Button(t("Delete.Cancel"), role: .cancel) {}
+        } message: {
+            Text(t("Sort.Message"))
         }
         // Locked file: ask for the passphrase before anything tries to use a password.
         .sheet(item: $model.needsMasterPassword) { url in
@@ -425,6 +377,12 @@ struct ContentView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .environment(\.defaultMinListRowHeight, model.rowHeight)
+                    // The rows take their clicks with a tap gesture and never the keyboard:
+                    // without this the search, Quick Connect, a field of the panel or the
+                    // session kept it through a click on the tree.
+                    .background(ListKeyboard(session: model.selectedSessionID) {
+                        if model.selectedNodeID != nil { model.editorVisible = true }
+                    })
                     // "Reveal in sidebar" sets scrollTarget; FlatRow.id is the node id, so
                     // the proxy can reach it. Cleared async so revealing the same node twice
                     // still registers as a change.
@@ -623,10 +581,11 @@ struct TreeRow: View {
             model.selectedNodeID = node.id
             model.editorVisible = true
         }
-        .keyboardShortcut(.return)
+        // Only shown here: a closed menu hears no shortcut (ListKeyboard does).
+        .keyboardShortcut(.return, modifiers: [])
         Divider()
         if !node.isContainer {
-            Button(t("Context.Connect")) { model.connect(node) }
+            connectItems(node)
             if node.protocolType.hasPrefix("SSH") {
                 Button(t("Context.SFTP")) { model.openSFTP(node) }
             }
@@ -656,6 +615,21 @@ struct TreeRow: View {
         Button(t("Context.Duplicate")) { model.duplicateNode(node) }
         Divider()
         Button(t("Context.Delete"), role: .destructive) { model.pendingDelete = node }
+    }
+
+    /// Connect, or for a connection that already has a tab every way to open it, each under its
+    /// own name. A double-click does the one picked in Settings.
+    @ViewBuilder private func connectItems(_ node: MRNGNode) -> some View {
+        let tabs = model.tabs(of: node)
+        if let live = tabs.live {
+            Button(t("Context.SwitchToTab")) { model.showSession(live.id) }
+        }
+        if let ended = tabs.ended {
+            Button(t("Context.ReconnectInTab")) { model.reconnect(ended) }
+        }
+        Button(t(tabs.live == nil && tabs.ended == nil ? "Context.Connect" : "Context.ConnectNewTab")) {
+            model.connect(node, newTab: true)
+        }
     }
 
     private var insertionLine: some View {
@@ -742,11 +716,8 @@ struct NodeIconView: View {
     let iconName: String
     let fallbackSymbol: String
     let fallbackColor: Color
-    /// Drawn pixel for pixel when scaled up: the set is 16 points, and at twice that it blurs.
-    let pixelated: Bool
 
-    init(node: MRNGNode, pixelated: Bool = false) {
-        self.pixelated = pixelated
+    init(node: MRNGNode) {
         isContainer = node.isContainer
         iconName = node.icon
         let info = node.iconInfo
@@ -758,7 +729,7 @@ struct NodeIconView: View {
         if isContainer {
             Image(systemName: "folder.fill").resizable().scaledToFit().foregroundStyle(Color.accentColor)
         } else if let img = IconLibrary.image(iconName) {
-            Image(nsImage: img).resizable().interpolation(pixelated ? .none : .high).scaledToFit()
+            Image(nsImage: img).resizable().interpolation(.high).scaledToFit()
         } else {
             Image(systemName: fallbackSymbol).resizable().scaledToFit().foregroundStyle(fallbackColor)
         }
@@ -893,7 +864,7 @@ struct SessionTabView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            NodeIconView(node: session.node).frame(width: 14, height: 14)
+            TabIconView(session: session, state: model.sessionStates[session.id])
             Text(session.title).lineLimit(1)
             Button {
                 model.closeSession(session.id)
@@ -932,7 +903,7 @@ struct SessionTabView: View {
         .modifier(TabHoverPreview(sessionID: session.id, enabled: model.tabHoverPreview))
         .onTapGesture {
             model.hideTabPreview()
-            model.selectedSessionID = session.id
+            model.showSession(session.id)
         }
         .gesture(
             DragGesture(minimumDistance: 6, coordinateSpace: .named(SessionTabBar.space))
@@ -947,39 +918,120 @@ struct SessionTabView: View {
                     model.commitTabDrop()
                 }
         )
+        // In groups: what the protocol offers, the saved connection, the tab. Closing comes
+        // last, on its own, away from Reconnect, where a slipped click used to land on it.
         .contextMenu {
             Button(t("Context.Reconnect")) { model.reconnect(session) }
-            Button(t("Context.Disconnect")) { model.closeSession(session.id) }
-            if session.kind == .rdp {
+            if hasProtocolItems {
                 Divider()
-                Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
-                Button(t("Context.ConnectionInfo")) { ConnectionInfoWindow.show(session) }
+                protocolItems
             }
-            if session.kind == .vnc {
+            if hasConnectionItems {
                 Divider()
-                Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
-                    .disabled(session.vncViewOnlyNow)
-                // For this tab only; the connection's own value stays in the editor.
-                Toggle(t("Context.VNCScale"), isOn: Binding(
-                    get: { session.vncFitsNow }, set: { model.setVNCFits(session, $0) }))
-                Toggle(t("Context.VNCViewOnly"), isOn: Binding(
-                    get: { session.vncViewOnlyNow }, set: { model.setVNCViewOnly(session, $0) }))
+                // A tab opened from an .rdp file or an rdp:// link has no connection in the
+                // configuration: nothing to edit, nothing to show in the sidebar.
+                if !session.temporary {
+                    Button(t("Context.EditConnection")) {
+                        // Selects it in the sidebar too, so it's clear which one is edited.
+                        model.selectedNodeID = session.node.id
+                        model.editorVisible = true
+                    }
+                    Button(t("Context.RevealInSidebar")) { model.revealInSidebar(session.node) }
+                }
+                if session.copiesPassword {
+                    Button(t("Context.CopyPassword")) { model.copyPassword(session) }
+                }
             }
             Divider()
-            Button(t("Context.RevealInSidebar")) { model.revealInSidebar(session.node) }
-            Button(t("Context.EditConnection")) {
-                // Jump straight to this connection's editor — also selects it
-                // in the sidebar so it's clear which one is being edited,
-                // instead of hunting for it in the tree.
-                model.selectedNodeID = session.node.id
-                model.editorVisible = true
-            }
             Button(t("Context.RenameTab")) { model.promptAndRename(session) }
             Button(t("Context.DuplicateTab")) { model.duplicate(session) }
-            if !session.password.isEmpty || (!session.temporary && session.node.usesOnePassword) {
-                Divider()
-                Button(t("Context.CopyPassword")) { model.copyPassword(session) }
+            Divider()
+            Button(t("Context.Disconnect")) { model.closeSession(session.id) }
+            Button(t("Context.DisconnectOthers")) { model.closeOtherSessions(keeping: session) }
+                .disabled(model.sessions(inPanel: session.panel).count < 2)
+        }
+    }
+
+    private var hasConnectionItems: Bool { !session.temporary || session.copiesPassword }
+
+    private var hasProtocolItems: Bool {
+        [.rdp, .vnc, .ssh].contains(session.kind) || !model.externalTools.isEmpty
+    }
+
+    /// The protocol's own commands, then what the sidebar's menu offers for the connection.
+    @ViewBuilder private var protocolItems: some View {
+        switch session.kind {
+        case .rdp:
+            Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
+            Button(t("Context.ConnectionInfo")) { ConnectionInfoWindow.show(session) }
+            fullScreenToggle
+        case .vnc:
+            Button(t("Context.SendCtrlAltDel")) { model.sendCtrlAltDel(session) }
+                .disabled(!session.takesCtrlAltDel)
+            fullScreenToggle
+            // For this tab only; the connection's own value stays in the editor.
+            Toggle(t("Context.VNCScale"), isOn: Binding(
+                get: { session.vncFitsNow }, set: { model.setVNCFits(session, $0) }))
+            Toggle(t("Context.VNCViewOnly"), isOn: Binding(
+                get: { session.vncViewOnlyNow }, set: { model.setVNCViewOnly(session, $0) }))
+        case .ssh:
+            Button(t("Context.SFTP")) { model.openSFTP(session.node) }
+        default:
+            EmptyView()
+        }
+        if !model.externalTools.isEmpty {
+            Menu(t("Context.ExternalToolsSubmenu")) {
+                ForEach(model.externalTools) { tool in
+                    Button(tool.name) { model.runTool(tool, on: session.node) }
+                }
             }
+        }
+    }
+
+    /// The session alone in full screen, in a Space of its own (SessionFullScreen).
+    private var fullScreenToggle: some View {
+        Toggle(t("Context.FullScreen"), isOn: Binding(
+            get: { model.fullScreenSessionIDs.contains(session.id) },
+            set: { model.setFullScreen(session, $0) }))
+    }
+}
+
+/// A tab's icon, with a light on its corner, where the sidebar has its sign: green while the
+/// session is connected, yellow while it connects, red once it has ended.
+struct TabIconView: View {
+    let session: Session
+    let state: SessionState?
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
+
+    var body: some View {
+        let icon = NodeIconView(node: session.node).frame(width: 14, height: 14)
+        if session.kind.hasLight, let state {
+            icon
+                // A gap around the light, cut out of the icon: whatever color the tab has shows
+                // through it. In plain black, as the default color is not fully opaque.
+                .overlay(alignment: .bottomTrailing) {
+                    Circle().fill(.black).frame(width: 11, height: 11).offset(x: 4.5, y: 4.5)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+                .overlay(alignment: .bottomTrailing) {
+                    light(state).frame(width: 8, height: 8).offset(x: 3, y: 3)
+                }
+                .help(state.label(for: session.kind))
+                .accessibilityElement()
+                .accessibilityLabel(state.label(for: session.kind))
+        } else {
+            icon
+        }
+    }
+
+    @ViewBuilder private func light(_ state: SessionState) -> some View {
+        switch state {
+        case .connecting: Circle().fill(.yellow)
+        case .connected: Circle().fill(.green)
+        case .ended:
+            // Red and green are the pair most often confused, so without color it is hollow.
+            if withoutColor { Circle().strokeBorder(.red, lineWidth: 2) } else { Circle().fill(.red) }
         }
     }
 }
@@ -1011,43 +1063,79 @@ struct SessionView: View {
                 onTitleChange: { newTitle in
                     model.updateTitleFromTerminal(session.id, newTitle)
                 },
-                onEnded: { model.sessionEnded(session.id) }
+                onConnected: { model.sessionConnected(session.id) },
+                onEnded: { clean in
+                    model.sessionEnded(session.id)
+                    if model.closesTab(of: session.kind, clean: clean) { model.closeEndedTab(session.id) }
+                }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .rdp:
-            RDPContainer(session: session, isActive: isActive, onDisconnect: {
-                if model.closeTabOnDisconnect { model.closeSession(session.id) }
+            RDPContainer(session: session, isActive: isActive, onConnected: {
+                model.sessionConnected(session.id)
+            }, onReconnecting: {
+                model.sessionReconnecting(session.id)
+            }, onDisconnect: {
+                if model.closeTabOnDisconnect { model.closeEndedTab(session.id) }
             }, onEnded: {
                 model.sessionEnded(session.id)
-            }, onNeedsReconnect: {
-                model.reconnect(session, fromFile: session.fromFile)
+            }, onNeedsReconnect: { allowedWithoutTLS in
+                model.reconnect(session, fromFile: session.fromFile, allowedWithoutTLS: allowedWithoutTLS)
+            }, onReconnect: { keepWaiting, automatic in
+                // From the disconnected tab: its checkbox travels with the new session. A wait
+                // that ended by itself leaves the selection alone unless Settings says otherwise,
+                // so a tab in the background does not jump to the front while you work in another.
+                var s = session
+                s.rdpReconnectWhenAvailable = keepWaiting
+                model.reconnect(s, fromFile: session.fromFile,
+                                select: !automatic || model.rdpReconnectBringsTabToFront)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { away }
         case .vnc:
-            VNCContainer(session: session, isActive: isActive, onDisconnect: {
-                if model.closeTabOnDisconnect { model.closeSession(session.id) }
+            VNCContainer(session: session, isActive: isActive, onConnected: {
+                model.sessionConnected(session.id)
+            }, onDisconnect: {
+                if model.vncCloseTabOnDisconnect { model.closeEndedTab(session.id) }
             }, onEnded: {
                 model.sessionEnded(session.id)
             })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { away }
         case .http:
-            HTTPContainer(session: session)
+            HTTPContainer(session: session, isActive: isActive)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .externalApp:
-            // Only reached when the tool cannot be run: none named, or none by that name.
-            unsupported(session.node.externalApp.isEmpty
-                        ? t("Error.ExternalAppNone")
-                        : String(format: t("Error.ExternalAppMissing"), session.node.externalApp))
-        case .unsupported:
-            unsupported(String(format: t("Error.NotImplemented"), session.node.protocolType))
+        case .externalApp, .unsupported:
+            nothingToOpen
         }
     }
 
-    private func unsupported(_ msg: String) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: session.node.sfSymbol).font(.system(size: 36))
-            Text("\(session.node.hostname):\(session.node.port)").font(.headline)
-            Text(msg).foregroundStyle(.secondary)
+    /// Over the tab while its session is out in full screen.
+    @ViewBuilder private var away: some View {
+        if model.fullScreenSessionIDs.contains(session.id) {
+            SessionAwayView(sessionID: session.id)
+        }
+    }
+
+    /// Why there was nothing to open. Once the connection's settings or the list of tools have
+    /// changed and there is, the way in instead of a reason that no longer holds.
+    private var nothingToOpen: some View {
+        let node = session.node
+        let reason: String? = switch model.opening(node).kind {
+        case .externalApp where node.externalApp.isEmpty: t("Error.ExternalAppNone")
+        case .externalApp: String(format: t("Error.ExternalAppMissing"), node.externalApp)
+        case .unsupported: String(format: t("Error.NotImplemented"), node.protocolType)
+        default: nil
+        }
+        return VStack(spacing: 10) {
+            Image(systemName: node.sfSymbol).font(.system(size: 36))
+            Text("\(node.hostname):\(node.port)").font(.headline)
+            if let reason {
+                Text(reason).foregroundStyle(.secondary)
+            } else {
+                Button(t("Context.Connect")) { model.reconnect(session) }
+                    .buttonStyle(.borderedProminent)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -11,6 +11,10 @@ public enum ConfConsError: Error {
     /// The whole file is encrypted and the password tried does not open it. The check is
     /// the file's own, to try a candidate against before opening it again.
     case passwordRequired(PasswordCheck)
+    /// The root's KdfIterations is a number outside `MRNGCrypto.kdfIterationsRange`, given as
+    /// the file has it, white space trimmed. No key can be derived with it, so nothing is
+    /// opened from the file.
+    case kdfIterationsOutOfRange(String)
 }
 
 /// What a candidate master password has to open, for a file encrypted as a whole.
@@ -49,6 +53,8 @@ public final class ConfConsParser: NSObject, XMLParserDelegate {
     private var inRoot = false
     private var pluginText: String?
     private var repairedDuplicateIDs = 0
+    /// Why the delegate stopped the parse itself, thrown in place of the parser's own error.
+    private var rejection: ConfConsError?
 
     /// `password` opens a file encrypted as a whole; for any other file it is not needed
     /// here (passwords inside are decrypted when used).
@@ -63,7 +69,7 @@ public final class ConfConsParser: NSObject, XMLParserDelegate {
         parser.shouldProcessNamespaces = false
         parser.delegate = delegate
         guard parser.parse() else {
-            throw parser.parserError ?? ConfConsError.noRootElement
+            throw delegate.rejection ?? parser.parserError ?? ConfConsError.noRootElement
         }
         guard delegate.foundRoot else { throw ConfConsError.noRootElement }
         return delegate
@@ -125,6 +131,21 @@ public final class ConfConsParser: NSObject, XMLParserDelegate {
         return text
     }
 
+    /// A KdfIterations value read the way mRemoteNG reads it, with .NET's int.Parse: white
+    /// space around the number and a sign in front are allowed. Nil when the text is not a
+    /// number, which leaves the default of 1,000, as it always has here; a number outside
+    /// `MRNGCrypto.kdfIterationsRange` throws `kdfIterationsOutOfRange`.
+    static func kdfIterationCount(_ text: String) throws -> Int? {
+        let number = text.trimmingCharacters(in: CharacterSet(charactersIn: " \t\n\r\u{0B}\u{0C}"))
+        var digits = Substring(number)
+        if digits.first == "+" || digits.first == "-" { digits = digits.dropFirst() }
+        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isWholeNumber }) else { return nil }
+        guard let count = Int(number), MRNGCrypto.kdfIterationsRange.contains(count) else {
+            throw ConfConsError.kdfIterationsOutOfRange(number)
+        }
+        return count
+    }
+
     /// The XML inside a whole-file legacy blob, or nil when `password` does not open it.
     public static func openLegacyFile(_ blob: String, password: String) -> String? {
         guard let xml = MRNGCrypto.legacyDecrypt(base64: blob, password: password) else { return nil }
@@ -141,7 +162,15 @@ public final class ConfConsParser: NSObject, XMLParserDelegate {
             inRoot = true
             encryptionEngine = attributeDict["EncryptionEngine"] ?? encryptionEngine
             blockCipherMode = attributeDict["BlockCipherMode"] ?? blockCipherMode
-            kdfIterations = Int(attributeDict["KdfIterations"] ?? "") ?? kdfIterations
+            do {
+                if let count = try Self.kdfIterationCount(attributeDict["KdfIterations"] ?? "") {
+                    kdfIterations = count
+                }
+            } catch {
+                rejection = error as? ConfConsError
+                parser.abortParsing()
+                return
+            }
             fullFileEncryption = (attributeDict["FullFileEncryption"] ?? "false").lowercased() == "true"
             protectedValue = attributeDict["Protected"] ?? ""
             confVersion = attributeDict["ConfVersion"] ?? ""

@@ -278,6 +278,12 @@ static int HandleZRLETile(rfbClient* client,
 				for(i=x; i<x+w; i++,buffer+=REALBPP/8)
 					((CARDBPP*)client->frameBuffer)[j+i] = UncompressCPixel(buffer);
 #else
+			/* mRemoteNXT: from upstream's ce30cef787: the tile's pixels have to be there. */
+			if(1+w*h*REALBPP/8>buffer_length) {
+				rfbClientLog("expected %d bytes, got only %d (%dx%d)\n",1+w*h*REALBPP/8,buffer_length,w,h);
+				return -3;
+			}
+
 			client->GotBitmap(client, buffer, x, y, w, h);
 			buffer+=w*h*REALBPP/8;
 #endif
@@ -296,12 +302,17 @@ static int HandleZRLETile(rfbClient* client,
 		}
 		else if( type <= 127 ) /* packed Palette */
 		{
-			CARDBPP palette[128];
+			CARDBPP palette[128] = {0};
 			int i,j,shift,
 				bpp=(type>4?(type>16?8:4):(type>2?2:1)),
 				mask=(1<<bpp)-1,
 				divider=(8/bpp);
 
+			/* mRemoteNXT: from upstream's 4d7ec8ce19, like the zeros above:
+			   sizes 17 to 127 are unused by the protocol and would index
+			   past the palette with 8-bit indices */
+			if(type>16)
+				return -5;
 			if(1+type*REALBPP/8+((w+divider-1)/divider)*h>buffer_length)
 				return -5;
 

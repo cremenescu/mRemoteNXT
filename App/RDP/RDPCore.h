@@ -37,8 +37,10 @@ typedef struct {
     // error == NULL => closed by the user. reasonKey, when known, names a localized
     // explanation of why ("RDP.Reason.*"); error is FreeRDP's own wording, the fallback.
     void (*onDisconnected)(void *ctx, const char *error, const char *reasonKey);
-    // The connection dropped and is being re-established: attempt counts from 1. Fired
-    // before each try; the next onConnected means it worked, onDisconnected that it gave up.
+    // The connection dropped and is being re-established: 0 when it drops, then 1, 2, ...
+    // before each try, counting on across sessions that drop again straight after coming
+    // back. A session that comes back is not announced with onConnected (FreeRDP does not
+    // run PostConnect again): its next picture means it worked, onDisconnected that it gave up.
     void (*onReconnecting)(void *ctx, int attempt);
     // Clipboard (cliprdr). Buffers are valid only during the callback — copy synchronously.
     void (*onClipboardRemoteFormats)(void *ctx, bool hasText, bool hasImage); // remote copied something
@@ -61,7 +63,7 @@ typedef struct {
     /// negotiated it anyway. Fired once, right after connecting: the caller should
     /// remember the host and reconnect with useLegacyGraphics.
     void (*onLegacyGraphicsSuggested)(void *ctx);
-    /// The remote pointer shape changed. bgra is premultiplied BGRA of width*height
+    /// The remote pointer shape changed. bgra is BGRA with straight alpha, width*height
     /// pixels in REMOTE pixels, valid only during the callback — copy synchronously.
     /// hotX/hotY are the click point inside that image.
     void (*onCursorShape)(void *ctx, const uint8_t *bgra, int width, int height,
@@ -73,7 +75,28 @@ typedef struct {
     /// accepted before it lets the connection through (consentMandatory). Called on the RDP
     /// thread, which waits for the answer; true = go on, false = abandon the connection.
     bool (*onGatewayMessage)(void *ctx, bool consentMandatory, const char *message);
+    /// The server's (or the RD Gateway's) TLS certificate has to be judged. pem is the whole
+    /// chain, leaf first, valid only during the call; host and port are what this side
+    /// connected to; flags are RDPCORE_CERT_*. Called on the RDP thread, which waits for
+    /// the answer: true = go on, false = refuse. Without this callback every certificate
+    /// is refused.
+    bool (*onVerifyCertificate)(void *ctx, const char *pem, const char *host, uint16_t port,
+                                uint32_t flags);
+    /// The server has no TLS, only RDP's own old encryption: there is no certificate to say
+    /// which computer it is, and someone between this Mac and it can read the whole session.
+    /// Called once the server has said so, before anything but the opening request has been
+    /// sent to it, so the password has not left; host and port are what this side connected
+    /// to. On the RDP thread, which waits for the answer: true = go on, false = refuse. Each
+    /// new connection of the session asks again, after a drop or a redirection. Without this
+    /// callback such a server is refused.
+    bool (*onServerWithoutTLS)(void *ctx, const char *host, uint16_t port);
 } RDPCoreCallbacks;
+
+// Flags passed to onVerifyCertificate (FreeRDP's VERIFY_CERT_FLAG_* values).
+enum {
+    RDPCORE_CERT_GATEWAY = 0x20,   // the certificate is the RD Gateway's
+    RDPCORE_CERT_REDIRECT = 0x10,  // the server redirected the connection here
+};
 
 // Special key codes (must match RDPSpecialKey in RDPClient.h).
 enum {
@@ -103,6 +126,9 @@ enum {
     RDPCORE_SOUND_NONE = 2,     // DoNotPlay
 };
 void rdpcore_set_sound(RDPCore *core, int mode);
+// Whether the server may also pick one of the newer versions of the graphics pipeline, 10 to
+// 10.7. Must be called before rdpcore_start; without it only 8 and 8.1 are offered.
+void rdpcore_set_newer_graphics(RDPCore *core, bool on);
 // Reach the host through an RD Gateway. Must be called before rdpcore_start. usage: 1 =
 // always, 2 = detect (TSC_PROXY_MODE_*). sameCredentials says the gateway takes the
 // session's own logon; the credentials passed here are used either way, so they must be the
@@ -134,10 +160,20 @@ void rdpcore_free(RDPCore *core);
 void rdpcore_init_crypto(const char *modules_dir);
 
 // Diagnostic logging: when enabled, routes FreeRDP's WLog output at DEBUG level
-// into <dir>/mRemoteNXT.log so connection failures can be inspected. When
-// disabled, raises the log level so nothing is written. Global (affects all
-// RDP sessions); safe to call before any connection.
+// into <dir>/mRemoteNXT.log so connection failures can be inspected. The file is
+// rotated at 50 MB and the three before it are kept, gzipped in the background
+// (mRemoteNXT.1.log.gz the newest). When disabled, raises the log level so only
+// errors get through, to stderr.
+// Global (affects all RDP sessions). The first call swaps FreeRDP's log appender,
+// so make it at launch, before any connection, whether logging is on or off.
 void rdpcore_set_diagnostic_logging(int enabled, const char *dir);
+// Nonzero while a rotated log is being gzipped (a fifth of a second for 50 MB; a log
+// from before rotation existed, gigabytes, takes seconds). Quitting meanwhile leaves
+// that file plain until logging next starts, when it is compressed again.
+int rdpcore_diagnostic_log_busy(void);
+// Blocks until no rotated log is being gzipped, or until `seconds` have passed.
+// Nonzero if the compressor is idle. Not for the main thread.
+int rdpcore_diagnostic_log_wait_idle(double seconds);
 // Live resize of the RDP desktop (via the Display Control channel).
 void rdpcore_resize(RDPCore *core, int width, int height, int scalePercent);
 
@@ -171,6 +207,12 @@ void rdpcore_key_special(RDPCore *core, int key, bool down);
 // "Ctrl down + unicode c" just types a 'c'. Sending the scancode lets the server
 // combine it with the modifier scancodes into a real accelerator.
 void rdpcore_key_scancode(RDPCore *core, uint8_t code, bool extended, bool down);
+// Pause, which has no scancode of its own: E1 1D 45, press and release in one go, as
+// mstsc sends it. Ctrl+Pause is Break, E0 46, an ordinary key.
+void rdpcore_key_pause(RDPCore *core);
+// The set-1 scancode of a Mac key, from WinPR's table for Apple keycodes: the low byte is
+// the code, 0x100 marks the E0 prefix, 0 means the table has no key for it.
+uint16_t rdpcore_scancode_for_mac_keycode(uint16_t keycode);
 
 #ifdef __cplusplus
 }

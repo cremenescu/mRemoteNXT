@@ -38,6 +38,10 @@ final class SessionHostView<Content: NSView>: NSView {
 
     private var pending: DispatchWorkItem?
 
+    /// Out in a window of its own (SessionFullScreen): the view is not this host's child
+    /// then, and the host leaves its size alone.
+    private(set) var isLent = false
+
     init(content: Content, hiddenSizing: HiddenSizing) {
         self.content = content
         self.hiddenSizing = hiddenSizing
@@ -68,9 +72,30 @@ final class SessionHostView<Content: NSView>: NSView {
     private func syncNow() {
         pending?.cancel()
         pending = nil
+        guard !isLent else { return }
         if content.frame.size != bounds.size || content.frame.origin != .zero {
             content.frame = bounds
         }
+    }
+
+    /// Hands the view to another window, with the session running on in it.
+    func lend() -> NSView? {
+        guard !isLent else { return nil }
+        isLent = true
+        pending?.cancel()
+        pending = nil
+        content.removeFromSuperview()
+        return content
+    }
+
+    /// Takes the view back from the window it was lent to, at the tab's size.
+    func takeBack() {
+        guard isLent else { return }
+        isLent = false
+        content.removeFromSuperview()
+        content.autoresizingMask = []
+        addSubview(content)
+        content.frame = bounds
     }
 
     /// A drag reports itself through the mouse button, not through any pause in the

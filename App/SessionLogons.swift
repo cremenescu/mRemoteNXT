@@ -7,12 +7,14 @@ import AppKit
 import MRNGCore
 
 // What a session logs on with. From the file it is there at once; from 1Password it has to be
-// read first, and the tab waits. It is read for every connect and reconnect, never kept.
+// read first, and the tab waits. It is read for every connect and reconnect, never kept, apart
+// from SSH Key items, whose public key is used at once and read again behind (OnePasswordKeys).
 
 extension AppModel {
     /// The session's logons that are in 1Password, in the order they are read.
     private func partsToRead(for session: Session) -> [LogonPart] {
-        guard !session.temporary else { return [] }
+        // A temporary connection reads 1Password only when Quick Connect gave it an item.
+        guard !session.temporary || session.node.usesOnePassword else { return [] }
         let node = session.node
         let usesLogon = switch session.kind {
         case .ssh, .sftp, .rdp, .vnc, .http: true
@@ -53,10 +55,6 @@ extension AppModel {
                                password: logon?.password ?? (usesFile ? decryptedPassword(for: hop) : ""),
                                publicKey: logon?.publicKey ?? "")
         }
-        if let template = session.template {
-            session.command = substituteMacros(template, node: session.node,
-                                               username: session.username, domain: session.domain)
-        }
     }
 
     /// Reads what the session waits for, once it is among the open ones.
@@ -72,6 +70,14 @@ extension AppModel {
                 do {
                     guard let self else { return }
                     let wanted = self.request(part, of: session)
+                    if items[wanted.reference] == nil, wanted.takesKey,
+                       FileManager.default.fileExists(atPath: SSHAgentKey.onePasswordSocket.path),
+                       let kept = OnePasswordKeys.shared.item(for: wanted.reference) {
+                        items[wanted.reference] = kept
+                        // Read again behind the connection, for the next one.
+                        let reference = wanted.reference
+                        Task { _ = try? await OnePasswordService.shared.item(reference) }
+                    }
                     if items[wanted.reference] == nil {
                         self.nowReading(session.id, part)
                         items[wanted.reference] = try await OnePasswordService.shared.item(wanted.reference)
@@ -192,8 +198,13 @@ extension AppModel {
     /// From the node, not the session's snapshot: after editing the credentials of an open
     /// tab, the snapshot still holds what was used at connect time.
     func copyPassword(_ session: Session) {
+        // One that is not in the file has only what it was given (an .rdp file, Quick Connect).
+        guard !session.temporary else {
+            Self.copy(session.password)
+            return
+        }
         let node = session.node
-        guard !session.temporary, node.usesOnePassword else {
+        guard node.usesOnePassword else {
             Self.copy(decryptedPassword(for: node))
             return
         }

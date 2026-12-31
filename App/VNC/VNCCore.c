@@ -4,6 +4,7 @@
  */
 
 #include "VNCCore.h"
+#include "../LogPrivacy.h"
 
 #include <rfb/rfbclient.h>
 #include <openssl/ssl.h>
@@ -34,12 +35,18 @@ static __thread char t_lastErr[512];
 static pthread_mutex_t g_logLock = PTHREAD_MUTEX_INITIALIZER;
 static FILE *g_logFile = NULL;
 
+// Keeps a message for the tab, as much of it as `dest` takes, and writes it into the log without
+// the names in it (LogPrivacy.c). For that the message has to be whole: cut short, it would no
+// longer be the one that format makes.
 static void write_line(char *dest, size_t size, const char *format, va_list ap) {
-    char line[1024];
-    vsnprintf(line, sizeof line, format, ap);
+    char *line = NULL;
+    if (vasprintf(&line, format, ap) < 0) return;
     size_t n = strlen(line);
     while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
-    if (!n) return;
+    if (!n) {
+        free(line);
+        return;
+    }
     snprintf(dest, size, "%s", line);
     pthread_mutex_lock(&g_logLock);
     if (g_logFile) {
@@ -48,10 +55,13 @@ static void write_line(char *dest, size_t size, const char *format, va_list ap) 
         localtime_r(&now, &tm);
         char stamp[32];
         strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M:%S", &tm);
-        fprintf(g_logFile, "%s [%p] %s\n", stamp, (void *)pthread_self(), line);
+        fprintf(g_logFile, "%s [%p] ", stamp, (void *)pthread_self());
+        logprivacy_write(LOGPRIVACY_VNC, g_logFile, line, format);
+        fputc('\n', g_logFile);
         fflush(g_logFile);
     }
     pthread_mutex_unlock(&g_logLock);
+    free(line);
 }
 
 static void vnc_log(const char *format, ...) {
@@ -94,11 +104,15 @@ void vnccore_set_diagnostic_logging(bool enabled, const char *dir) {
 
 // MARK: - State
 
-enum { EV_POINTER = 1, EV_KEY = 2 };
+enum { EV_POINTER = 1, EV_KEY = 2, EV_CLIPBOARD = 3 };
+
+/// Where the question of onLogon stands.
+typedef enum { LOGON_NOT_ASKED, LOGON_ASKED, LOGON_ALLOWED, LOGON_REFUSED } LogonAnswer;
 
 typedef struct {
     int type;
     int a, b, c;   // pointer: x, y, mask — key: keysym, down
+    char *text;    // clipboard: the text, freed once it is sent or dropped
 } VNCEvent;
 
 #define QUEUE_SIZE 1024
@@ -125,13 +139,16 @@ struct VNCCore {
     int wake[2];        // self-pipe: input is waiting, or the connection is asked to end
     VNCEvent events[QUEUE_SIZE];
     int head, count;
-    char *clipboard;    // the latest text to put on the server's clipboard
+    LogonAnswer logon;
+    pthread_cond_t answered;  // `logon` has its answer, or the connection is asked to end
 
     // The connection thread's own.
     rfbClient *client;
     bool serverIsMac;
     bool missingPassword;
     bool refusedPlain;
+    bool notTrusted;    // the server was not to have the password
+    bool serverLeft;    // it hung up while the question was waiting for its answer
     uint32_t lut[256];  // 8-bit colour: BGR233 -> the display's 32-bit pixel
     uint32_t *display;  // 8-bit colour: the desktop converted for display
     int width, height;
@@ -216,13 +233,57 @@ static char *latin1_to_utf8(const char *in, int len) {
 
 // MARK: - LibVNCClient callbacks (connection thread)
 
+/// Whether the server hung up. Once it is the client's turn to log on it only waits, so there
+/// is nothing to read from it but the end, or the alert TLS says goodbye with: a record of its
+/// own kind up to TLS 1.2, the newest that goes without a certificate.
+static bool server_left(rfbClient *cl) {
+    uint8_t first;
+    ssize_t n = recv(cl->sock, &first, 1, MSG_PEEK | MSG_DONTWAIT);
+    if (n < 0) return errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR;
+    return n == 0 || (cl->tlsSession && first == SSL3_RT_ALERT);
+}
+
+/// Whether the server may have what this logon is about to send it. Asks, and waits for the
+/// answer for as long as it takes. LibVNCClient is told of a "no" as of a missing password: it
+/// sends nothing and gives up.
+static bool may_log_on(VNCCore *c, rfbClient *cl, bool passwordSent) {
+    // The kinds of TLS without a certificate are encrypted too, for whoever answered. With one,
+    // LibVNCClient has checked it by now: a certificate that does not hold ends the handshake.
+    bool verified = cl->authScheme == rfbVeNCrypt &&
+                    (cl->subAuthScheme == rfbVeNCryptX509VNC || cl->subAuthScheme == rfbVeNCryptX509Plain);
+    bool allowed = verified || !passwordSent;
+    if (c->cb.onLogon) {
+        pthread_mutex_lock(&c->lock);
+        c->logon = LOGON_ASKED;
+        pthread_mutex_unlock(&c->lock);
+        c->cb.onLogon(c->ctx, verified, passwordSent);
+        pthread_mutex_lock(&c->lock);
+        while (c->logon == LOGON_ASKED && !c->stopping) pthread_cond_wait(&c->answered, &c->lock);
+        bool closing = c->stopping;
+        allowed = c->logon == LOGON_ALLOWED;
+        pthread_mutex_unlock(&c->lock);
+        if (closing) return false;
+    }
+    if (!allowed) {
+        c->notTrusted = true;
+        vnc_log("The password was not sent: the server has not proved who it is");
+        return false;
+    }
+    if (server_left(cl)) {
+        c->serverLeft = true;
+        vnc_log("The server hung up before it was answered");
+        return false;
+    }
+    return true;
+}
+
 static char *cb_get_password(rfbClient *cl) {
     VNCCore *c = core_of(cl);
     if (!c->password[0]) {
         c->missingPassword = true;
         return NULL;
     }
-    return strdup(c->password);
+    return may_log_on(c, cl, false) ? strdup(c->password) : NULL;
 }
 
 static rfbCredential *cb_get_credential(rfbClient *cl, int type) {
@@ -245,6 +306,7 @@ static rfbCredential *cb_get_credential(rfbClient *cl, int type) {
         c->missingPassword = true;
         return NULL;
     }
+    if (!may_log_on(c, cl, true)) return NULL;
     rfbCredential *cred = calloc(1, sizeof *cred);
     if (!cred) return NULL;
     cred->userCredential.username = strdup(c->username);
@@ -374,6 +436,8 @@ static bool peek_is_apple(VNCCore *c, int sock) {
 /// Why the handshake failed, as a localization key.
 static const char *handshake_reason(VNCCore *c, rfbClient *cl) {
     if (c->refusedPlain) return "VNC.Reason.PlainRefused";
+    if (c->notTrusted) return "VNC.Reason.NotTrusted";
+    if (c->serverLeft) return "VNC.Reason.ConnectionLost";
     if (strstr(t_lastLog, "Not a valid VNC server")) return "VNC.Reason.NotVNC";
     if (cl->authScheme == 0) {
         if (strstr(t_lastLog, "Unknown authentication scheme")) {
@@ -432,20 +496,19 @@ static bool send_input(VNCCore *c) {
     for (int i = 0; i < n; i++) batch[i] = c->events[(c->head + i) % QUEUE_SIZE];
     c->head = 0;
     c->count = 0;
-    char *clip = c->clipboard;
-    c->clipboard = NULL;
     pthread_mutex_unlock(&c->lock);
 
     rfbClient *cl = c->client;
     bool ok = true;
-    for (int i = 0; i < n && ok; i++) {
-        if (batch[i].type == EV_POINTER)
+    for (int i = 0; i < n; i++) {
+        if (ok && batch[i].type == EV_POINTER)
             ok = SendPointerEvent(cl, batch[i].a, batch[i].b, batch[i].c);
-        else if (batch[i].type == EV_KEY)
+        else if (ok && batch[i].type == EV_KEY)
             ok = SendKeyEvent(cl, (uint32_t)batch[i].a, batch[i].b ? TRUE : FALSE);
+        else if (ok && batch[i].type == EV_CLIPBOARD)
+            ok = send_clipboard(cl, batch[i].text);
+        free(batch[i].text);
     }
-    if (ok && clip) ok = send_clipboard(cl, clip);
-    free(clip);
     return ok;
 }
 
@@ -458,10 +521,30 @@ static void deliver_image(VNCCore *c) {
     c->cb.onImage(c->ctx, pixels, c->width, c->height, c->width * 4);
 }
 
+/// Closes the connection and gives back what it held.
+static void close_connection(VNCCore *c) {
+    pthread_mutex_lock(&c->lock);
+    c->sock = -1;
+    c->connected = false;
+    pthread_mutex_unlock(&c->lock);
+    rfbClient *cl = c->client;
+    c->client = NULL;
+    if (cl) {
+        uint8_t *framebuffer = cl->frameBuffer;
+        rfbClientCleanup(cl);  // closes the socket; the framebuffer is ours to free
+        free(framebuffer);
+    }
+    free(c->display);
+    c->display = NULL;
+}
+
 static void *connection_main(void *arg) {
     VNCCore *c = arg;
     const char *reason = NULL;
     char error[512] = "";
+    bool again = false;
+
+connect:
     clear_messages();
 
     rfbClient *cl = c->eightBit ? rfbGetClient(8, 1, 1) : rfbGetClient(8, 3, 4);
@@ -538,6 +621,15 @@ static void *connection_main(void *arg) {
     c->serverIsMac = peek_is_apple(c, cl->sock);
     clear_messages();
     if (!InitialiseRFBConnection(cl)) {
+        // A server waits only so long for a logon (UltraVNC up to 1.6 for 30 seconds), and the
+        // user may take longer to answer. After a yes the connection is made again, once.
+        if (c->serverLeft && !again && !is_stopping(c)) {
+            vnc_log("Connecting again");
+            c->serverLeft = false;
+            again = true;
+            close_connection(c);
+            goto connect;
+        }
         reason = handshake_reason(c, cl);
         // LibVNCClient clears OpenSSL's errors before it returns. After a failed TLS handshake
         // the one line of its log worth showing is the certificate check's verdict; any other
@@ -546,6 +638,8 @@ static void *connection_main(void *arg) {
         if (strcmp(reason, "VNC.Reason.TLSFailed") == 0 &&
             strncmp(detail, "Could not verify server certificate", 35) != 0)
             detail = "";
+        // Its line about these two ("Reading credential failed") is about the answer it did not get.
+        if (c->notTrusted || c->serverLeft) detail = "";
         snprintf(error, sizeof error, "%s", detail);
         goto done;
     }
@@ -614,18 +708,7 @@ static void *connection_main(void *arg) {
 
 done:;
     bool byUser = is_stopping(c);
-    pthread_mutex_lock(&c->lock);
-    c->sock = -1;
-    c->connected = false;
-    pthread_mutex_unlock(&c->lock);
-    if (cl) {
-        uint8_t *framebuffer = cl->frameBuffer;
-        rfbClientCleanup(cl);  // closes the socket; the framebuffer is ours to free
-        free(framebuffer);
-    }
-    c->client = NULL;
-    free(c->display);
-    c->display = NULL;
+    close_connection(c);
 
     // Nothing of the core may be touched once this is called: the caller frees it.
     void (*onDisconnected)(void *, const char *, const char *) = c->cb.onDisconnected;
@@ -646,6 +729,7 @@ VNCCore *vnccore_create(const VNCCoreConfig *cfg, VNCCoreCallbacks cb, void *ctx
     VNCCore *c = calloc(1, sizeof *c);
     if (!c) return NULL;
     c->host = dup_or_empty(cfg->host);
+    logprivacy_add_server(c->host);
     c->port = cfg->port > 0 ? cfg->port : 5900;
     c->username = dup_or_empty(cfg->username);
     c->password = dup_or_empty(cfg->password);
@@ -657,6 +741,7 @@ VNCCore *vnccore_create(const VNCCoreConfig *cfg, VNCCoreCallbacks cb, void *ctx
     c->ctx = ctx;
     c->sock = -1;
     pthread_mutex_init(&c->lock, NULL);
+    pthread_cond_init(&c->answered, NULL);
     if (pipe(c->wake) == 0) {
         fcntl(c->wake[0], F_SETFL, O_NONBLOCK);
         fcntl(c->wake[1], F_SETFL, O_NONBLOCK);
@@ -696,10 +781,21 @@ void vnccore_stop(VNCCore *c) {
     pthread_mutex_lock(&c->lock);
     c->stopping = true;
     // Wakes the thread out of a read in the middle of a message, or a handshake waiting
-    // on the server.
+    // on the server, or on the answer to onLogon.
     if (c->sock >= 0) shutdown(c->sock, SHUT_RDWR);
+    pthread_cond_broadcast(&c->answered);
     pthread_mutex_unlock(&c->lock);
     if (c->wake[1] >= 0) wake_thread(c);
+}
+
+void vnccore_answer_logon(VNCCore *c, bool allow) {
+    if (!c) return;
+    pthread_mutex_lock(&c->lock);
+    if (c->logon == LOGON_ASKED) {
+        c->logon = allow ? LOGON_ALLOWED : LOGON_REFUSED;
+        pthread_cond_broadcast(&c->answered);
+    }
+    pthread_mutex_unlock(&c->lock);
 }
 
 void vnccore_free(VNCCore *c) {
@@ -707,7 +803,8 @@ void vnccore_free(VNCCore *c) {
     if (c->wake[0] >= 0) close(c->wake[0]);
     if (c->wake[1] >= 0) close(c->wake[1]);
     pthread_mutex_destroy(&c->lock);
-    free(c->clipboard);
+    pthread_cond_destroy(&c->answered);
+    for (int i = 0; i < c->count; i++) free(c->events[(c->head + i) % QUEUE_SIZE].text);
     if (c->password) memset(c->password, 0, strlen(c->password));
     free(c->host);
     free(c->username);
@@ -721,47 +818,43 @@ static void push_event(VNCCore *c, VNCEvent ev) {
     pthread_mutex_lock(&c->lock);
     if (!c->connected || c->stopping) {
         pthread_mutex_unlock(&c->lock);
+        free(ev.text);
         return;
     }
-    if (ev.type == EV_POINTER && c->count > 0) {
-        // A newer position with the same buttons replaces one not sent yet.
+    if (c->count > 0) {
+        // A newer position with the same buttons replaces one not sent yet, a newer text one
+        // that nothing typed or clicked after it could have used.
         VNCEvent *last = &c->events[(c->head + c->count - 1) % QUEUE_SIZE];
-        if (last->type == EV_POINTER && last->c == ev.c) {
+        if (last->type == ev.type
+            && (ev.type == EV_CLIPBOARD || (ev.type == EV_POINTER && last->c == ev.c))) {
+            free(last->text);
             *last = ev;
             pthread_mutex_unlock(&c->lock);
             return;
         }
     }
-    if (c->count < QUEUE_SIZE) {
+    bool full = c->count == QUEUE_SIZE;
+    if (!full) {
         c->events[(c->head + c->count) % QUEUE_SIZE] = ev;
         c->count++;
     }
     pthread_mutex_unlock(&c->lock);
+    if (full) free(ev.text);
     wake_thread(c);
 }
 
 void vnccore_pointer(VNCCore *c, int x, int y, int buttonMask) {
     if (!c) return;
-    push_event(c, (VNCEvent){ EV_POINTER, x, y, buttonMask });
+    push_event(c, (VNCEvent){ EV_POINTER, x, y, buttonMask, NULL });
 }
 
 void vnccore_key(VNCCore *c, uint32_t keysym, bool down) {
     if (!c) return;
-    push_event(c, (VNCEvent){ EV_KEY, (int)keysym, down ? 1 : 0, 0 });
+    push_event(c, (VNCEvent){ EV_KEY, (int)keysym, down ? 1 : 0, 0, NULL });
 }
 
 void vnccore_clipboard(VNCCore *c, const char *utf8) {
     if (!c || !utf8) return;
     char *copy = strdup(utf8);
-    if (!copy) return;
-    pthread_mutex_lock(&c->lock);
-    if (!c->connected || c->stopping) {
-        pthread_mutex_unlock(&c->lock);
-        free(copy);
-        return;
-    }
-    free(c->clipboard);
-    c->clipboard = copy;
-    pthread_mutex_unlock(&c->lock);
-    wake_thread(c);
+    if (copy) push_event(c, (VNCEvent){ EV_CLIPBOARD, 0, 0, 0, copy });
 }

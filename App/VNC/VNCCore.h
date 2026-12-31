@@ -36,6 +36,14 @@ typedef struct {
     /// reasonKey, when known, names a localized explanation ("VNC.Reason.*"); error is
     /// LibVNCClient's own wording of what went wrong.
     void (*onDisconnected)(void *ctx, const char *error, const char *reasonKey);
+    /// Asked before anything made from the password goes to the server: the connection waits
+    /// for vnccore_answer_logon, which may be called from here or later, from any thread.
+    /// verified: the server has proved who it is, with a certificate checked against
+    /// trustAnchorsFile. passwordSent: this logon hands the server the password itself; the
+    /// classic VNC one only an answer worked out from it. NULL = as if refused for a server
+    /// that is not verified and would get the password, allowed for any other.
+    /// A server that hung up before a yes is connected to once more, and asked about again.
+    void (*onLogon)(void *ctx, bool verified, bool passwordSent);
 } VNCCoreCallbacks;
 
 /// Logon types a connection may use. Which one the server gets is the server's choice,
@@ -66,6 +74,10 @@ void vnccore_set_diagnostic_logging(bool enabled, const char *dir);
 /// Copies everything it needs from cfg. Nothing happens until vnccore_start.
 VNCCore *vnccore_create(const VNCCoreConfig *cfg, VNCCoreCallbacks cb, void *ctx);
 void vnccore_start(VNCCore *core);
+/// The answer to onLogon. Refused, the connection ends (VNC.Reason.NotTrusted) and the server
+/// has been sent nothing made from the password. Ignored when nothing was asked, or it has
+/// been answered.
+void vnccore_answer_logon(VNCCore *core, bool allow);
 /// Asks the connection to end; returns at once. onDisconnected follows, from the thread.
 void vnccore_stop(VNCCore *core);
 /// Only after onDisconnected (or for a core never started).
@@ -76,7 +88,8 @@ void vnccore_free(VNCCore *core);
 void vnccore_pointer(VNCCore *core, int x, int y, int buttonMask);
 /// An X11 keysym, pressed or released.
 void vnccore_key(VNCCore *core, uint32_t keysym, bool down);
-/// Puts text on the server's clipboard. Only the latest text waiting is sent.
+/// Puts text on the server's clipboard, in its turn among the keys and the clicks: a Paste
+/// sent after it is for this text.
 void vnccore_clipboard(VNCCore *core, const char *utf8);
 
 #ifdef __cplusplus

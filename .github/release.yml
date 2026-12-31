@@ -1,0 +1,24 @@
+# Sections of the release notes GitHub drafts from the labels of merged pull requests.
+# A pull request goes under the first section whose labels it carries.
+changelog:
+  categories:
+    - title: RDP
+      labels: [rdp]
+    - title: VNC
+      labels: [vnc]
+    - title: SSH, Telnet and SFTP
+      labels: [ssh]
+    - title: Interface
+      labels: [ui]
+    - title: Translations
+      labels: [translations]
+    - title: Build and packaging
+      labels: [build]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Tests and CI
+      labels: [tests, ci]
+    - title: Documentation
+      labels: [documentation]
+    - title: Other changes
+      labels: ["*"]

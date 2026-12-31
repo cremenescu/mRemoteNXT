@@ -13,8 +13,12 @@ struct TerminalTheme {
 }
 
 enum TerminalThemes {
-    /// "Implicit" (Default) = SwiftTerm's stock theme; we don't override it.
-    static let names = ["Implicit", "macOS Light", "Solarized Dark", "Dracula", "Nord", "Solarized Light"]
+    /// SwiftTerm's stock theme; we don't override it. This is its name in the preferences and in
+    /// a settings file: what is shown is `title(of:)`.
+    static let stock = "Implicit"
+    static let names = [stock, "macOS Light", "Solarized Dark", "Dracula", "Nord", "Solarized Light"]
+
+    static func title(of name: String) -> String { name == stock ? t("Settings.TerminalThemeDefault") : name }
 
     static let all: [String: TerminalTheme] = [
         "macOS Light": TerminalTheme(
@@ -39,7 +43,7 @@ enum TerminalThemes {
                    "002b36", "cb4b16", "586e75", "657b83", "839496", "6c71c4", "93a1a1", "fdf6e3"]),
     ]
 
-    // SwiftTerm's default ANSI palette (for restoring the "Implicit" theme).
+    // SwiftTerm's default ANSI palette (for restoring the stock theme).
     private static let defaultPalette = [
         "000000", "990001", "00a603", "999900", "0300b2", "b200b2", "00a5b2", "bfbfbf",
         "8a898a", "e50001", "00d800", "e5e500", "0700fe", "e500e5", "00e5e5", "e5e5e5",
@@ -57,7 +61,7 @@ enum TerminalThemes {
             defaultCaret = term.caretColor
         }
 
-        if name == "Implicit" || all[name] == nil {
+        if name == stock || all[name] == nil {
             term.installColors(defaultPalette.map(swiftTermColor))
             if let bg = defaultBg { term.nativeBackgroundColor = bg }
             if let fg = defaultFg { term.nativeForegroundColor = fg }

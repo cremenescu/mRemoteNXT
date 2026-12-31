@@ -4,6 +4,7 @@
 
 import SwiftUI
 import AppKit
+import Combine
 import Carbon.HIToolbox
 import MRNGCore
 
@@ -39,21 +40,38 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     private var client: RDPClient?
     private var desktop = CGSize(width: 1280, height: 800)
     private var statusLayer: CATextLayer?
+    /// What stands there, to be written again when the language changes.
+    private var statusText: (() -> String)?
+    private var languageNews: AnyCancellable?
     private var didConnectOnce = false
-    /// Modifiers as the server last heard them. Tracked separately from the Mac's flags
-    /// because they don't map one to one: Command can stand in for Ctrl, Option can be kept
-    /// away from Alt, and Alt is let go early while a composed character goes out.
-    private var sentCtrl = false
-    private var sentShift = false
-    private var sentAlt = false
+    /// Modifiers as the server last heard them. Tracked apart from the Mac's flags because
+    /// they don't map one to one: a Command key can be Ctrl or Win, Option can be kept away
+    /// from Alt, and Alt is let go while a composed character goes out.
+    private var keys = CommandKeyTracker()
+    /// True while the session can take input: key equivalents are claimed only then, so a
+    /// tab whose connection failed or is waiting for the server leaves them to the menus.
+    private var connected = false
+    /// Window and app notifications that take the keyboard away from the session.
+    private var focusObservers: [NSObjectProtocol] = []
     private var cadObserver: NSObjectProtocol?
+    /// Called when the session is on, and again each time one that dropped is back.
+    var onConnected: (() -> Void)?
+    /// Called when the connection dropped and is being made again by itself.
+    var onReconnecting: (() -> Void)?
+    /// Being made again; a picture says that it worked (see RDPCore's onReconnecting).
+    private var reconnecting = false
     /// Called on disconnect AFTER a successful connection (not on connect failure).
     var onDisconnect: (() -> Void)?
     /// Called whenever the session stops, failed connections included: the tab is dead.
     var onEnded: (() -> Void)?
     /// Asks the app layer to reconnect this tab (used after learning that the server
-    /// needs the legacy graphics path).
-    var onNeedsReconnect: (() -> Void)?
+    /// needs the legacy graphics path), with the servers let through without TLS so far.
+    var onNeedsReconnect: ((_ allowedWithoutTLS: Set<String>) -> Void)?
+    /// Reconnects this tab from its disconnected screen; the argument is whether the new
+    /// session keeps waiting for the server (the panel's checkbox).
+    var onReconnect: ((_ keepWaiting: Bool, _ automatic: Bool) -> Void)?
+    /// Reconnect button and "reconnect when available" checkbox, once the session has ended.
+    private var reconnectPanel: RDPReconnectPanel?
 
     private let session: Session
     private var didStart = false
@@ -88,11 +106,18 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 
     init(session: Session) {
         self.session = session
+        allowedWithoutTLS = session.rdpAllowedWithoutTLS
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
         layer?.contentsGravity = .resizeAspect
-        showStatus("Connecting to \(session.node.hostname)...")
+        let host = session.node.hostname
+        showStatus(String(format: t("VNC.Connecting"), host))
+        languageNews = LanguageManager.shared.objectWillChange.sink { [weak self] in
+            self?.writeStatus()
+            self?.reconnectPanel?.writeTexts()
+            self?.layoutReconnectPanel()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) unsupported") }
@@ -100,13 +125,49 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     deinit {
         client?.stop()
         if let obs = cadObserver { NotificationCenter.default.removeObserver(obs) }
+        focusObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
-    func stop() { client?.stop() }
+    func stop() {
+        stopped = true
+        dismissTrustQuestion()
+        // The tab is going away: no more probing for the server, and no reconnect after it.
+        reconnectPanel?.cancel()
+        client?.stop()
+    }
+    /// Set once the session is closed: an answer about the server arriving after that is ignored.
+    private var stopped = false
+    /// The question on screen about the certificate, or about a server without one, so a closed
+    /// session can take it down.
+    private weak var trustAlert: NSAlert?
+    /// Servers without TLS let through with Connect Once ("host:port"). A session that
+    /// reconnects by itself meets the same one again, and it is not asked about twice.
+    private var allowedWithoutTLS: Set<String>
+
+    private func dismissTrustQuestion() {
+        guard let sheet = trustAlert?.window, let parent = sheet.sheetParent else { return }
+        parent.endSheet(sheet, returnCode: .cancel)
+    }
 
     private var resizeWork: DispatchWorkItem?
 
     // Connect only after the view has a real size -> RDP resolution = tab pixels (Retina-aware).
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); startIfNeeded() }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        focusObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        focusObservers = []
+        if let w = window {
+            // Keys held while the window or the app goes to the background never see their
+            // release here: ⌘Tab, Spotlight, a click in another window.
+            let center = NotificationCenter.default
+            focusObservers = [
+                center.addObserver(forName: NSWindow.didResignKeyNotification, object: w,
+                                   queue: .main) { [weak self] _ in self?.releaseInput() },
+                center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil,
+                                   queue: .main) { [weak self] _ in self?.releaseInput() },
+            ]
+        }
+        startIfNeeded()
+    }
 
     /// Connecting is gated on the view having a real size, and a view can be handed one
     /// long after it was created — the last restored tab is laid out once, at zero size,
@@ -200,6 +261,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         super.layout()
         if !didStart { startIfNeeded() } else { scheduleResize() }
         layoutNotice()
+        layoutReconnectPanel()
     }
 
     /// Read straight from the defaults rather than threaded down through the view tree:
@@ -228,21 +290,38 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         UserDefaults.standard.object(forKey: "commandWClosesTab") as? Bool ?? true
     }
 
-    /// Which Command key stands in for Ctrl. Read per event, so a change applies at once.
-    static var commandAsCtrl: CommandAsCtrl {
-        CommandAsCtrl(rawValue: UserDefaults.standard.string(forKey: "rdpCommandAsCtrl") ?? "") ?? .both
+    /// What each Command key does, and the other keyboard settings, read from the defaults
+    /// per event, so a change applies at once.
+    static var commandKeySettings: CommandKeySettings {
+        let d = UserDefaults.standard
+        let roles = CommandKeySettings.roles(left: d.string(forKey: "rdpLeftCommand"),
+                                             right: d.string(forKey: "rdpRightCommand"),
+                                             commandAsCtrl: d.string(forKey: "rdpCommandAsCtrl"))
+        return CommandKeySettings(left: roles.left, right: roles.right,
+                                  optionSendsAlt: optionSendsAlt,
+                                  commandWClosesTab: commandWClosesTab,
+                                  commandQQuits: d.object(forKey: "commandQQuits") as? Bool ?? true,
+                                  loneLeftCommandOpensStart: d.bool(forKey: "rdpLoneCommandStart"),
+                                  winOnlyInFullScreen: d.bool(forKey: "rdpWinOnlyInFullScreen"))
     }
 
-    /// Whether the Command key held in `flags` is one that stands in for Ctrl. The
-    /// device-dependent bits tell the two Command keys apart (NX_DEVICELCMDKEYMASK and
-    /// NX_DEVICERCMDKEYMASK in IOKit's event headers).
+    /// The modifier keys held in `flags`. The device-dependent bits tell the two Command keys
+    /// apart (NX_DEVICELCMDKEYMASK and NX_DEVICERCMDKEYMASK in IOKit's event headers); an
+    /// event that carries neither counts as the left one.
+    static func held(_ flags: NSEvent.ModifierFlags) -> HeldModifiers {
+        let command = flags.contains(.command)
+        let right = command && flags.rawValue & 0x10 != 0
+        let left = command && (flags.rawValue & 0x08 != 0 || !right)
+        return HeldModifiers(control: flags.contains(.control), shift: flags.contains(.shift),
+                             option: flags.contains(.option), leftCommand: left, rightCommand: right)
+    }
+
+    /// Whether the Command key held in `flags` is one set to Ctrl. For VNC, where a Command
+    /// key set to Win acts as one set to Mac.
     static func redirectedCommandHeld(_ flags: NSEvent.ModifierFlags) -> Bool {
-        guard flags.contains(.command) else { return false }
-        switch commandAsCtrl {
-        case .both: return true
-        case .left: return flags.rawValue & 0x08 != 0
-        case .right: return flags.rawValue & 0x10 != 0
-        }
+        let h = held(flags)
+        let s = commandKeySettings
+        return (h.leftCommand && s.left == .ctrl) || (h.rightCommand && s.right == .ctrl)
     }
 
     /// How the remote desktop is sized, from the connection's Resolution attribute.
@@ -261,8 +340,9 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         case "SmartSize":
             return .smart
         case "Fullscreen":
-            // What mstsc would take for the whole screen: the screen's pixels. Shown scaled in
-            // a tab, 1:1 once the window is in full screen.
+            // What mstsc would take for the whole screen: the screen's pixels, 1:1 in full
+            // screen, where the session goes by itself as it opens (SessionFullScreen). Shown
+            // scaled once it is brought back to its tab.
             let screen = window?.screen ?? NSScreen.main
             let s = screen?.backingScaleFactor ?? 2
             let f = screen?.frame.size ?? CGSize(width: 1920, height: 1080)
@@ -350,6 +430,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         c.delegate = self
         applyGateway(to: c, user: user, domain: domain)
         c.setSound(node.redirectSound)
+        c.setNewerGraphics(UserDefaults.standard.bool(forKey: "rdpNewerGraphics"))
         // Announce the layout before connecting: it travels in the client info PDU, and
         // without it the server resolves key positions through whatever layout the session
         // happens to be configured with.
@@ -427,7 +508,13 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 
     // MARK: - Status overlay
 
-    private func showStatus(_ text: String) {
+    private func showStatus(_ text: @autoclosure @escaping () -> String) {
+        statusText = text
+        writeStatus()
+    }
+
+    private func writeStatus() {
+        guard let text = statusText?() else { return }
         let tl = statusLayer ?? CATextLayer()
         tl.string = text
         tl.fontSize = 14
@@ -443,7 +530,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         tl.frame = CGRect(x: 0, y: bounds.midY - h / 2, width: max(1, bounds.width), height: h)
         if statusLayer == nil { layer?.addSublayer(tl); statusLayer = tl }
     }
-    private func clearStatus() { statusLayer?.removeFromSuperlayer(); statusLayer = nil }
+    private func clearStatus() { statusLayer?.removeFromSuperlayer(); statusLayer = nil; statusText = nil }
 
     /// A strip across the top of the desktop that goes away by itself. It sits over the
     /// remote image rather than taking room from it, so the desktop size never changes for
@@ -490,11 +577,20 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     func rdpClient(_ client: RDPClient, didConnectWithWidth width: Int32, height: Int32) {
         desktop = CGSize(width: Int(width), height: Int(height))
         didConnectOnce = true
+        connected = true
         connectedAt = Date()
+        onConnected?()
     }
 
     func rdpClient(_ client: RDPClient, didUpdate image: CGImage) {
+        // A session that comes back after an automatic reconnect gets no didConnect (FreeRDP
+        // doesn't run PostConnect again): its next picture is what says it is back.
+        if didConnectOnce { connected = true }
         clearStatus()
+        if reconnecting {
+            reconnecting = false
+            onConnected?()
+        }
         layer?.contents = image
         framesShown &+= 1
         if let notice = keyboardNotice {
@@ -539,7 +635,7 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         alert.informativeText = message
         if consentRequired {
             alert.addButton(withTitle: t("Gateway.Accept"))
-            alert.addButton(withTitle: t("Gateway.Decline"))
+            alert.addCancelButton(withTitle: t("Gateway.Decline"))
         } else {
             alert.addButton(withTitle: t("Gateway.OK"))
         }
@@ -548,6 +644,169 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             return
         }
         alert.beginSheetModal(for: window) { reply($0 == .alertFirstButtonReturn) }
+    }
+
+    /// The TLS certificate of the server or its RD Gateway. Trusted by the system or the same
+    /// as last time: go on. Otherwise ask (or refuse, under the strict policy) — see
+    /// RDPCertificateTrust for the order of the checks.
+    func rdpClient(_ client: RDPClient, verifyCertificatePEM pem: String, host: String,
+                   port: Int32, isGateway: Bool, reply: @escaping (Bool) -> Void) {
+        let node = session.node
+        let policy = trustPolicy
+        // The system evaluation can block on the network (fetching a missing intermediate),
+        // so it runs off the main thread; only the sheet comes back here.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let verdict = RDPCertificateTrust.evaluate(pem: pem, host: host, port: Int(port),
+                                                       policy: policy,
+                                                       store: RDPCertificateTrust.DefaultsStore.shared)
+            DispatchQueue.main.async {
+                guard let self, !self.stopped else { reply(false); return }
+                self.presentCertificateVerdict(verdict, policy: policy, node: node, host: host, port: port,
+                                               isGateway: isGateway, reply: reply)
+            }
+        }
+    }
+
+    /// What Settings and the connection say about a server this Mac cannot verify.
+    private var trustPolicy: RDPCertificateTrust.Policy {
+        RDPCertificateTrust.effectivePolicy(
+            appPolicy: RDPCertificateTrust.Policy(
+                rawValue: UserDefaults.standard.string(forKey: "rdpServerVerification") ?? "") ?? .ask,
+            authenticationLevel: session.node.rdpAuthenticationLevel)
+    }
+
+    private func presentCertificateVerdict(_ verdict: RDPCertificateTrust.Verdict,
+                                           policy: RDPCertificateTrust.Policy, node: MRNGNode,
+                                           host: String, port: Int32, isGateway: Bool,
+                                           reply: @escaping (Bool) -> Void) {
+        let store = RDPCertificateTrust.DefaultsStore.shared
+        let storeKey = RDPCertificateTrust.storeKey(host: host, port: Int(port))
+        // A gateway is always reached over TLS: only the servers are held to it.
+        let keepCertificate = {
+            guard !isGateway else { return }
+            RDPServerTrust.keepCertificate(of: storeKey, policy: policy, certificates: store, servers: .rdp)
+        }
+        let info: RDPCertificateTrust.CertificateInfo
+        let previous: String?
+        switch verdict {
+        case .accept: keepCertificate(); reply(true); return
+        case .reject: reply(false); return
+        case .askNew(let i): info = i; previous = nil
+        case .askChanged(let i, let p): info = i; previous = p
+        }
+
+        let alert = NSAlert()
+        let target = isGateway ? String(format: t("Cert.GatewayTarget"), host) : host
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .none
+        var details = String(format: t("Cert.Details"),
+                             info.subject, info.issuer,
+                             info.notBefore.map(df.string(from:)) ?? "?",
+                             info.notAfter.map(df.string(from:)) ?? "?",
+                             info.fingerprint)
+        if info.selfSigned { details += "\n\n" + t("Cert.SelfSigned") }
+        if let previous {
+            // Changed: the dangerous case. Return does not go on either.
+            alert.alertStyle = .critical
+            alert.messageText = String(format: t("Cert.ChangedTitle"), target, node.name)
+            alert.informativeText = t("Cert.ChangedBody") + "\n\n" + details + "\n\n"
+                + String(format: t("Cert.PreviousFingerprint"), previous)
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.addButton(withTitle: t("Cert.TrustNew"))
+            alert.cancelWithFirstButton()
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = String(format: t("Cert.NewTitle"), target, node.name)
+            alert.informativeText = t("Cert.NewBody") + "\n\n" + details
+            alert.addButton(withTitle: t("Cert.TrustAndRemember"))
+            alert.addButton(withTitle: t("Cert.ConnectOnce"))
+            alert.addCancelButton(withTitle: t("Cert.Cancel"))
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            // The session was closed while the sheet was up: nothing to trust any more.
+            guard let self, !self.stopped else { reply(false); return }
+            if previous != nil {
+                guard response == .alertSecondButtonReturn else { reply(false); return }
+                store.remember(info, for: storeKey)
+                keepCertificate()
+                reply(true)
+            } else {
+                switch response {
+                case .alertFirstButtonReturn:
+                    store.remember(info, for: storeKey)
+                    keepCertificate()
+                    reply(true)
+                case .alertSecondButtonReturn:
+                    reply(true)
+                default:
+                    reply(false)
+                }
+            }
+        }
+        guard let window else { finish(alert.runModal()); return }
+        trustAlert = alert
+        alert.beginSheetModal(for: window, completionHandler: finish)
+    }
+
+    /// The server has no TLS, only RDP's old encryption, so there is no certificate to judge
+    /// and the password has not been sent yet. See RDPServerTrust for the order of the checks.
+    @objc(rdpClient:serverWithoutTLS:port:reply:)
+    func rdpClient(_ client: RDPClient, serverWithoutTLS host: String, port: Int32,
+                   reply: @escaping (Bool) -> Void) {
+        guard !stopped else { reply(false); return }
+        let key = RDPCertificateTrust.storeKey(host: host, port: Int(port))
+        let verdict = RDPServerTrust.evaluate(
+            policy: trustPolicy,
+            certificateRemembered: RDPCertificateTrust.DefaultsStore.shared.fingerprint(for: key) != nil,
+            remembered: KnownServers.rdp.server(for: key))
+        switch verdict {
+        case .accept: reply(true)
+        case .reject: reply(false)
+        case .askNew where allowedWithoutTLS.contains(key): reply(true)
+        case .askNew: askAboutServerWithoutTLS(host, key: key, changed: false, reply: reply)
+        case .askChanged: askAboutServerWithoutTLS(host, key: key, changed: true, reply: reply)
+        }
+    }
+
+    /// Whether to go on without TLS, as a sheet on this window. The tab may not be the one on
+    /// screen, so the title names the connection. `changed`: the server had a certificate before.
+    private func askAboutServerWithoutTLS(_ host: String, key: String, changed: Bool,
+                                          reply: @escaping (Bool) -> Void) {
+        let alert = NSAlert()
+        if changed {
+            // The dangerous case: Return does not go on either.
+            alert.alertStyle = .critical
+            alert.messageText = String(format: t("RDP.NoTLS.ChangedTitle"), host, session.node.name)
+            alert.informativeText = t("RDP.NoTLS.ChangedBody")
+            alert.addButton(withTitle: t("Cert.Cancel"))
+            alert.addButton(withTitle: t("VNC.Trust.ConnectAnyway"))
+            alert.cancelWithFirstButton()
+        } else {
+            alert.alertStyle = .warning
+            alert.messageText = String(format: t("RDP.NoTLS.NewTitle"), host, session.node.name)
+            alert.informativeText = t("RDP.NoTLS.NewBody")
+            alert.addButton(withTitle: t("Cert.TrustAndRemember"))
+            alert.addButton(withTitle: t("Cert.ConnectOnce"))
+            alert.addCancelButton(withTitle: t("Cert.Cancel"))
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            // The session was closed while the question was up: nobody to sign in any more.
+            guard let self, !self.stopped else { reply(false); return }
+            switch (response, changed) {
+            case (.alertFirstButtonReturn, false), (.alertSecondButtonReturn, true):
+                KnownServers.rdp.remember(key, verified: false)
+                reply(true)
+            case (.alertSecondButtonReturn, false):
+                self.allowedWithoutTLS.insert(key)
+                reply(true)
+            default:
+                reply(false)
+            }
+        }
+        guard let window else { finish(alert.runModal()); return }
+        trustAlert = alert
+        alert.beginSheetModal(for: window, completionHandler: finish)
     }
 
     /// Explorer copied files: offer them to the Finder. Nothing is transferred until a paste.
@@ -562,24 +821,76 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         // The pipeline was advertised before the server identified itself, so this
         // connection can't be salvaged — reconnect, which now starts on the legacy path.
         showStatus(t("Status.ReconnectingLegacyGraphics"))
-        onNeedsReconnect?()
+        onNeedsReconnect?(allowedWithoutTLS)
     }
 
     func rdpClient(_ client: RDPClient, isReconnectingAttempt attempt: Int32) {
+        connected = false
+        releaseInput()
         let host = session.node.hostname
         showStatus(attempt == 0 ? String(format: t("RDP.Reconnecting"), host)
                                 : String(format: t("RDP.ReconnectingAttempt"), host, Int(attempt), 10))
+        reconnecting = true
+        onReconnecting?()
     }
 
     func rdpClient(_ client: RDPClient, didDisconnectWithError error: String?, reason: String?) {
+        connected = false
+        releaseInput()
+        dismissTrustQuestion()
         // The explanation first; FreeRDP's own wording, which names the exact code, under it.
         if let reason {
             showStatus(t(reason) + (error.map { "\n" + $0 } ?? ""))
         } else {
             showStatus(error ?? t("RDP.Disconnected"))
         }
+        let waiting = offerReconnect(reason: reason)
         onEnded?()
-        if didConnectOnce { onDisconnect?() }
+        // Closing the tab on disconnect would also end the wait for the server.
+        if didConnectOnce && !waiting { onDisconnect?() }
+    }
+
+    // MARK: - Reconnect from the disconnected tab
+
+    /// Endings that were meant (signing out, a session taken over, ended inside Windows, by
+    /// an administrator or at the idle limit) or that would only fail again (logon or
+    /// certificate refused, a server without TLS refused, no account, no such host, a TLS
+    /// setup that failed): waiting for the server and reconnecting would be wrong or loop.
+    private static let reasonsNotToWaitFor: Set<String> = [
+        "RDP.Reason.SignedOut", "RDP.Reason.DisconnectedInside", "RDP.Reason.TakenOver",
+        "RDP.Reason.LoggedOffByAdmin", "RDP.Reason.ByAdmin", "RDP.Reason.IdleTimeout",
+        "RDP.Reason.Closed", "RDP.Reason.NoPassword", "RDP.Reason.NoUser",
+        "RDP.Reason.BadCredentials", "RDP.Reason.PasswordExpired", "RDP.Reason.AccountBlocked",
+        "RDP.Reason.NoRights", "RDP.Reason.Denied", "RDP.Reason.FreshCredentials",
+        "RDP.Reason.CertificateRejected", "RDP.Reason.NoTLS", "RDP.Reason.HostNotFound",
+        "RDP.Reason.TLS",
+    ]
+
+    /// Puts the Reconnect button and the checkbox on the ended tab. Returns whether the tab
+    /// is now waiting for the server to reconnect by itself.
+    private func offerReconnect(reason: String?) -> Bool {
+        guard reconnectPanel == nil, onReconnect != nil else { return false }
+        let canWait = reason.map { !Self.reasonsNotToWaitFor.contains($0) } ?? true
+        let wanted = session.rdpReconnectWhenAvailable
+            ?? (UserDefaults.standard.object(forKey: "rdpReconnectWhenAvailable") as? Bool ?? false)
+        let node = session.node
+        let panel = RDPReconnectPanel(
+            host: node.hostname, port: node.port, viaGateway: node.hasGateway,
+            serverWentDown: reason == "RDP.Reason.ServerReboot" || reason == "RDP.Reason.ServerShutdown",
+            waiting: wanted && canWait)
+        panel.onReconnect = { [weak self] keepWaiting, automatic in self?.onReconnect?(keepWaiting, automatic) }
+        addSubview(panel)
+        reconnectPanel = panel
+        layoutReconnectPanel()
+        return wanted && canWait
+    }
+
+    private func layoutReconnectPanel() {
+        guard let panel = reconnectPanel else { return }
+        let size = panel.fittingSize
+        let top = (statusLayer?.frame.minY ?? bounds.midY) - 16
+        panel.frame = NSRect(x: (bounds.width - size.width) / 2, y: top - size.height,
+                             width: size.width, height: size.height).integral
     }
 
     // MARK: - Coordinates (aspect-fit view -> RDP desktop)
@@ -608,13 +919,13 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
     override func mouseMoved(with e: NSEvent)    { let (x, y) = rdpPoint(e); client?.mouseMoveTo(x: x, y: y) }
     override func mouseDragged(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseMoveTo(x: x, y: y) }
     override func rightMouseDragged(with e: NSEvent) { let (x, y) = rdpPoint(e); client?.mouseMoveTo(x: x, y: y) }
-    override func mouseDown(with e: NSEvent)     { let (x, y) = rdpPoint(e); client?.mouseButton(1, down: true, x: x, y: y) }
+    override func mouseDown(with e: NSEvent)     { clicked(e); let (x, y) = rdpPoint(e); client?.mouseButton(1, down: true, x: x, y: y) }
     override func mouseUp(with e: NSEvent)       { let (x, y) = rdpPoint(e); client?.mouseButton(1, down: false, x: x, y: y) }
-    override func rightMouseDown(with e: NSEvent){ let (x, y) = rdpPoint(e); client?.mouseButton(2, down: true, x: x, y: y) }
+    override func rightMouseDown(with e: NSEvent){ clicked(e); let (x, y) = rdpPoint(e); client?.mouseButton(2, down: true, x: x, y: y) }
     override func rightMouseUp(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseButton(2, down: false, x: x, y: y) }
-    override func otherMouseDown(with e: NSEvent){ let (x, y) = rdpPoint(e); client?.mouseButton(3, down: true, x: x, y: y) }
+    override func otherMouseDown(with e: NSEvent){ clicked(e); let (x, y) = rdpPoint(e); client?.mouseButton(3, down: true, x: x, y: y) }
     override func otherMouseUp(with e: NSEvent)  { let (x, y) = rdpPoint(e); client?.mouseButton(3, down: false, x: x, y: y) }
-    override func scrollWheel(with e: NSEvent)   { let (x, y) = rdpPoint(e); client?.scrollSteps(Int32(e.deltaY.rounded()), x: x, y: y) }
+    override func scrollWheel(with e: NSEvent)   { keys.scrolled(); let (x, y) = rdpPoint(e); client?.scrollSteps(Int32(e.deltaY.rounded()), x: x, y: y) }
 
     // Report mouseMoved even without a pressed button.
     override func updateTrackingAreas() {
@@ -637,54 +948,132 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 
     // MARK: - Keyboard
 
-    /// Key equivalents reach the view before the menu bar. Only ⌘W is claimed here, and only
-    /// when Settings gives it to the session: everything else stays with the menus.
+    /// Sends what the modifier tracker decided.
+    private func send(_ events: [RemoteKeyEvent]) {
+        guard let client else { return }
+        for event in events {
+            switch event {
+            case .modifier(let m, let down):
+                let key: RDPSpecialKey
+                switch m {
+                case .ctrl: key = .keyControl
+                case .shift: key = .keyShift
+                case .alt: key = .keyAlt
+                case .win: key = .keyCommand  // the left Windows key, E0 5B
+                }
+                client.keySpecial(key.rawValue, down: down)
+            case .scancode(let code, let extended, let down):
+                client.keyScancode(code, extended: extended, down: down)
+            }
+        }
+    }
+
+    /// Brings the tracker up to date with Settings and with where the session is shown.
+    private func refreshKeySettings() {
+        keys.settings = Self.commandKeySettings.effective(inFullScreen: SessionFullScreen.isOut(session.id))
+    }
+
+    /// The system's counts of key presses and clicks. They move for the keys macOS keeps for
+    /// itself as well (⌘Tab, ⌘Space, ⌘⇧4), which never reach the view; reading them needs
+    /// no permission.
+    private static func inputCounts() -> InputCounts {
+        func count(_ type: CGEventType) -> UInt32 {
+            CGEventSource.counterForEventType(.hidSystemState, eventType: type)
+        }
+        return InputCounts(keyDowns: count(.keyDown), leftClicks: count(.leftMouseDown),
+                           rightClicks: count(.rightMouseDown), otherClicks: count(.otherMouseDown))
+    }
+
+    private func clicked(_ e: NSEvent) {
+        // AppKit gives a view the keyboard for a click of the left button only.
+        if window?.firstResponder !== self { window?.makeFirstResponder(self) }
+        refreshKeySettings()
+        send(keys.click(held: Self.held(e.modifierFlags)))
+    }
+
+    /// Lets go of every modifier the server still holds: the session lost the keyboard, and
+    /// the releases would go elsewhere.
+    private func releaseInput() {
+        send(keys.releaseAll())
+    }
+
+    override func resignFirstResponder() -> Bool {
+        releaseInput()
+        return super.resignFirstResponder()
+    }
+
+    /// Presses and releases a key that types no character, or the key at that position;
+    /// false when there is none to send.
+    private func tapKey(_ keyCode: UInt16) -> Bool {
+        guard let client else { return false }
+        if let special = Self.specialKey(for: keyCode) {
+            client.keySpecial(special, down: true)
+            client.keySpecial(special, down: false)
+        } else if let key = Self.functionKey(for: keyCode) {
+            client.keyScancode(key.code, extended: key.extended, down: true)
+            client.keyScancode(key.code, extended: key.extended, down: false)
+        } else if let code = Self.scancode(for: keyCode) {
+            client.keyScancode(code, extended: false, down: true)
+            client.keyScancode(code, extended: false, down: false)
+        } else {
+            return false
+        }
+        return true
+    }
+
+    private static func hasKey(_ keyCode: UInt16) -> Bool {
+        specialKey(for: keyCode) != nil || functionKey(for: keyCode) != nil || scancode(for: keyCode) != nil
+    }
+
+    /// Key equivalents reach the view before the menu bar. While the session is connected,
+    /// a Command key set to Win takes every chord, and one set to Ctrl takes ⌘W and ⌘Q when
+    /// Settings gives them to the session; everything else stays with the menus. The press
+    /// and the release go out together: AppKit doesn't deliver the key's release while
+    /// Command is held.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if !Self.commandWClosesTab, event.type == .keyDown, window?.firstResponder === self,
-           event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
-           event.charactersIgnoringModifiers?.lowercased() == "w",
-           Self.redirectedCommandHeld(event.modifierFlags),
-           let code = Self.scancode(for: event.keyCode) {
-            // Ctrl is already down on the server: flagsChanged pressed it with Command.
-            client?.keyScancode(code, extended: false, down: true)
-            client?.keyScancode(code, extended: false, down: false)
+        guard event.type == .keyDown, window?.firstResponder === self else {
+            return super.performKeyEquivalent(with: event)
+        }
+        refreshKeySettings()
+        let plan = keys.keyEquivalent(character: event.charactersIgnoringModifiers,
+                                      held: Self.held(event.modifierFlags),
+                                      connected: connected, hasKey: Self.hasKey(event.keyCode))
+        switch plan {
+        case .menu:
+            return super.performKeyEquivalent(with: event)
+        case .key(let before):
+            send(before)
+            _ = tapKey(event.keyCode)
+            return true
+        case .events(let events):
+            // A held chord repeats; Alt+F4 once is enough.
+            if !event.isARepeat { send(events) }
             return true
         }
-        return super.performKeyEquivalent(with: event)
     }
 
     override func keyDown(with e: NSEvent) { handleKey(e, down: true) }
     override func keyUp(with e: NSEvent)   { handleKey(e, down: false) }
 
-    /// Maps modifier changes (Shift/Ctrl/Option/Cmd) to RDP scancodes.
-    /// Cmd is "virtualized" as Ctrl so Mac shortcuts (Cmd+C) become Ctrl+C in Windows —
-    /// both Command keys by default, or just the one chosen in Settings.
+    /// Modifier changes (Shift, Ctrl, Option, Command) as the tracker maps them: a Command
+    /// key can be Ctrl, Win or the Mac's, as chosen in Settings.
     override func flagsChanged(with event: NSEvent) {
-        let flags = event.modifierFlags
-        let ctrl = flags.contains(.control) || Self.redirectedCommandHeld(flags)
-        if ctrl != sentCtrl {
-            client?.keySpecial(RDPSpecialKey.keyControl.rawValue, down: ctrl)
-            sentCtrl = ctrl
-        }
-        let shift = flags.contains(.shift)
-        if shift != sentShift {
-            client?.keySpecial(RDPSpecialKey.keyShift.rawValue, down: shift)
-            sentShift = shift
-        }
-        let alt = flags.contains(.option) && Self.optionSendsAlt
-        if alt != sentAlt {
-            client?.keySpecial(RDPSpecialKey.keyAlt.rawValue, down: alt)
-            sentAlt = alt
-        }
+        // Before the paste itself: the server needs a moment to take in what it is offered.
+        client?.offerPasteboardIfChanged()
+        refreshKeySettings()
+        send(keys.modifiersChanged(to: Self.held(event.modifierFlags), keyCode: event.keyCode,
+                                   counts: Self.inputCounts()))
     }
 
     private func handleKey(_ e: NSEvent, down: Bool) {
         let flags = e.modifierFlags
-        let redirectedCommand = Self.redirectedCommandHeld(flags)
-        // A Command key that doesn't stand in for Ctrl belongs to the Mac. Whatever reaches
-        // us with it held was not a menu shortcut, and typing the bare letter would be wrong.
-        if flags.contains(.command), !redirectedCommand { return }
-        let ctrlHeld = flags.contains(.control) || redirectedCommand
+        let optionComposes = flags.contains(.option) && e.characters != e.charactersIgnoringModifiers
+        refreshKeySettings()
+        // nil: a Command key that belongs to the Mac is held. Whatever reaches us with it
+        // was not a menu shortcut, and typing the bare letter would be wrong.
+        guard let plan = keys.key(down: down, held: Self.held(flags), composing: optionComposes) else { return }
+        send(plan.before)
+        let ctrlHeld = keys.ctrlHeld(Self.held(flags))
         // Ctrl+Option+Delete is the Mac spelling of Ctrl+Alt+Del: the Mac's Delete is the PC's
         // Backspace, and the secure attention sequence wants Del. Ctrl is already down on the
         // server; Alt may not be, when Option is kept away from it.
@@ -692,10 +1081,11 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             if down {
                 let alt = RDPSpecialKey.keyAlt.rawValue
                 let del = RDPSpecialKey.keyDelete.rawValue
-                if !sentAlt { client?.keySpecial(alt, down: true) }
+                let altSent = keys.sent.contains(.alt)
+                if !altSent { client?.keySpecial(alt, down: true) }
                 client?.keySpecial(del, down: true)
                 client?.keySpecial(del, down: false)
-                if !sentAlt { client?.keySpecial(alt, down: false) }
+                if !altSent { client?.keySpecial(alt, down: false) }
             }
             return
         }
@@ -703,12 +1093,25 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
             client?.keySpecial(special, down: down)
             return
         }
+        // Keys that type no character go by position, with whatever modifiers are held:
+        // sent as characters, F1 arrived as U+F704 and Home as U+F729, which Windows can't read.
+        // F15 sits where a PC keyboard has Pause. Pause has no scancode of its own: it goes as
+        // E1 1D 45, press and release together, as mstsc sends it, and nothing on the release.
+        // With Ctrl held it is Break, which the table below gives as E0 46.
+        if e.keyCode == 113, !ctrlHeld {
+            if down { client?.keyPause() }
+            return
+        }
+        if let key = Self.functionKey(for: e.keyCode) {
+            client?.keyScancode(key.code, extended: key.extended, down: down)
+            return
+        }
         // Shortcuts (Ctrl+C, Cmd+Z, ...) must go out as scancodes: Windows treats a
         // unicode key event as literal text and ignores the held modifiers, so the
         // unicode path types the letter instead of firing the accelerator. Plain
         // typing stays on unicode so any keyboard layout produces the right character
         // without the client and server layouts having to agree.
-        if ctrlHeld, let code = Self.scancode(for: e.keyCode) {
+        if plan.shortcut, let code = Self.scancode(for: e.keyCode) {
             client?.keyScancode(code, extended: false, down: down)
             return
         }
@@ -721,8 +1124,6 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         // Option is left out of the position path on purpose. macOS composes with Option where
         // Windows composes with AltGr, and Alt plus a position would arrive as a menu
         // accelerator; what Option composes goes by character instead, just below.
-        let optionComposes = e.modifierFlags.contains(.option)
-            && e.characters != e.charactersIgnoringModifiers
         if !down, tappedKeys.remove(e.keyCode) != nil { return }
         // A character the Mac composed with Option, or any character when the layouts only
         // come close: send the keystroke that types it on the Windows layout — AltGr and Shift
@@ -747,14 +1148,8 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         }
         // Option is a modifier to macOS and a composition key to the layout, and we cannot
         // have it both ways: flagsChanged has already pressed Alt on the server, so sending
-        // `@` now would arrive as Alt+@ and be read as an accelerator rather than text.
-        // Release it for the duration. Whichever way the user lets go of Option afterwards,
-        // flagsChanged sends its own release — a duplicate release is harmless, a stuck Alt
-        // is not.
-        if down, sentAlt, e.modifierFlags.contains(.option), e.characters != e.charactersIgnoringModifiers {
-            client?.keySpecial(RDPSpecialKey.keyAlt.rawValue, down: false)
-            sentAlt = false
-        }
+        // `@` with it would arrive as Alt+@ and be read as an accelerator rather than text.
+        // The tracker let go of it above, for a key Option composes.
         client?.keyChar(UInt16(scalar.value & 0xFFFF), down: down)
     }
 
@@ -766,13 +1161,10 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
               let chars = e.characters, chars.count == 1, let ch = chars.first,
               let key = WindowsLayouts.key(for: ch, klid: klid) else { return false }
         let shift = RDPSpecialKey.keyShift.rawValue
-        let alt = RDPSpecialKey.keyAlt.rawValue
         // Option may be holding Alt down on the server; AltGr is the right Alt, and a left
         // Alt held with it would turn the keystroke into a menu accelerator.
-        if sentAlt {
-            client.keySpecial(alt, down: false)
-            sentAlt = false
-        }
+        send(keys.letGo(.alt))
+        let sentShift = keys.sent.contains(.shift)
         let flipShift = key.shift != sentShift
         if flipShift { client.keySpecial(shift, down: key.shift) }
         if key.altGr { client.keyScancode(0x38, extended: true, down: true) }
@@ -846,6 +1238,24 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
         }
     }
 
+    /// F1–F20, Home, End, Page Up, Page Down and Help (the PC's Insert, where Apple's
+    /// keyboards had it), by macOS keycode (HIToolbox's kVK_ constants).
+    private static let functionKeyCodes: Set<UInt16> = [
+        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111,  // F1–F12
+        105, 107, 113, 106, 64, 79, 80, 90,                      // F13–F20
+        115, 119, 116, 121, 114,                                 // Home, End, PgUp, PgDn, Help
+    ]
+
+    /// The set-1 scancode of a key that types no character, from FreeRDP's own table for
+    /// Mac keycodes (WinPR). F13 and F15 come out there as Print Screen and Break (E0 46,
+    /// what a keyboard sends for Ctrl+Pause), two keys a Mac keyboard doesn't have.
+    static func functionKey(for keyCode: UInt16) -> (code: UInt8, extended: Bool)? {
+        guard functionKeyCodes.contains(keyCode) else { return nil }
+        let sc = RDPClient.scancode(forMacKeyCode: keyCode)
+        guard sc & 0xFF != 0 else { return nil }
+        return (UInt8(sc & 0xFF), sc & 0x100 != 0)
+    }
+
     static func specialKey(for keyCode: UInt16) -> Int? {
         switch keyCode {
         case 36, 76: return RDPSpecialKey.keyEnter.rawValue
@@ -866,47 +1276,43 @@ final class RDPNSView: NSView, RDPClientDelegate, SessionPreviewing {
 struct RDPContainer: NSViewRepresentable {
     let session: Session
     let isActive: Bool
+    var onConnected: () -> Void = {}
+    var onReconnecting: () -> Void = {}
     var onDisconnect: () -> Void = {}
     var onEnded: () -> Void = {}
-    var onNeedsReconnect: () -> Void = {}
+    var onNeedsReconnect: (_ allowedWithoutTLS: Set<String>) -> Void = { _ in }
+    var onReconnect: (_ keepWaiting: Bool, _ automatic: Bool) -> Void = { _, _ in }
 
     func makeNSView(context: Context) -> SessionHostView<RDPNSView> {
         let view = RDPNSView(session: session)
+        view.onConnected = onConnected
+        view.onReconnecting = onReconnecting
         view.onDisconnect = onDisconnect
         view.onEnded = onEnded
         view.onNeedsReconnect = onNeedsReconnect
+        view.onReconnect = onReconnect
         SessionViews.shared.register(session.id, view)
         view.isActiveTab = isActive
         let host = SessionHostView(content: view, hiddenSizing: .whenSettled)
         host.isActive = isActive
+        SessionFullScreen.register(host, for: session.id)
         return host
     }
 
     func updateNSView(_ host: SessionHostView<RDPNSView>, context: Context) {
         let view = host.content
         view.ensureStarted()
-        // Only the tab on screen may set the cursor or hear the mouse.
-        view.isActiveTab = isActive
+        // Only the session on screen may set the cursor or hear the mouse: the tab on screen,
+        // or a session out in full screen, whichever tab is picked here.
+        view.isActiveTab = isActive || host.isLent
         // The host sizes the desktop view only while it is on screen; tell it which that is.
         host.isActive = isActive
-        guard isActive else { return }
-        DispatchQueue.main.async {
-            guard let w = view.window else { return }
-            // Don't steal focus while the user is typing in a text field (e.g. search).
-            if w.firstResponder is NSText { return }
-            if w.firstResponder !== view { w.makeFirstResponder(view) }
-        }
+        if !isActive { WindowKeyboard.takeBack(from: host) } else if !host.isLent { WindowKeyboard.offer(to: view) }
     }
 
     static func dismantleNSView(_ host: SessionHostView<RDPNSView>, coordinator: ()) {
         host.content.stop()
     }
-}
-
-/// Which Command key stands in for Ctrl in an RDP session; the other stays the Mac's.
-enum CommandAsCtrl: String, CaseIterable, Identifiable {
-    case both, left, right
-    var id: String { rawValue }
 }
 
 // MARK: - Keyboard layout

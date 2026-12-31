@@ -180,12 +180,14 @@ public enum ConfConsSerializer {
                                                   iterations: doc.kdfIterations) else { return nil }
             body = sealed
         }
+        // The root's values come from the file as much as the nodes' do, and go through the
+        // same escaping: an & or a < in one of them made a file that would not open again.
         var s = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
         s += "<mrng:Connections xmlns:mrng=\"http://mremoteng.org\" Name=\"Connections\""
-        s += " Export=\"false\" EncryptionEngine=\"\(doc.encryptionEngine)\""
-        s += " BlockCipherMode=\"\(doc.blockCipherMode)\" KdfIterations=\"\(doc.kdfIterations)\""
+        s += " Export=\"false\" EncryptionEngine=\"\(escape(doc.encryptionEngine))\""
+        s += " BlockCipherMode=\"\(escape(doc.blockCipherMode))\" KdfIterations=\"\(doc.kdfIterations)\""
         s += " FullFileEncryption=\"\(doc.fullFileEncryption ? "true" : "false")\" Protected=\"\(escape(doc.protected))\""
-        s += " ConfVersion=\"\(version)\">"
+        s += " ConfVersion=\"\(escape(version))\">"
         s += doc.fullFileEncryption ? body : "\n" + body
         s += "</mrng:Connections>"
         return s
@@ -227,7 +229,11 @@ public enum ConfConsSerializer {
     }
 
     private static func escape(_ v: String) -> String {
-        var r = v
+        // XML 1.0 cannot hold most control characters at all, not even as a character
+        // reference, so one of them made the whole file unreadable; and Apple's XMLParser
+        // drops U+FEFF from some places as it reads, so a value with one came back changed.
+        // An .rdp file, an rdp:// link or a pasted value can bring them in; they are left out.
+        var r = String(String.UnicodeScalarView(v.unicodeScalars.filter(isKept)))
         r = r.replacingOccurrences(of: "&", with: "&amp;")
         r = r.replacingOccurrences(of: "<", with: "&lt;")
         r = r.replacingOccurrences(of: ">", with: "&gt;")
@@ -241,5 +247,14 @@ public enum ConfConsSerializer {
         r = r.replacingOccurrences(of: "\n", with: "&#xA;")
         r = r.replacingOccurrences(of: "\t", with: "&#x9;")
         return r
+    }
+
+    /// The characters XML 1.0 allows (its Char production), U+FEFF aside; see `escape`.
+    private static func isKept(_ c: Unicode.Scalar) -> Bool {
+        switch c.value {
+        case 0xFEFF: return false
+        case 0x9, 0xA, 0xD, 0x20...0xD7FF, 0xE000...0xFFFD, 0x10000...0x10FFFF: return true
+        default: return false
+        }
     }
 }

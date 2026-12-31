@@ -197,6 +197,11 @@ public final class MRNGNode: Identifiable, Hashable {
     public var redirectDiskDrivesCustom: String {
         resolved("RedirectDiskDrivesCustom", inheritKey: "InheritRedirectDiskDrivesCustom") ?? ""
     }
+    /// mRemoteNG's "Server Authentication": NoAuth, WarnOnFailedAuth or AuthRequired.
+    /// See RDPCertificateTrust.effectivePolicy for how each is read.
+    public var rdpAuthenticationLevel: String {
+        resolved("RDPAuthenticationLevel", inheritKey: "InheritRDPAuthenticationLevel") ?? "NoAuth"
+    }
     /// mRemoteNG's RDPSounds: BringToThisComputer, LeaveAtRemoteComputer or DoNotPlay.
     public var redirectSound: String {
         resolved("RedirectSound", inheritKey: "InheritRedirectSound") ?? "DoNotPlay"

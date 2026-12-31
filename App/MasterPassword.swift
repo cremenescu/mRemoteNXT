@@ -46,4 +46,15 @@ enum MasterPasswordStore {
         ]
         SecItemDelete(base as CFDictionary)
     }
+
+    /// The file was moved: what is remembered for it goes with it. With nothing remembered,
+    /// what a file replaced at the new path left there goes instead.
+    static func move(from old: URL, to new: URL) {
+        guard let remembered = password(for: old) else {
+            clear(for: new)
+            return
+        }
+        save(remembered, for: new)
+        clear(for: old)
+    }
 }

@@ -1,0 +1,62 @@
+# Copies docs/ into the repository's wiki after a merge into develop, so the documentation is
+# written and reviewed through pull requests and read in the Wiki tab. The wiki is a mirror:
+# a page edited there is overwritten by the next copy.
+# Links between pages lose their .md, as wiki links do, and links to files of the repository
+# (images, BUILD.md) point at develop on GitHub.
+# GitHub creates the wiki's repository only when its first page is saved in the browser, so
+# the job fails until that page exists.
+name: Wiki
+
+on:
+  push:
+    branches: [develop]
+    paths: ["docs/**", "examples/screenshots/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Copy docs to the wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Copy and push
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git clone --quiet "https://x-access-token:${TOKEN}@github.com/${REPO}.wiki.git" wiki
+          git -C wiki rm --quiet -r --ignore-unmatch .
+          blob="https://github.com/${REPO}/blob/develop"
+          raw="https://raw.githubusercontent.com/${REPO}/develop"
+          for f in docs/*.md; do
+            sed -E \
+              -e "s#\]\(\.\./([^)]+\.(png|jpg|svg))\)#](${raw}/\1)#g" \
+              -e "s#src=\"\.\./([^\"]+)\"#src=\"${raw}/\1\"#g" \
+              -e "s#\]\(\.\./([^)]+)\)#](${blob}/\1)#g" \
+              -e "s#\]\(([A-Za-z0-9_-]+)\.md(\#[^)]*)?\)#](\1\2)#g" \
+              "$f" > "wiki/$(basename "$f")"
+          done
+          cd wiki
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Docs from ${SHA}"
+          git push --quiet origin HEAD

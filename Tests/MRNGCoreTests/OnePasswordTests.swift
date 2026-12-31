@@ -263,6 +263,15 @@ final class OnePasswordItemTests: XCTestCase {
         XCTAssertEqual(rows.map(\.detail), ["admin", ""])
     }
 
+    func testListingReadsWebsites() throws {
+        let rows = try OnePasswordListedItem.list(json: Data(#"""
+        [{"id":"1","title":"DC","vault":{"id":"v","name":"A"},
+          "urls":[{"label":"website","primary":true,"href":"rdp://dc-01"},{"href":""},{"label":"x"}]},
+         {"id":"2","title":"web","vault":{"id":"v","name":"A"}}]
+        """#.utf8))
+        XCTAssertEqual(rows.map(\.urls), [["rdp://dc-01"], []])
+    }
+
     func testAccounts() throws {
         let rows = try OnePasswordAccount.list(json: Data(#"[{"url":"my.1password.com","email":"a@b.c","account_uuid":"U"},{"url":"x"}]"#.utf8))
         XCTAssertEqual(rows, [OnePasswordAccount(id: "U", email: "a@b.c", url: "my.1password.com")])
@@ -367,7 +376,8 @@ final class OnePasswordCLITests: XCTestCase {
     func testCancellingStopsOpAndLetsTheNextOneIn() async throws {
         let cli = try fake("echo \"start $1\" >> \"$D/log\"\n[ \"$1\" = slow ] && exec sleep 30\necho ok\n")
         let running = Task { try await cli.run(["slow"]) }
-        try await Task.sleep(nanoseconds: 400_000_000)
+        // On a busy Mac the script can take a while to start.
+        for _ in 0..<100 where (try? read("log"))?.contains("slow") != true { try await Task.sleep(nanoseconds: 50_000_000) }
         let queued = Task { try await cli.run(["queued"]) }
         try await Task.sleep(nanoseconds: 100_000_000)
         let next = Task { try await cli.run(["next"]) }
@@ -419,5 +429,38 @@ final class OnePasswordCLITests: XCTestCase {
         _ = try fake("exit 0\n")
         XCTAssertEqual(OnePasswordCLI.find(path: "relative:" + dir.path, fixed: [])?.path, op.path)
         XCTAssertNil(OnePasswordCLI.find(path: "relative", fixed: []))
+    }
+}
+
+final class OnePasswordMatchTests: XCTestCase {
+    private func item(_ id: String, _ urls: [String]) -> OnePasswordListedItem {
+        OnePasswordListedItem(id: id, title: id, vaultID: "v", vaultName: "V", category: "LOGIN",
+                              detail: "", urls: urls)
+    }
+
+    func testHostAndPort() {
+        XCTAssertEqual(OnePasswordMatch.hostAndPort(of: "rdp://DC-01:3389")?.host, "dc-01")
+        XCTAssertEqual(OnePasswordMatch.hostAndPort(of: "rdp://DC-01:3389")?.port, 3389)
+        XCTAssertEqual(OnePasswordMatch.hostAndPort(of: "10.0.0.5")?.host, "10.0.0.5")
+        XCTAssertNil(OnePasswordMatch.hostAndPort(of: "10.0.0.5")?.port)
+        XCTAssertEqual(OnePasswordMatch.hostAndPort(of: "https://web.example.com./login")?.host, "web.example.com")
+        XCTAssertEqual(OnePasswordMatch.hostAndPort(of: "ssh://[fe80::1]:2222")?.host, "fe80::1")
+        XCTAssertEqual(OnePasswordMatch.hostAndPort(of: "ssh://[fe80::1]:2222")?.port, 2222)
+        XCTAssertNil(OnePasswordMatch.hostAndPort(of: "  "))
+    }
+
+    func testMatchesHostBestFirst() {
+        let list = [item("other", ["https://web"]),
+                    item("anyPort", ["dc-01"]),
+                    item("rdp", ["https://intranet", "rdp://dc-01:3389"]),
+                    item("ssh", ["ssh://dc-01:22"])]
+        XCTAssertEqual(OnePasswordMatch.items(list, host: "DC-01", port: 3389).map(\.id), ["rdp", "anyPort", "ssh"])
+        XCTAssertEqual(OnePasswordMatch.items(list, host: "dc-01", port: 22).map(\.id), ["ssh", "anyPort", "rdp"])
+        // A router's web page on another port still comes.
+        let router = [item("gui", ["https://172.20.20.1:9443/"]), item("near", ["https://172.20.20.146"])]
+        XCTAssertEqual(OnePasswordMatch.items(router, host: "172.20.20.1", port: 22).map(\.id), ["gui"])
+        XCTAssertEqual(OnePasswordMatch.items(list, host: "dc-01", port: nil).map(\.id), ["anyPort", "rdp", "ssh"])
+        XCTAssertEqual(OnePasswordMatch.items(list, host: "nowhere", port: nil).map(\.id), [])
+        XCTAssertEqual(OnePasswordMatch.items(list, host: "", port: nil).map(\.id), [])
     }
 }

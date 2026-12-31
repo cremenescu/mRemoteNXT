@@ -4,6 +4,7 @@
 
 import Foundation
 import SwiftUI
+import MRNGCore
 
 /// Settings that belong to the application, not to a configuration file.
 ///
@@ -22,7 +23,7 @@ final class Preferences: ObservableObject {
     @Published var terminalFontSize: Double = 13 {
         didSet { UserDefaults.standard.set(terminalFontSize, forKey: "terminalFontSize") }
     }
-    @Published var terminalTheme: String = "Implicit" {
+    @Published var terminalTheme: String = TerminalThemes.stock {
         didSet { UserDefaults.standard.set(terminalTheme, forKey: "terminalTheme") }
     }
     /// Scrollback buffer, in lines. SwiftTerm's own default is only 500, which loses the
@@ -71,15 +72,47 @@ final class Preferences: ObservableObject {
     @Published var tabHoverPreview: Bool = false {
         didSet { UserDefaults.standard.set(tabHoverPreview, forKey: "tabHoverPreview") }
     }
+    /// What a double-click in the sidebar does with a connection that already has a tab. The
+    /// connection's menu there offers every choice, whatever this says.
+    @Published var doubleClickWithTab: DoubleClickWithTab = .reconnectEnded {
+        didSet { UserDefaults.standard.set(doubleClickWithTab.rawValue, forKey: "doubleClickWithTab") }
+    }
     /// RDP desktops at Retina pixel density (the default) or at the size in points.
     @Published var rdpOptimizeForRetina: Bool = true {
         didSet { UserDefaults.standard.set(rdpOptimizeForRetina, forKey: "rdpOptimizeForRetina") }
+    }
+    /// The newer versions of the RDP graphics pipeline, 10 to 10.7, for the server to pick from
+    /// as well. Off (the default) it picks 8 or 8.1, as up to 0.10.0. Read at connect time.
+    @Published var rdpNewerGraphics: Bool = false {
+        didSet { UserDefaults.standard.set(rdpNewerGraphics, forKey: "rdpNewerGraphics") }
+    }
+    /// What the diagnostic log leaves out, a numbered label in its place: the names and
+    /// addresses of servers, and the names of files, folders and sound outputs.
+    @Published var rdpLogHideServers: Bool = true {
+        didSet {
+            UserDefaults.standard.set(rdpLogHideServers, forKey: "rdpLogHideServers")
+            RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
+        }
+    }
+    @Published var rdpLogHideFiles: Bool = true {
+        didSet {
+            UserDefaults.standard.set(rdpLogHideFiles, forKey: "rdpLogHideFiles")
+            RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
+        }
+    }
+    /// What to do with an RDP certificate macOS does not trust: "ask" (default), "strict"
+    /// or "acceptAll" (no checking, the behaviour up to 0.10.0). See RDPCertificateTrust.
+    /// (Named without "cert": CodeQL takes any such name for a certificate and flags storing
+    /// it in UserDefaults, though this is only the choice of policy.)
+    @Published var rdpServerVerification: String = "ask" {
+        didSet { UserDefaults.standard.set(rdpServerVerification, forKey: "rdpServerVerification") }
     }
     /// How a scaled RDP image is resampled: "automatic", "smooth" or "sharp".
     @Published var rdpInterpolation: String = "automatic" {
         didSet { UserDefaults.standard.set(rdpInterpolation, forKey: "rdpInterpolation") }
     }
-    /// ⌘W closes the tab (the default) or, off, reaches an RDP session as Ctrl+W.
+    /// ⌘W closes the tab (the default) or, off, reaches a connected session: as Ctrl+W from
+    /// a Command key set to Ctrl.
     @Published var commandWClosesTab: Bool = true {
         didSet { UserDefaults.standard.set(commandWClosesTab, forKey: "commandWClosesTab") }
     }
@@ -87,9 +120,32 @@ final class Preferences: ObservableObject {
     @Published var fullScreenMenuBar: FullScreenMenuBarMode = .system {
         didSet { UserDefaults.standard.set(fullScreenMenuBar.rawValue, forKey: "fullScreenMenuBar") }
     }
-    /// Which Command key stands in for Ctrl in RDP sessions, and in VNC sessions to a PC.
-    @Published var rdpCommandAsCtrl: CommandAsCtrl = .both {
-        didSet { UserDefaults.standard.set(rdpCommandAsCtrl.rawValue, forKey: "rdpCommandAsCtrl") }
+    /// What each Command key does in RDP sessions, and in VNC sessions to a PC: the Mac's,
+    /// Ctrl, or the Windows key (RDP only). Both are written together: with either missing,
+    /// the "Command acts as Ctrl" value of earlier versions decides.
+    @Published var rdpLeftCommand: CommandKeyRole = .ctrl {
+        didSet { saveCommandRoles() }
+    }
+    @Published var rdpRightCommand: CommandKeyRole = .ctrl {
+        didSet { saveCommandRoles() }
+    }
+    private func saveCommandRoles() {
+        UserDefaults.standard.set(rdpLeftCommand.rawValue, forKey: "rdpLeftCommand")
+        UserDefaults.standard.set(rdpRightCommand.rawValue, forKey: "rdpRightCommand")
+    }
+    /// ⌘Q quits (the default) or, off, reaches a connected RDP session as Alt+F4 from a
+    /// Command key set to Ctrl.
+    @Published var commandQQuits: Bool = true {
+        didSet { UserDefaults.standard.set(commandQQuits, forKey: "commandQQuits") }
+    }
+    /// The left Command key, set to Win, pressed and released on its own opens Start.
+    @Published var rdpLoneCommandStart: Bool = false {
+        didSet { UserDefaults.standard.set(rdpLoneCommandStart, forKey: "rdpLoneCommandStart") }
+    }
+    /// A Command key set to Win is the Windows key only while the session is in its own
+    /// full screen.
+    @Published var rdpWinOnlyInFullScreen: Bool = false {
+        didSet { UserDefaults.standard.set(rdpWinOnlyInFullScreen, forKey: "rdpWinOnlyInFullScreen") }
     }
     /// Text copied on the Mac reaches VNC servers, and theirs comes back (VNCNSView reads the
     /// same key). On by default.
@@ -109,8 +165,35 @@ final class Preferences: ObservableObject {
     @Published var updateTabTitleFromTerminal: Bool = true {
         didSet { UserDefaults.standard.set(updateTabTitleFromTerminal, forKey: "updateTabTitleFromTerminal") }
     }
+    /// RDP tabs. VNC tabs went by it too until they got a switch of their own, below.
     @Published var closeTabOnDisconnect: Bool = false {
         didSet { UserDefaults.standard.set(closeTabOnDisconnect, forKey: "closeTabOnDisconnect") }
+    }
+    /// A VNC tab closes once a session that had connected ends.
+    @Published var vncCloseTabOnDisconnect: Bool = false {
+        didSet { UserDefaults.standard.set(vncCloseTabOnDisconnect, forKey: "vncCloseTabOnDisconnect") }
+    }
+    /// When an SSH, Telnet or SFTP tab closes by itself after its session ends, as PuTTY's
+    /// "Close window on exit". Never by default, as before there was a choice.
+    @Published var terminalCloseOnExit: TerminalCloseOnExit = .never {
+        didSet { UserDefaults.standard.set(terminalCloseOnExit.rawValue, forKey: "terminalCloseOnExit") }
+    }
+    /// ssh and sftp ask the server now and then whether it is still there, and end the session
+    /// when it stops answering. Off by default: a connection that only pauses, as while a router
+    /// restarts, comes back by itself without this. Read at connect time.
+    @Published var sshKeepAlive: Bool = false {
+        didSet { UserDefaults.standard.set(sshKeepAlive, forKey: "sshKeepAlive") }
+    }
+    /// Whether a disconnected RDP tab waits for the server and reconnects by itself, as
+    /// mRemoteNG's "Automatically try to reconnect when disconnected from server". Only the
+    /// starting value of the checkbox on the tab, which can be changed there per tab.
+    @Published var rdpReconnectWhenAvailable: Bool = false {
+        didSet { UserDefaults.standard.set(rdpReconnectWhenAvailable, forKey: "rdpReconnectWhenAvailable") }
+    }
+    /// Whether a tab that reconnected by itself, after waiting for its server, comes to the
+    /// front. Off by default: it stays in the background and the selection is left alone.
+    @Published var rdpReconnectBringsTabToFront: Bool = false {
+        didSet { UserDefaults.standard.set(rdpReconnectBringsTabToFront, forKey: "rdpReconnectBringsTabToFront") }
     }
     /// Reopen (and reconnect) the connections that were open when a window last closed.
     /// Default on. Restored per file, after the file loads.
@@ -147,8 +230,36 @@ final class Preferences: ObservableObject {
             Preferences.applyDiagnosticLogging(diagnosticLogging)
         }
     }
+    /// The same for VNC, on its own: LibVNCClient's messages, in mRemoteNXT-VNC.log next to it.
+    @Published var vncDiagnosticLogging: Bool = false {
+        didSet {
+            UserDefaults.standard.set(vncDiagnosticLogging, forKey: "vncDiagnosticLogging")
+            Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
+        }
+    }
+    /// Whether that log has a numbered label in place of the names and addresses of servers.
+    @Published var vncLogHideServers: Bool = true {
+        didSet {
+            UserDefaults.standard.set(vncLogHideServers, forKey: "vncLogHideServers")
+            VNCClient.setLogHidesServers(vncLogHideServers)
+        }
+    }
     @Published var externalTools: [ExternalTool] = [] {
         didSet { saveTools() }
+    }
+    /// Whether these settings are also saved to a folder, and to which one (see
+    /// SettingsFileStore). Both are where the file is, so neither goes in the file itself.
+    @Published var settingsFolderEnabled: Bool = false {
+        didSet { UserDefaults.standard.set(settingsFolderEnabled, forKey: "settingsFolderEnabled") }
+    }
+    @Published var settingsFolderPath: String = "" {
+        didSet { UserDefaults.standard.set(settingsFolderPath, forKey: "settingsFolderPath") }
+    }
+    /// Settings › Saving › Connection files: the folder the configuration in the front window
+    /// was moved to, and where New configuration... and Open confCons.xml... start. Empty =
+    /// none chosen (see ConnectionsFolder).
+    @Published var connectionsFolderPath: String = "" {
+        didSet { UserDefaults.standard.set(connectionsFolderPath, forKey: "connectionsFolderPath") }
     }
 
     private init() {
@@ -168,20 +279,60 @@ final class Preferences: ObservableObject {
         if let v = d.object(forKey: "commandWClosesTab") as? Bool { commandWClosesTab = v }
         if let v = d.object(forKey: "rdpOptimizeForRetina") as? Bool { rdpOptimizeForRetina = v }
         if let v = d.object(forKey: "tabHoverPreview") as? Bool { tabHoverPreview = v }
+        if let v = d.string(forKey: "doubleClickWithTab"), let c = DoubleClickWithTab(rawValue: v) {
+            doubleClickWithTab = c
+        } else if d.bool(forKey: "reopenSwitchesToTab") {
+            // The switch it was while it had two choices, until one of the three is picked.
+            doubleClickWithTab = .switchToTab
+        }
         if let v = d.string(forKey: "rdpInterpolation") { rdpInterpolation = v }
+        if let v = d.string(forKey: "rdpServerVerification") { rdpServerVerification = v }
+        if let v = d.object(forKey: "rdpNewerGraphics") as? Bool { rdpNewerGraphics = v }
+        if let v = d.object(forKey: "rdpLogHideServers") as? Bool { rdpLogHideServers = v }
+        if let v = d.object(forKey: "rdpLogHideFiles") as? Bool { rdpLogHideFiles = v }
         if let v = d.string(forKey: "fullScreenMenuBar"), let m = FullScreenMenuBarMode(rawValue: v) { fullScreenMenuBar = m }
-        if let v = d.string(forKey: "rdpCommandAsCtrl"), let c = CommandAsCtrl(rawValue: v) { rdpCommandAsCtrl = c }
+        let roles = CommandKeySettings.roles(left: d.string(forKey: "rdpLeftCommand"),
+                                             right: d.string(forKey: "rdpRightCommand"),
+                                             commandAsCtrl: d.string(forKey: "rdpCommandAsCtrl"))
+        // Only when they differ, so opening the app doesn't write the defaults.
+        if roles.left != rdpLeftCommand { rdpLeftCommand = roles.left }
+        if roles.right != rdpRightCommand { rdpRightCommand = roles.right }
+        if let v = d.object(forKey: "commandQQuits") as? Bool { commandQQuits = v }
+        if let v = d.object(forKey: "rdpLoneCommandStart") as? Bool { rdpLoneCommandStart = v }
+        if let v = d.object(forKey: "rdpWinOnlyInFullScreen") as? Bool { rdpWinOnlyInFullScreen = v }
         if let v = d.object(forKey: "vncClipboard") as? Bool { vncClipboard = v }
         if let v = d.object(forKey: "showWhatsNewAfterUpdate") as? Bool { showWhatsNewAfterUpdate = v }
         if let v = d.string(forKey: "lastWhatsNewBuild") { lastWhatsNewBuild = v }
         if let v = d.object(forKey: "updateTabTitleFromTerminal") as? Bool { updateTabTitleFromTerminal = v }
         if let v = d.object(forKey: "closeTabOnDisconnect") as? Bool { closeTabOnDisconnect = v }
+        if let v = d.object(forKey: "vncCloseTabOnDisconnect") as? Bool {
+            vncCloseTabOnDisconnect = v
+        } else {
+            // Once, on the first launch with a switch of its own: VNC tabs keep doing what the
+            // RDP switch had them do. Set in init, the property does not write itself.
+            vncCloseTabOnDisconnect = closeTabOnDisconnect
+            d.set(closeTabOnDisconnect, forKey: "vncCloseTabOnDisconnect")
+        }
+        if let v = d.string(forKey: "terminalCloseOnExit"), let m = TerminalCloseOnExit(rawValue: v) {
+            terminalCloseOnExit = m
+        }
+        if let v = d.object(forKey: "sshKeepAlive") as? Bool { sshKeepAlive = v }
+        if let v = d.object(forKey: "rdpReconnectWhenAvailable") as? Bool { rdpReconnectWhenAvailable = v }
+        if let v = d.object(forKey: "rdpReconnectBringsTabToFront") as? Bool { rdpReconnectBringsTabToFront = v }
         if let v = d.object(forKey: "restoreSessions") as? Bool { restoreSessions = v }
         if let v = d.object(forKey: "restoreWindows") as? Bool { restoreWindows = v }
         if let v = d.object(forKey: "autosaveMinutes") as? Int { autosaveMinutes = v }
         if let v = d.object(forKey: "backupKeepCount") as? Int { backupKeepCount = v }
         if let v = d.object(forKey: "diagnosticLogging") as? Bool { diagnosticLogging = v }
+        if let v = d.object(forKey: "vncDiagnosticLogging") as? Bool { vncDiagnosticLogging = v }
+        if let v = d.object(forKey: "vncLogHideServers") as? Bool { vncLogHideServers = v }
+        if let v = d.object(forKey: "settingsFolderEnabled") as? Bool { settingsFolderEnabled = v }
+        if let v = d.string(forKey: "settingsFolderPath") { settingsFolderPath = v }
+        if let v = d.string(forKey: "connectionsFolderPath") { connectionsFolderPath = v }
+        RDPClient.setLogHidesServers(rdpLogHideServers, files: rdpLogHideFiles)
         Preferences.applyDiagnosticLogging(diagnosticLogging)
+        VNCClient.setLogHidesServers(vncLogHideServers)
+        Preferences.applyVNCDiagnosticLogging(vncDiagnosticLogging)
         loadTools()
     }
 
@@ -194,11 +345,17 @@ final class Preferences: ObservableObject {
     }
 
     static func applyDiagnosticLogging(_ on: Bool) {
-        if on {
-            try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
-        }
+        if on { createLogDirectory() }
         RDPClient.setDiagnosticLogging(on, directory: logDirectory.path)
+    }
+
+    static func applyVNCDiagnosticLogging(_ on: Bool) {
+        if on { createLogDirectory() }
         VNCClient.setDiagnosticLogging(on, directory: logDirectory.path)
+    }
+
+    private static func createLogDirectory() {
+        try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
     }
 
     // MARK: - External tools

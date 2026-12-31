@@ -4,6 +4,7 @@
  */
 
 #include "RDPCore.h"
+#include "../LogPrivacy.h"
 #include "RDPSound.h"
 // CoreFoundation first: it defines TRUE/FALSE as 1/0 and winpr's wtypes.h only defines
 // its own (true/false) when nothing did — the other order leaves both in play and clang
@@ -21,6 +22,7 @@
 #include <winpr/clipboard.h>
 #include <winpr/shell.h>
 #include <winpr/file.h>
+#include <winpr/path.h>
 #include <freerdp/client/cmdline.h>   // freerdp_client_add_device_channel
 #include <freerdp/channels/rdpsnd.h>  // RDPSND_CHANNEL_NAME
 #include <freerdp/gdi/gdi.h>
@@ -31,17 +33,29 @@
 #include <freerdp/graphics.h>
 #include <freerdp/input.h>
 #include <freerdp/event.h>
+#include <freerdp/transport_io.h>
 #include <winpr/synch.h>
 #include <winpr/error.h>
 #include <winpr/wlog.h>
+#include <winpr/sysinfo.h>
+#include <winpr/input.h>
 
 
 #include <openssl/provider.h>
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>                    // isalnum (share name sanitising)
+#include <limits.h>                   // PATH_MAX
+#include <stdio.h>
+#include <sys/stat.h>
+#include <unistd.h>                   // unlink
+#include <dispatch/dispatch.h>        // the diagnostic log's compressor runs on a queue
+#include <fcntl.h>                    // AT_FDCWD
+#include <time.h>                     // clock_gettime_nsec_np
+#include <zlib.h>                     // gzip for the rotated diagnostic log
 
 static UINT32 deviceScaleFor(int scalePercent) {
     if (scalePercent >= 180) return 180;
@@ -53,9 +67,10 @@ void rdpcore_init_crypto(const char *modules_dir) {
     static int done = 0;
     if (done) return;
     done = 1;
-    // OpenSSL 3 moved MD4 into the "legacy" provider — a separate loadable
-    // module (legacy.dylib) that is neither built into libcrypto nor activated
-    // by default. NLA/CredSSP against a standalone (workgroup) Windows host —
+    // OpenSSL 3 moved MD4 into the "legacy" provider, and OpenSSL 4 keeps it
+    // there — a separate loadable module (legacy.dylib) that is neither built
+    // into libcrypto nor activated by default. NLA/CredSSP against a
+    // standalone (workgroup) Windows host —
     // e.g. an EC2 Windows instance with no AD/Kerberos — authenticates with
     // NTLM, which computes the NT hash with MD4. Without the legacy provider
     // WinPR logs "Failed to initialize digest md4", the security context comes
@@ -75,22 +90,212 @@ void rdpcore_init_crypto(const char *modules_dir) {
     OSSL_PROVIDER_load(NULL, "default");
 }
 
+// MARK: - Diagnostic log
+
+// FreeRDP's file appender appends to one file for ever: with DEBUG on for months the log grew
+// to gigabytes. The root logger writes through a callback appender instead, and the file is
+// rotated here: at diagLogMaxBytes it becomes mRemoteNXT.1.log, the older ones move up a
+// number and the one past DIAG_LOG_KEEP is deleted. The file just rotated is then gzipped in
+// the background into mRemoteNXT.1.log.gz (50 MB of DEBUG log take a fifth of a second and
+// come down to under 3 MB). While the log is off, the errors still let through go to stderr,
+// where FreeRDP's console appender sent them.
+#define DIAG_LOG_MAX_BYTES (50LL * 1024 * 1024)
+enum { DIAG_LOG_KEEP = 3 };
+static pthread_mutex_t diagLogLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t diagLogIdle = PTHREAD_COND_INITIALIZER;  // the compressor stopped
+static FILE *diagLogFile;               // NULL while the log is off
+static char diagLogStem[PATH_MAX];      // "<dir>/mRemoteNXT"
+static long long diagLogBytes;          // size of the current file
+static long long diagLogMaxBytes = DIAG_LOG_MAX_BYTES;  // a variable so the tests can lower it
+static bool diagLogCompressing;         // the compressor is at work: nothing may move the files
+
+// "<stem>.log" for the current file, "<stem>.<n>.log" for the older ones, then the suffix:
+// "" for a plain file, ".gz" for a compressed one, ".gz.part" for one being compressed.
+static void mrng_log_path(const char *stem, int index, const char *suffix, char *out, size_t size) {
+    if (index == 0) snprintf(out, size, "%s.log%s", stem, suffix);
+    else snprintf(out, size, "%s.%d.log%s", stem, index, suffix);
+}
+
+// Moves every old file up a number, compressed or not, the current one to .1, and deletes the
+// oldest. Called with diagLogLock held, the current file closed and the compressor idle.
+static void mrng_log_shift(void) {
+    static const char *const forms[] = { "", ".gz" };
+    char from[PATH_MAX], to[PATH_MAX];
+    for (int f = 0; f < 2; f++) {
+        mrng_log_path(diagLogStem, DIAG_LOG_KEEP, forms[f], to, sizeof to);
+        unlink(to);
+        for (int i = DIAG_LOG_KEEP - 1; i >= 1; i--) {
+            mrng_log_path(diagLogStem, i, forms[f], from, sizeof from);
+            mrng_log_path(diagLogStem, i + 1, forms[f], to, sizeof to);
+            rename(from, to);
+        }
+    }
+    mrng_log_path(diagLogStem, 0, "", from, sizeof from);
+    mrng_log_path(diagLogStem, 1, "", to, sizeof to);
+    rename(from, to);
+}
+
+// Opens the current file for appending. One already at the limit (a log from before the
+// rotation existed can be gigabytes) is moved aside first, unless the compressor is at work;
+// then it moves at the first line written after that. Called with diagLogLock held.
+static void mrng_log_open(void) {
+    char path[PATH_MAX];
+    mrng_log_path(diagLogStem, 0, "", path, sizeof path);
+    struct stat st;
+    if (!diagLogCompressing && stat(path, &st) == 0 && st.st_size >= diagLogMaxBytes) mrng_log_shift();
+    diagLogFile = fopen(path, "a");
+    diagLogBytes = (diagLogFile && fstat(fileno(diagLogFile), &st) == 0) ? st.st_size : 0;
+}
+
+// Writes the open file in into the gzip file dst. False on any read or write error.
+static bool mrng_log_gzip(FILE *in, const char *dst) {
+    gzFile out = gzopen(dst, "wb");
+    if (!out) return false;
+    char buffer[64 * 1024];
+    bool ok = true;
+    for (;;) {
+        size_t n = fread(buffer, 1, sizeof buffer, in);
+        if (n > 0 && gzwrite(out, buffer, (unsigned)n) != (int)n) {
+            ok = false;
+            break;
+        }
+        // A short count is the end of the file or a read error: nothing more is read either way.
+        if (n < sizeof buffer) {
+            ok = !ferror(in);
+            break;
+        }
+    }
+    return gzclose(out) == Z_OK && ok;
+}
+
+// Gzips every old file still plain: the one just rotated, and whatever a quit or a crash
+// left behind. The compressed copy is written as .gz.part and only renamed to .gz once
+// complete (over a .gz of the same file, if a quit came between that and deleting the plain
+// one), so a compression cut short loses nothing and is simply done again the next time.
+// Runs on a queue with a copy of the stem; the files stay put meanwhile, as rotation waits
+// for diagLogCompressing to clear.
+static void mrng_log_compress(void *context) {
+    char *stem = context;
+    for (int i = 1; i <= DIAG_LOG_KEEP; i++) {
+        char plain[PATH_MAX], gz[PATH_MAX], part[PATH_MAX];
+        mrng_log_path(stem, i, "", plain, sizeof plain);
+        mrng_log_path(stem, i, ".gz", gz, sizeof gz);
+        mrng_log_path(stem, i, ".gz.part", part, sizeof part);
+        unlink(part);
+        // Read, and dated, through the descriptor it was opened with, not looked up by name again.
+        FILE *in = fopen(plain, "rb");
+        if (!in) continue;
+        struct stat st;
+        bool ok = fstat(fileno(in), &st) == 0 && mrng_log_gzip(in, part);
+        fclose(in);
+        if (ok) {
+            // The date stays the one of the last line in it, not the one of the compression.
+            struct timespec times[2] = { st.st_atimespec, st.st_mtimespec };
+            utimensat(AT_FDCWD, part, times, 0);
+            if (rename(part, gz) == 0) unlink(plain);
+        } else {
+            unlink(part);
+        }
+    }
+    free(stem);
+    pthread_mutex_lock(&diagLogLock);
+    diagLogCompressing = false;
+    pthread_cond_broadcast(&diagLogIdle);
+    pthread_mutex_unlock(&diagLogLock);
+}
+
+// Starts the compressor unless it is already at work. Called with diagLogLock held.
+static void mrng_log_compress_async(void) {
+    if (diagLogCompressing) return;
+    char *stem = strdup(diagLogStem);
+    if (!stem) return;
+    diagLogCompressing = true;
+    dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), stem, mrng_log_compress);
+}
+
+// Writes a message as one line, without its private values (LogPrivacy.c). Returns how long
+// the line came out.
+static int mrng_log_write(FILE *out, const wLogMessage *msg) {
+    int written = fprintf(out, "%s", msg->PrefixString ? msg->PrefixString : "");
+    written += logprivacy_write(LOGPRIVACY_RDP, out, msg->TextString ? msg->TextString : "", msg->FormatString);
+    return written + fprintf(out, "\n");
+}
+
+// WLog calls this for every message, one at a time (it holds the appender's lock meanwhile).
+// It must not log through WLog itself.
+static BOOL mrng_log_message(const wLogMessage *msg) {
+    pthread_mutex_lock(&diagLogLock);
+    FILE *out = diagLogFile ? diagLogFile : stderr;
+    int written = mrng_log_write(out, msg);
+    fflush(out);
+    if (diagLogFile && written > 0) {
+        diagLogBytes += written;
+        // While the compressor works on the last one, a full file goes on growing a little:
+        // rotating would move the files from under it.
+        if (diagLogBytes >= diagLogMaxBytes && !diagLogCompressing) {
+            fclose(diagLogFile);
+            diagLogFile = NULL;
+            mrng_log_shift();
+            mrng_log_open();
+            mrng_log_compress_async();
+        }
+    }
+    pthread_mutex_unlock(&diagLogLock);
+    return written >= 0;
+}
+
 void rdpcore_set_diagnostic_logging(int enabled, const char *dir) {
     wLog *root = WLog_GetRoot();
     if (!root) return;
-    if (enabled && dir && dir[0]) {
-        WLog_SetLogAppenderType(root, WLOG_APPENDER_FILE);
-        wLogAppender *appender = WLog_GetLogAppender(root);
-        if (appender) {
-            WLog_ConfigureAppender(appender, "outputfilename", (void *)"mRemoteNXT.log");
-            WLog_ConfigureAppender(appender, "outputfilepath", (void *)(uintptr_t)dir);
-        }
-        WLog_OpenAppender(root);
-        WLog_SetLogLevel(root, WLOG_DEBUG);
-    } else {
-        // Effectively silence: only errors, to the default (invisible in a GUI app).
-        WLog_SetLogLevel(root, WLOG_ERROR);
+    // The appender is swapped once, on the first call, which the app makes at launch before
+    // any session: WLog_SetLogAppenderType frees the old appender under whichever thread is
+    // writing through it at that moment.
+    static bool swapped = false, hasCallback = false;
+    if (!swapped) {
+        swapped = true;
+        wLogCallbacks callbacks = { .message = mrng_log_message };
+        hasCallback = WLog_SetLogAppenderType(root, WLOG_APPENDER_CALLBACK) &&
+                      WLog_ConfigureAppender(WLog_GetLogAppender(root), "callbacks", &callbacks) &&
+                      WLog_OpenAppender(root);
     }
+    bool on = enabled && dir && dir[0] && hasCallback;
+    pthread_mutex_lock(&diagLogLock);
+    if (diagLogFile) {
+        fclose(diagLogFile);
+        diagLogFile = NULL;
+    }
+    if (on) {
+        snprintf(diagLogStem, sizeof diagLogStem, "%s/mRemoteNXT", dir);
+        mrng_log_open();
+        // A full file just moved aside, or one a quit or a crash left plain.
+        mrng_log_compress_async();
+    }
+    pthread_mutex_unlock(&diagLogLock);
+    // Off: only errors get through, to stderr (invisible in a GUI app). Not under diagLogLock,
+    // which the callback takes inside WLog's own lock.
+    WLog_SetLogLevel(root, on ? WLOG_DEBUG : WLOG_ERROR);
+}
+
+int rdpcore_diagnostic_log_busy(void) {
+    pthread_mutex_lock(&diagLogLock);
+    int busy = diagLogCompressing;
+    pthread_mutex_unlock(&diagLogLock);
+    return busy;
+}
+
+int rdpcore_diagnostic_log_wait_idle(double seconds) {
+    uint64_t deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + (uint64_t)(seconds * 1e9);
+    pthread_mutex_lock(&diagLogLock);
+    while (diagLogCompressing) {
+        uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        if (now >= deadline) break;
+        uint64_t left = deadline - now;
+        struct timespec wait = { .tv_sec = (time_t)(left / 1000000000u), .tv_nsec = (long)(left % 1000000000u) };
+        pthread_cond_timedwait_relative_np(&diagLogIdle, &diagLogLock, &wait);
+    }
+    int idle = !diagLogCompressing;
+    pthread_mutex_unlock(&diagLogLock);
+    return idle;
 }
 
 // Custom context: must start with rdpClientContext (FreeRDP client pattern).
@@ -99,10 +304,16 @@ typedef struct {
     RDPCore *core;
 } mrngContext;
 
+// What a connection lacked when FreeRDP asked for its account (RDPCore.missingAccount).
+enum { MRNG_HAS_ACCOUNT, MRNG_NO_PASSWORD, MRNG_NO_USER };
+
 struct RDPCore {
     rdpContext *context; // created by freerdp_client_context_new
     pthread_t thread;
-    volatile int stopRequested;
+    // Set on the main thread when the tab closes or the session is freed, and read on the
+    // session thread, in its loop and in the FreeRDP callbacks it runs: atomic, so the two
+    // threads never race on it.
+    atomic_bool stopRequested;
     int started;
 
     char *host, *user, *domain, *pass;
@@ -146,7 +357,15 @@ struct RDPCore {
     UINT32 remoteClipDataId;   // the lock covering the latest remote file list, 0 = none
     int gfxNegotiated;             // this session advertised the graphics pipeline
     int reconnectAttempt;          // tries so far in the current automatic reconnect
+    ULONGLONG reconnectedAt;       // GetTickCount64() when the last one got through, 0 = never
+    bool pauseBeforeTry;           // the session that came back dropped again straight away
+    bool keptDropping;             // gave up on sessions that dropped each time they came back
+    int missingAccount;            // MRNG_NO_PASSWORD / MRNG_NO_USER: why it stopped signing in
     const void *lastPointer;       // last shape handed up, to skip repeats
+    int certificateRejected;       // a TLS certificate was refused: the reason to report
+    pTransportRWFkt writePdu;      // FreeRDP's own way to send a packet, behind mrng_write_pdu
+    atomic_bool allowedWithoutTLS; // this connection has no TLS and may go on all the same
+    int refusedWithoutTLS;         // a server without TLS was refused: the reason to report
 
     RDPCoreCallbacks cb;
     void *ctx;
@@ -166,10 +385,18 @@ static void notifyDisconnected(RDPCore *core, const char *err, const char *reaso
     if (core->cb.onDisconnected) core->cb.onDisconnected(core->ctx, err, reasonKey);
 }
 
+// Error info codes from [MS-RDPBCGR] 2.2.5.1.1 that Windows sends when it shuts down or
+// restarts with sessions open. FreeRDP has names for them only from 3.35.0 on (before that they
+// were ERRINFO_UNKNOWN); with the numbers here the app builds with either.
+#define MRNG_ERRINFO_SERVER_SHUTDOWN 0x00000019
+#define MRNG_ERRINFO_SERVER_REBOOT 0x0000001A
+
 // Why a session ended, as a key the app has a sentence for. Codes without one fall back to
 // FreeRDP's own name for them, which at least can be searched for.
 static const char *mrng_reason_key(UINT32 err) {
     switch (err) {
+    case MAKE_FREERDP_ERROR(ERRINFO, MRNG_ERRINFO_SERVER_SHUTDOWN): return "RDP.Reason.ServerShutdown";
+    case MAKE_FREERDP_ERROR(ERRINFO, MRNG_ERRINFO_SERVER_REBOOT): return "RDP.Reason.ServerReboot";
     case FREERDP_ERROR_RPC_INITIATED_DISCONNECT: return "RDP.Reason.ByAdmin";
     case FREERDP_ERROR_RPC_INITIATED_LOGOFF: return "RDP.Reason.LoggedOffByAdmin";
     case FREERDP_ERROR_IDLE_TIMEOUT: return "RDP.Reason.IdleTimeout";
@@ -197,20 +424,100 @@ static const char *mrng_reason_key(UINT32 err) {
     }
 }
 
-// Between reconnect attempts: tell the app which one is next, and stop when the tab closes.
+// A session that came back has to stay up this long before its next drop starts the count of
+// tries again; one that drops sooner counts as one more failed try, after the usual pause.
+// Otherwise a server that takes every session and drops it straight after is reconnected to
+// without pause and without end, since each try gets through. Variables so the tests can
+// shorten them.
+static ULONGLONG reconnectSettleMs = 30000;
+static int reconnectPauseMs = 2000;   // between tries
+
+// Whether the tab was closed or the session freed (stopRequested above).
+static bool mrng_stopping(RDPCore *core) {
+    return atomic_load(&core->stopRequested);
+}
+
+// Waits a little at a time, so closing the tab still ends it at once. false = closed.
+static bool mrng_pause(RDPCore *core, int ms) {
+    for (int waited = 0; waited < ms && !mrng_stopping(core); waited += 10) Sleep(10);
+    return !mrng_stopping(core);
+}
+
+// Before each reconnect attempt: tell the app which one it is, give up once the tries are used
+// up (counted across sessions that dropped again straight away), and stop when the tab
+// closes. FreeRDP waits the delay returned here after an attempt that fails.
 static SSIZE_T mrng_retry_dialog(freerdp *instance, const char *what, size_t current, void *userarg) {
     (void)what; (void)userarg;
     RDPCore *core = coreFromContext(instance->context);
-    if (!core || core->stopRequested) return -1;
+    if (!core || mrng_stopping(core)) return -1;
+    if (core->certificateRejected) return -1; // turned down by the app, not a network that failed
     (void)current; // counted here: FreeRDP versions disagree on whether it starts at 0 or 1
+    const UINT32 tries = freerdp_settings_get_uint32(instance->context->settings,
+                                                     FreeRDP_AutoReconnectMaxRetries);
+    if (tries && core->reconnectAttempt >= (int)tries) {
+        // Out of tries. When the last one got through and the session dropped again, the
+        // computer does answer: what to tell is that the session keeps being closed.
+        core->keptDropping = core->pauseBeforeTry;
+        return -1;
+    }
     core->reconnectAttempt++;
     if (core->cb.onReconnecting) core->cb.onReconnecting(core->ctx, core->reconnectAttempt);
-    return 2000; // ms before this attempt
+    if (core->pauseBeforeTry) {
+        core->pauseBeforeTry = false;
+        if (!mrng_pause(core, reconnectPauseMs)) return -1;
+    }
+    return reconnectPauseMs;
+}
+
+// FreeRDP asks here for the account when the connection lacks a user name or a password, and
+// only then: with both in place it goes on without a word, TLS or not (utils_auth_skip), so
+// this is no place to stop at a server the account should not go to (mrng_write_pdu is). The
+// app has no window to ask in, and FreeRDP's own prompt reads a terminal the app does not
+// have, so a missing account ends the connection with a sentence that says what to add.
+// Without NLA nothing is missing: Windows signs in on its own screen.
+static BOOL mrng_authenticate_ex(freerdp *instance, char **username, char **password, char **domain,
+                                 rdp_auth_reason reason) {
+    (void)domain;
+    RDPCore *core = coreFromContext(instance->context);
+    switch (reason) {
+    case AUTH_TLS:
+    case AUTH_RDP:
+        return TRUE;
+    case AUTH_NLA:
+    case AUTH_RDSTLS:
+    case GW_AUTH_HTTP:
+    case GW_AUTH_RDG:
+    case GW_AUTH_RPC:
+        if (!*password || !**password) {
+            if (core) core->missingAccount = MRNG_NO_PASSWORD;
+            return FALSE;
+        }
+        if (!*username || !**username) {
+            if (core) core->missingAccount = MRNG_NO_USER;
+            return FALSE;
+        }
+        return TRUE;
+    default:
+        return FALSE;   // a smart card or FIDO PIN, which the app does not offer
+    }
+}
+
+// The sentence for a connection that ended on FreeRDP's error err: what the connection
+// lacked, or the certificate or the server it refused, when that is why it stopped, else the
+// error's own.
+static const char *mrng_end_key(RDPCore *core, UINT32 err) {
+    if (core->certificateRejected) return "RDP.Reason.CertificateRejected";
+    if (core->refusedWithoutTLS) return "RDP.Reason.NoTLS";
+    switch (core->missingAccount) {
+    case MRNG_NO_PASSWORD: return "RDP.Reason.NoPassword";
+    case MRNG_NO_USER: return "RDP.Reason.NoUser";
+    default: return mrng_reason_key(err);
+    }
 }
 
 static BOOL mrng_window_events(freerdp *instance) {
     RDPCore *core = coreFromContext(instance->context);
-    return core && !core->stopRequested;
+    return core && !mrng_stopping(core);
 }
 
 // MARK: - Update / graphics
@@ -508,7 +815,7 @@ static BOOL mrng_pre_connect(freerdp *instance) {
 
 typedef struct {
     rdpPointer base;
-    BYTE *bgra;      // premultiplied, width*height*4
+    BYTE *bgra;      // straight alpha, width*height*4
     UINT32 length;
 } mrngPointer;
 
@@ -620,30 +927,93 @@ static BOOL mrng_post_connect(freerdp *instance) {
 
 static void mrng_post_disconnect(freerdp *instance) { gdi_free(instance); }
 
-static DWORD mrng_verify_cert_ex(freerdp *instance, const char *host, UINT16 port,
-                                 const char *common_name, const char *subject,
-                                 const char *issuer, const char *fingerprint, DWORD flags) {
-    (void)instance; (void)host; (void)port; (void)common_name;
-    (void)subject; (void)issuer; (void)fingerprint; (void)flags;
-    return 2; // accept and remember (self-signed on LAN)
+// Certificate checking is left to the app (ExternalCertificateManagement): FreeRDP hands
+// over the full chain and uses neither its own trust store nor its known_hosts file. The app
+// checks the chain against the system's trust settings and remembers what the user accepted
+// (RDPCertificateTrust). Return values: 1 = accept and store, 2 = accept for this session,
+// 0 = reject. Storing is the app's business, so acceptance is always 2; FreeRDP still
+// remembers the accepted certificate for the life of this connection, so an automatic
+// reconnect to the same certificate does not ask again.
+static int mrng_verify_x509(freerdp *instance, const BYTE *data, size_t length,
+                            const char *hostname, UINT16 port, DWORD flags) {
+    RDPCore *core = coreFromContext(instance->context);
+    // Refused once already: FreeRDP may retry the same gateway over another transport
+    // (RDG over HTTP, then RPC); do not ask the same question again.
+    if (core && core->certificateRejected) return 0;
+    if (!core || !core->cb.onVerifyCertificate || !data || !length) {
+        if (core) core->certificateRejected = 1;
+        return 0;
+    }
+    // data is PEM text but not guaranteed to be NUL-terminated.
+    char *pem = calloc(length + 1, 1);
+    if (!pem) return 0;
+    memcpy(pem, data, length);
+    const bool ok = core->cb.onVerifyCertificate(core->ctx, pem, hostname ? hostname : "",
+                                                 port, (uint32_t)flags);
+    free(pem);
+    if (!ok) core->certificateRejected = 1;
+    return ok ? 2 : 0;
 }
 
-// Called when a host's TLS certificate DIFFERS from the one we stored on a
-// previous connection — typically a host that was reinstalled/rebuilt and
-// regenerated its self-signed RDP cert. Without this callback FreeRDP falls
-// back to its default handler, which prompts on stdin; a GUI app has no stdin,
-// so it rejects and the connect aborts with ERRCONNECT_PRE_CONNECT_FAILED.
-// Same policy as first-time certs: accept and remember (admin tool on a trusted
-// LAN, hosts we manage ourselves).
-static DWORD mrng_verify_changed_cert_ex(freerdp *instance, const char *host, UINT16 port,
-                                         const char *common_name, const char *subject,
-                                         const char *issuer, const char *new_fingerprint,
-                                         const char *old_subject, const char *old_issuer,
-                                         const char *old_fingerprint, DWORD flags) {
-    (void)instance; (void)host; (void)port; (void)common_name;
-    (void)subject; (void)issuer; (void)new_fingerprint;
-    (void)old_subject; (void)old_issuer; (void)old_fingerprint; (void)flags;
-    return 2; // accept and remember the new cert
+// MARK: - A server without TLS
+
+// FreeRDP_SelectedProtocol after a negotiation that ended without TLS and without NLA:
+// PROTOCOL_RDP in MS-RDPBCGR 2.2.1.2.1, which FreeRDP's public headers do not have.
+#define MRNG_PROTOCOL_RDP 0
+
+// The session this thread runs; NULL on every other thread.
+static _Thread_local RDPCore *sessionOfThisThread;
+
+// Whether the connection goes on to a server that has no TLS. Asked on the session's thread.
+static bool mrng_go_on_without_tls(RDPCore *core) {
+    // Refused already: FreeRDP still says goodbye to a server it leaves, and that does not go
+    // out either.
+    if (core->refusedWithoutTLS) return false;
+    rdpSettings *s = core->context->settings;
+    WLog_WARN("com.mrng.core", "the server has no TLS, only RDP's own encryption");
+    // The name and the port the certificate would have been asked about.
+    const char *host = freerdp_settings_get_server_name(s);
+    const UINT16 port = (UINT16)freerdp_settings_get_uint32(s, FreeRDP_ServerPort);
+    if (core->cb.onServerWithoutTLS && core->cb.onServerWithoutTLS(core->ctx, host ? host : "", port)) {
+        atomic_store(&core->allowedWithoutTLS, true);
+        return true;
+    }
+    core->refusedWithoutTLS = 1;
+    // Turned down here, not a failure of the network: FreeRDP does not try again after this one.
+    freerdp_set_last_error_log(core->context, FREERDP_ERROR_CONNECT_CANCELLED);
+    return false;
+}
+
+// Every packet FreeRDP sends goes through here. When a server has no TLS, FreeRDP falls back to
+// RDP's own old encryption and signs in, without asking anyone and without a certificate to
+// judge. So the first packet after the negotiation waits here for the app's answer; all that has
+// left by then is the opening request, which has the user name in it with any server. A new
+// connection, after a drop or a redirection, starts with an opening request of its own, and
+// an earlier yes does not count for it: another computer may be answering by then.
+static int mrng_write_pdu(rdpTransport *transport, wStream *s) {
+    rdpContext *context = transport_get_context(transport);
+    RDPCore *core = coreFromContext(context);
+    if (freerdp_get_state(context) <= CONNECTION_STATE_NEGO) {
+        atomic_store(&core->allowedWithoutTLS, false);
+    } else if (!atomic_load(&core->allowedWithoutTLS) &&
+               freerdp_settings_get_uint32(context->settings, FreeRDP_SelectedProtocol) == MRNG_PROTOCOL_RDP) {
+        // Mouse and keyboard come from the main thread, which is where the app shows the
+        // question. FreeRDP holds them back until the desktop is up; one that slips past it
+        // is dropped here, never waited with.
+        if (sessionOfThisThread != core || !mrng_go_on_without_tls(core)) return -1;
+    }
+    return core->writePdu(transport, s);
+}
+
+// Puts mrng_write_pdu in FreeRDP's table of transport functions. false = it is not there, and
+// the session must not start.
+static bool mrng_watch_what_is_sent(RDPCore *core) {
+    const rdpTransportIo *own = freerdp_get_io_callbacks(core->context);
+    if (!own || !own->WritePdu) return false;
+    core->writePdu = own->WritePdu;
+    rdpTransportIo io = *own;   // a copy: FreeRDP frees its table before it takes the new one
+    io.WritePdu = mrng_write_pdu;
+    return freerdp_set_io_callbacks(core->context, &io);
 }
 
 // MARK: - Client entry points
@@ -669,19 +1039,24 @@ static BOOL mrng_present_gateway_message(freerdp *instance, UINT32 type, BOOL is
 static void *thread_proc(void *arg) {
     RDPCore *core = (RDPCore *)arg;
     freerdp *instance = core->context->instance;
+    sessionOfThisThread = core;
 
     if (!freerdp_connect(instance)) {
         UINT32 err = freerdp_get_last_error(core->context);
         const char *name = freerdp_get_last_error_name(err);
         char msg[256];
         snprintf(msg, sizeof(msg), "Connection failed: %s", name ? name : "unknown");
-        notifyDisconnected(core, msg, mrng_reason_key(err));
+        // A missing account, or a server without TLS, is said in full by the sentence;
+        // FreeRDP's code for it, ERRCONNECT_CONNECT_CANCELLED, would only suggest someone
+        // cancelled.
+        const bool said = core->missingAccount || core->refusedWithoutTLS;
+        notifyDisconnected(core, said ? NULL : msg, mrng_end_key(core, err));
         return NULL;
     }
 
     rdpContext *context = core->context;
     for (;;) {
-        while (!core->stopRequested && !freerdp_shall_disconnect_context(context)) {
+        while (!mrng_stopping(core) && !freerdp_shall_disconnect_context(context)) {
             HANDLE handles[64];
             DWORD n = freerdp_get_event_handles(context, handles, 64);
             if (n == 0) break;
@@ -689,15 +1064,24 @@ static void *thread_proc(void *arg) {
             if (st == WAIT_FAILED) break;
             if (!freerdp_check_event_handles(context)) break;
         }
-        if (core->stopRequested) break;
+        if (mrng_stopping(core)) break;
+        // The session was sent on to a server that was then refused: not a drop.
+        if (core->refusedWithoutTLS) break;
         // A dropped network is worth another try; anything the server said on purpose —
         // logoff, taken over, idle limit — is not, and client_auto_reconnect_ex tells them
         // apart by the error info the server sent.
         const UINT32 info = freerdp_error_info(instance);
         if (info != ERRINFO_SUCCESS && info != ERRINFO_GRAPHICS_SUBSYSTEM_FAILED) break;
-        core->reconnectAttempt = 0;
-        if (core->cb.onReconnecting) core->cb.onReconnecting(core->ctx, 0);
+        // A session that came back and dropped again straight away is one more failed try;
+        // any other drop starts the count again.
+        if (core->reconnectedAt && GetTickCount64() - core->reconnectedAt < reconnectSettleMs) {
+            core->pauseBeforeTry = true;
+        } else {
+            core->reconnectAttempt = 0;
+            if (core->cb.onReconnecting) core->cb.onReconnecting(core->ctx, 0);
+        }
         if (!client_auto_reconnect_ex(instance, mrng_window_events)) break;
+        core->reconnectedAt = GetTickCount64();
         WLog_INFO("com.mrng.core", "reconnected");
     }
 
@@ -707,12 +1091,17 @@ static void *thread_proc(void *arg) {
     const char *msg = NULL;
     const char *key = NULL;
     char buf[256];
-    if (!core->stopRequested) {
+    if (!mrng_stopping(core)) {
         UINT32 err = freerdp_get_last_error(core->context);
-        key = mrng_reason_key(err);
-        if (err != FREERDP_ERROR_SUCCESS) {
+        key = core->keptDropping ? "RDP.Reason.Closed" : mrng_end_key(core, err);
+        if (core->refusedWithoutTLS) {
+            msg = NULL;   // the sentence says it all, as above
+        } else if (err != FREERDP_ERROR_SUCCESS) {
             const char *name = freerdp_get_last_error_name(err);
-            snprintf(buf, sizeof(buf), "Disconnected: %s", name ? name : "unknown");
+            // A code FreeRDP has no name for comes back as ERRINFO_UNKNOWN; the number is
+            // what can be looked up in [MS-RDPBCGR].
+            snprintf(buf, sizeof(buf), "Disconnected: %s (0x%08X)", name ? name : "unknown",
+                     (unsigned)(err & 0xFFFF));
             msg = buf;
         } else {
             msg = "Session closed (possibly taken over by another connection).";
@@ -731,10 +1120,10 @@ static BOOL mrng_client_new(freerdp *instance, rdpContext *context) {
     instance->PreConnect = mrng_pre_connect;
     instance->PostConnect = mrng_post_connect;
     instance->PostDisconnect = mrng_post_disconnect;
-    instance->VerifyCertificateEx = mrng_verify_cert_ex;
-    instance->VerifyChangedCertificateEx = mrng_verify_changed_cert_ex;
+    instance->VerifyX509Certificate = mrng_verify_x509;
     instance->PresentGatewayMessage = mrng_present_gateway_message;
     instance->RetryDialog = mrng_retry_dialog;
+    instance->AuthenticateEx = mrng_authenticate_ex;
     PubSub_SubscribeChannelConnected(context->pubSub, on_channel_connected);
     PubSub_SubscribeChannelDisconnected(context->pubSub, on_channel_disconnected);
     return TRUE;
@@ -754,7 +1143,7 @@ static int mrng_client_start(rdpContext *context) {
 
 static int mrng_client_stop(rdpContext *context) {
     RDPCore *core = coreFromContext(context);
-    core->stopRequested = 1;
+    atomic_store(&core->stopRequested, true);
     freerdp_abort_connect_context(context);
     return 0;
 }
@@ -769,6 +1158,19 @@ static char *dupstr(const char *s) {
     return p;
 }
 
+/// freerdp_new sets the umask of the whole process to 077 and leaves it there: from the first
+/// session on, what the app saved, and what the shells it started made, could be read by this
+/// account alone. It is put back here. FreeRDP's own folder, where it keeps the licences
+/// servers give it, is made before that, so that it stays private.
+static rdpContext *new_context(const RDP_CLIENT_ENTRY_POINTS *ep) {
+    const mode_t mask = umask(S_IRWXG | S_IRWXO);
+    rdpContext *context = freerdp_client_context_new(ep);
+    const char *folder = context ? freerdp_settings_get_string(context->settings, FreeRDP_ConfigPath) : NULL;
+    if (folder && !winpr_PathFileExists(folder)) (void)winpr_PathMakePath(folder, NULL);
+    umask(mask);
+    return context;
+}
+
 RDPCore *rdpcore_create(const char *host, int port, const char *user,
                         const char *domain, const char *pass,
                         int width, int height, int scalePercent,
@@ -776,6 +1178,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
                         RDPCoreCallbacks cb, void *ctx) {
     RDPCore *core = calloc(1, sizeof(RDPCore));
     if (!core) return NULL;
+    atomic_init(&core->stopRequested, false);
     pthread_mutex_init(&core->chanLock, NULL);
     core->clip = ClipboardCreate();
     core->fileCtx = cliprdr_file_context_new(core);
@@ -815,7 +1218,7 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     ep.ClientStart = mrng_client_start;
     ep.ClientStop = mrng_client_stop;
 
-    rdpContext *context = freerdp_client_context_new(&ep);
+    rdpContext *context = new_context(&ep);
     if (!context) {
         free(core->host); free(core->user); free(core->domain); free(core->pass);
         free(core);
@@ -823,12 +1226,18 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     }
     ((mrngContext *)context)->core = core;
     core->context = context;
+    atomic_init(&core->allowedWithoutTLS, false);
+    if (!mrng_watch_what_is_sent(core)) {
+        rdpcore_free(core);
+        return NULL;
+    }
     // Creating the context put FreeRDP's own add-in lookup back in place; ours sends rdpsnd
     // to the AudioQueue backend and everything else on to FreeRDP's.
     rdpsound_register_provider();
 
     rdpSettings *s = context->settings;
     freerdp_settings_set_string(s, FreeRDP_ServerHostname, core->host);
+    logprivacy_add_server(core->host);
     freerdp_settings_set_uint32(s, FreeRDP_ServerPort, (UINT32)core->port);
     if (core->keyboardLayout) {
         freerdp_settings_set_uint32(s, FreeRDP_KeyboardLayout, core->keyboardLayout);
@@ -886,7 +1295,13 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_bool(s, FreeRDP_GfxProgressive, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxH264, TRUE);
     freerdp_settings_set_bool(s, FreeRDP_GfxAVC444v2, TRUE);
+    rdpcore_set_newer_graphics(core, false);
     freerdp_settings_set_bool(s, FreeRDP_NetworkAutoDetect, TRUE);
+    // Ask the server to say why it ends a session (RNS_UD_CS_SUPPORT_ERRINFO_PDU). Windows
+    // sends the Set Error Info PDU only to a client that asks (MS-RDPBCGR 2.2.5.1.1); without
+    // it an idle limit, a session taken over or an administrator's disconnect all read as a
+    // sign-out, and thread_proc tells an intended end from a dropped network by it.
+    freerdp_settings_set_bool(s, FreeRDP_SupportErrorInfoPdu, TRUE);
     // Come back by itself after a network blip, as mstsc does: up to ten tries, two seconds
     // apart (mrng_retry_dialog), each one shown over the session.
     freerdp_settings_set_bool(s, FreeRDP_AutoReconnectionEnabled, TRUE);
@@ -901,18 +1316,12 @@ RDPCore *rdpcore_create(const char *host, int port, const char *user,
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveDelay, 60);
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveInterval, 15);
     freerdp_settings_set_uint32(s, FreeRDP_TcpKeepAliveRetries, 4);
-    // Skip TLS certificate verification entirely. These are self-signed Windows
-    // hosts on a trusted LAN, reached by IP — so every cert is self-signed, the
-    // name never matches (CN is the FQDN, we connect by IP), and a reinstalled
-    // host presents a "changed" cert. FreeRDP's verification path chokes on that
-    // combination (self-signed + name-mismatch + changed): it fails internally
-    // (x509_utils_from_pem: BIO_new failed) before honouring the accept
-    // callbacks, aborting the connect. The app's policy is already accept-all
-    // (mrng_verify_cert_ex / mrng_verify_changed_cert_ex return 2), so ignoring
-    // verification outright is the reliable way to express that — same as mstsc
-    // "don't ask again" / mRemoteNG on a managed network. The Verify*Ex callbacks
-    // stay wired as a fallback if this is ever made configurable per-host.
-    freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, TRUE);
+    // TLS certificates are judged by the app (mrng_verify_x509), never skipped. Up to
+    // 0.10.0 this set IgnoreCertificate, which let anyone on the path impersonate the
+    // server and collect the NLA logon. FreeRDP's own known_hosts path is not used either:
+    // with self-signed certificates reached by IP it failed inside x509_utils_from_pem.
+    freerdp_settings_set_bool(s, FreeRDP_IgnoreCertificate, FALSE);
+    freerdp_settings_set_bool(s, FreeRDP_ExternalCertificateManagement, TRUE);
     // Clipboard redirection (cliprdr). Enabling it makes client/common load the
     // channel; the handlers are wired in on_channel_connected.
     freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, TRUE);
@@ -977,7 +1386,7 @@ void rdpcore_stop(RDPCore *core) {
 void rdpcore_free(RDPCore *core) {
     if (!core) return;
     if (core->context) {
-        core->stopRequested = 1;
+        atomic_store(&core->stopRequested, true);
         freerdp_abort_connect_context(core->context);
         if (core->started) pthread_join(core->thread, NULL);
         freerdp_client_context_free(core->context);
@@ -1191,6 +1600,18 @@ void rdpcore_set_keyboard_layout(RDPCore *core, uint32_t klid) {
         freerdp_settings_set_uint32(core->context->settings, FreeRDP_KeyboardLayout, klid);
 }
 
+void rdpcore_set_newer_graphics(RDPCore *core, bool on) {
+    if (!core || !core->context) return;
+    // FreeRDP 3.27.1, in release 0.10.0, offered versions 8 and 8.1 of the pipeline; since
+    // 3.34.0 (its commit 86364ef60) it offers 10 to 10.7 as well, and Windows picks one of those.
+    //
+    // The filter has one bit for each version to leave out, in the order of the library's own
+    // list. That order depends on how the library was built, so the test
+    // testTheServerIsOfferedTheTwoOldestGraphicsVersions reads what really goes out.
+    const UINT32 twoOldest = 0x3;
+    freerdp_settings_set_uint32(core->context->settings, FreeRDP_GfxCapsFilter, on ? 0 : ~twoOldest);
+}
+
 void rdpcore_set_sound(RDPCore *core, int mode) {
     if (!core || !core->context) return;
     rdpSettings *s = core->context->settings;
@@ -1217,6 +1638,7 @@ void rdpcore_set_gateway(RDPCore *core, const char *host, int port, int usage, b
     // Enables the gateway; DETECT also sets GatewayBypassLocal.
     freerdp_set_gateway_usage_method(s, usage == 2 ? TSC_PROXY_MODE_DETECT : TSC_PROXY_MODE_DIRECT);
     freerdp_settings_set_string(s, FreeRDP_GatewayHostname, host);
+    logprivacy_add_server(host);
     freerdp_settings_set_uint32(s, FreeRDP_GatewayPort, port > 0 ? (UINT32)port : 443);
     // HTTPS first — what every current Windows gateway speaks — with RPC over HTTP as the
     // fallback for old ones.
@@ -1241,6 +1663,20 @@ void rdpcore_key_scancode(RDPCore *core, uint8_t code, bool extended, bool down)
     UINT16 flags = down ? KBD_FLAGS_DOWN : KBD_FLAGS_RELEASE;
     if (extended) flags |= KBD_FLAGS_EXTENDED;
     freerdp_input_send_keyboard_event(in, flags, code);
+}
+
+void rdpcore_key_pause(RDPCore *core) {
+    rdpInput *in = coreInput(core); if (!in) return;
+    freerdp_input_send_keyboard_pause_event(in);
+}
+
+uint16_t rdpcore_scancode_for_mac_keycode(uint16_t keycode) {
+    // WinPR takes the Mac keycode as it is, with no offset, and marks E0 with KBDEXT.
+    DWORD vk = GetVirtualKeyCodeFromKeycode(keycode, WINPR_KEYCODE_TYPE_APPLE);
+    if (vk == 0) return 0;
+    DWORD sc = GetVirtualScanCodeFromVirtualKeyCode(vk, WINPR_KBD_TYPE_IBM_ENHANCED);
+    if ((sc & 0xFF) == 0) return 0;
+    return (uint16_t)(sc & (0xFF | KBDEXT));
 }
 
 void rdpcore_key_special(RDPCore *core, int key, bool down) {
