@@ -648,7 +648,11 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "OnePassword.Error.Stopped" = "Citirea a fost oprita.";
 "OnePassword.Error.Permission" = "Se poate sa-l opreasca si macOS: System Settings › Privacy & Security › Files & Folders, mRemoteNXT, „Data shared by 1Password”.";
 "OnePassword.Picker.Title" = "Alege un item 1Password";
-"OnePassword.Picker.Search" = "Cauta dupa nume";
+"OnePassword.Picker.Search" = "Cauta dupa nume sau website";
+"OnePassword.Picker.Chosen" = "Ales acum";
+"OnePassword.Picker.For" = "Pentru %@";
+"OnePassword.Picker.NoneFor" = "Niciun item nu are host-ul acesta ca website sau in nume.";
+"OnePassword.Picker.Others" = "Alti itemi";
 "OnePassword.Picker.Empty" = "Niciun item";
 "OnePassword.Picker.Pick" = "Alege";
 "Editor.Field.Source" = "Sursa";

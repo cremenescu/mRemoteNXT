@@ -433,9 +433,9 @@ final class OnePasswordCLITests: XCTestCase {
 }
 
 final class OnePasswordMatchTests: XCTestCase {
-    private func item(_ id: String, _ urls: [String]) -> OnePasswordListedItem {
-        OnePasswordListedItem(id: id, title: id, vaultID: "v", vaultName: "V", category: "LOGIN",
-                              detail: "", urls: urls)
+    private func item(_ id: String, _ urls: [String], title: String? = nil, user: String = "") -> OnePasswordListedItem {
+        OnePasswordListedItem(id: id, title: title ?? id, vaultID: "v", vaultName: "V", category: "LOGIN",
+                              detail: user, urls: urls)
     }
 
     func testHostAndPort() {
@@ -462,5 +462,61 @@ final class OnePasswordMatchTests: XCTestCase {
         XCTAssertEqual(OnePasswordMatch.items(list, host: "dc-01", port: nil).map(\.id), ["anyPort", "rdp", "ssh"])
         XCTAssertEqual(OnePasswordMatch.items(list, host: "nowhere", port: nil).map(\.id), [])
         XCTAssertEqual(OnePasswordMatch.items(list, host: "", port: nil).map(\.id), [])
+    }
+
+    func testSuggestsByWebsiteThenByName() {
+        let list = [item("named", [], title: "iLO 10.0.1.1 (spare)", user: "root"),
+                    item("guest", ["https://10.0.1.1"], user: "guest"),
+                    item("root", ["https://10.0.1.1/login"], user: "Root"),
+                    item("near", ["https://10.0.1.11"], title: "10.0.1.11"),
+                    item("ssh", ["ssh://10.0.1.1:22"], user: "root"),
+                    item("port", ["https://other", "https://10.0.1.1:443"], user: "guest")]
+        func suggested(_ host: String, _ port: Int?, _ user: String) -> [String] {
+            OnePasswordMatch.suggestions(list, host: host, port: port, username: user).map(\.id)
+        }
+        XCTAssertEqual(suggested("10.0.1.1", 443, "root"), ["port", "root", "guest", "ssh", "named"])
+        XCTAssertEqual(suggested("10.0.1.1", 443, ""), ["port", "guest", "root", "ssh", "named"])
+        XCTAssertEqual(suggested("10.0.1.1", 22, "root"), ["ssh", "root", "guest", "port", "named"])
+        XCTAssertEqual(suggested("10.0.1.11", 443, "root"), ["near"])
+        XCTAssertEqual(suggested("10.0.1", 443, "root"), [])
+        XCTAssertEqual(suggested("", 443, "root"), [])
+        // A connection without a user does not ask for an item without one.
+        let two = [item("admin", ["https://a"], user: "admin"), item("licence", ["https://a"])]
+        XCTAssertEqual(OnePasswordMatch.suggestions(two, host: "a", port: 443, username: "").map(\.id), ["admin", "licence"])
+        // Quick Connect still goes by the websites alone.
+        XCTAssertEqual(OnePasswordMatch.items(list, host: "10.0.1.1", port: 443).map(\.id), ["port", "guest", "root", "ssh"])
+    }
+
+    func testAHostInTheNameIsTheWholeHost() {
+        func named(_ title: String, _ host: String) -> Bool {
+            !OnePasswordMatch.suggestions([item("x", [], title: title)], host: host, port: nil, username: "").isEmpty
+        }
+        for title in ["10.0.1.1", "10.0.1.1 (admin)", "iLO-10.0.1.1", "_10.0.1.1_www", "https://10.0.1.1:8443/ui", "See 10.0.1.1."] {
+            XCTAssertTrue(named(title, "10.0.1.1"), title)
+        }
+        for title in ["10.0.1", "10.0.1.11", "110.0.1.1", "10.0.1.1.5", "iLO"] { XCTAssertFalse(named(title, "10.0.1.1"), title) }
+        for title in ["DC-01 administrator", "admin@dc-01", "rdp://dc-01:3389"] { XCTAssertTrue(named(title, "dc-01"), title) }
+        for title in ["srv-dc-01", "dc-01.example.com", "dc-011", "dc"] { XCTAssertFalse(named(title, "dc-01"), title) }
+        XCTAssertTrue(named("Router (Gw.Example.com)", "gw.example.com."))
+    }
+
+    func testTheWebsiteShown() {
+        let several = item("x", ["not a site at all:", "https://a.example/login", "https://10.0.1.1:8443/ui/#/login"])
+        XCTAssertEqual(OnePasswordMatch.website(of: several, host: "10.0.1.1"), "10.0.1.1:8443")
+        XCTAssertEqual(OnePasswordMatch.website(of: several, host: "elsewhere"), "a.example")
+        XCTAssertEqual(OnePasswordMatch.website(of: item("x", ["ssh://[fe80::1]:2222"])), "[fe80::1]:2222")
+        XCTAssertEqual(OnePasswordMatch.website(of: item("x", ["https://[fe80::1]/"])), "fe80::1")
+        XCTAssertEqual(OnePasswordMatch.website(of: item("x", [])), "")
+    }
+
+    func testTheItemAReferenceNames() throws {
+        let one = OnePasswordListedItem(id: "abcdefghijklmnopqrstuvwxy1", title: "iLO rack 3", vaultID: "v1",
+                                        vaultName: "Servers", category: "LOGIN", detail: "")
+        for text in ["op://v1/abcdefghijklmnopqrstuvwxy1", "op://servers/ilo rack 3", "op:///iLO+rack+3?account=x"] {
+            XCTAssertTrue(try XCTUnwrap(OnePasswordReference(text)).names(one), text)
+        }
+        for text in ["op://v2/abcdefghijklmnopqrstuvwxy1", "op://Private/iLO rack 3", "op://v1/iLO"] {
+            XCTAssertFalse(try XCTUnwrap(OnePasswordReference(text)).names(one), text)
+        }
     }
 }

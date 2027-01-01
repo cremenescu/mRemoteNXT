@@ -28,7 +28,7 @@ Settings shows whether `op` is found.
 
 ### Choosing an item
 
-Under **Credentials**, set **Source** to **1Password** and choose the item with **Choose…**, which searches by name, or type its reference as `op://vault/item`. **Check** reads it once to see that it works. The user name and domain in the editor are used only when the item has none.
+Under **Credentials**, set **Source** to **1Password** and choose the item with **Choose…**, or type its reference as `op://vault/item`. The list starts with the items that have the connection's host as a website or in their name, the best of them selected, and you can search all of them by name or website. **Check** reads it once to see that it works. The user name and domain in the editor are used only when the item has none.
 
 When you switch a connection to 1Password, the password still in the file stays there, encrypted and unused, until you delete it with **Delete it**.
 

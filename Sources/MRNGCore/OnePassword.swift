@@ -64,6 +64,13 @@ public struct OnePasswordReference: Equatable {
     /// Whether the reference names the item by its 1Password identifier rather than its title.
     public var isByID: Bool { Self.isID(item) }
 
+    /// Whether it is this item that the reference names, by identifier or by name.
+    public func names(_ listed: OnePasswordListedItem) -> Bool {
+        func same(_ one: String, _ other: String) -> Bool { one.caseInsensitiveCompare(other) == .orderedSame }
+        return (item == listed.id || same(item, listed.title))
+            && (vault.isEmpty || vault == listed.vaultID || same(vault, listed.vaultName))
+    }
+
     private static func isID(_ s: String) -> Bool {
         s.count == 26 && s.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) }
     }
@@ -188,7 +195,7 @@ public struct OnePasswordListedItem: Identifiable, Equatable {
     public let category: String
     /// The line 1Password shows under the title, usually the user name.
     public let detail: String
-    /// The item's websites, as typed in 1Password; Quick Connect matches a host against them.
+    /// The item's websites, as typed in 1Password; see OnePasswordMatch.
     public var urls: [String] = []
 
     private struct Vault: Decodable { var id: String?; var name: String? }
