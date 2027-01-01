@@ -646,7 +646,11 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 "OnePassword.Error.Stopped" = "A leitura foi interrompida.";
 "OnePassword.Error.Permission" = "O macOS também pode estar bloqueando: Ajustes do Sistema › Privacidade e Segurança › Arquivos e Pastas, mRemoteNXT, dados compartilhados pelo 1Password.";
 "OnePassword.Picker.Title" = "Escolher um item do 1Password";
-"OnePassword.Picker.Search" = "Buscar por nome";
+"OnePassword.Picker.Search" = "Buscar por nome ou site";
+"OnePassword.Picker.Chosen" = "Escolhido agora";
+"OnePassword.Picker.For" = "Para %@";
+"OnePassword.Picker.NoneFor" = "Nenhum item tem este host como site ou no nome.";
+"OnePassword.Picker.Others" = "Outros itens";
 "OnePassword.Picker.Empty" = "Nenhum item";
 "OnePassword.Picker.Pick" = "Escolher";
 "Editor.Field.Source" = "Origem";

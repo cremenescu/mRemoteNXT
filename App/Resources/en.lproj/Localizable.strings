@@ -648,7 +648,11 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "OnePassword.Error.Stopped" = "The reading was stopped.";
 "OnePassword.Error.Permission" = "macOS may also be holding it back: System Settings › Privacy & Security › Files & Folders, mRemoteNXT, “Data shared by 1Password”.";
 "OnePassword.Picker.Title" = "Choose a 1Password item";
-"OnePassword.Picker.Search" = "Search by name";
+"OnePassword.Picker.Search" = "Search by name or website";
+"OnePassword.Picker.Chosen" = "Chosen now";
+"OnePassword.Picker.For" = "For %@";
+"OnePassword.Picker.NoneFor" = "No item has this host as its website or in its name.";
+"OnePassword.Picker.Others" = "Other items";
 "OnePassword.Picker.Empty" = "No items";
 "OnePassword.Picker.Pick" = "Choose";
 "Editor.Field.Source" = "Source";
