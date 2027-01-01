@@ -108,16 +108,6 @@ struct Session: Identifiable {
         let password: String
         /// Set when this machine is logged on to with an SSH key kept in 1Password.
         var publicKey: String = ""
-
-        /// `ssh -J` reads hops as `[user@]host[:port]`. The port is left off when it is
-        /// the default, because a chain reads better without `:22` on every link.
-        var spec: String {
-            // ssh takes a bare colon as the port separator, so a literal IPv6 address has
-            // to be bracketed or its own colons are read as one.
-            let literal = host.contains(":") ? "[\(host)]" : host
-            let hostPort = port == 22 ? literal : "\(literal):\(port)"
-            return user.isEmpty ? hostPort : "\(user)@\(hostPort)"
-        }
     }
 }
 
