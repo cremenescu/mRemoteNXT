@@ -347,6 +347,10 @@ static bool run_pending(Session *session) {
         break;
     }
     case ACT_RESIZE:
+        // The client drops what comes before it has taken the new size. on_activate says when it has.
+        pthread_mutex_lock(&server->lock);
+        if (server->live == session) server->live = NULL;
+        pthread_mutex_unlock(&server->lock);
         ok = freerdp_settings_set_uint32(context->settings, FreeRDP_DesktopWidth, (UINT32)a->width) &&
              freerdp_settings_set_uint32(context->settings, FreeRDP_DesktopHeight, (UINT32)a->height) &&
              context->update->DesktopResize(context);
