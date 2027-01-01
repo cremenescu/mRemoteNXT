@@ -134,6 +134,15 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
         completionHandler(.performDefaultHandling, nil)
     }
 
+    /// Out of what WebKit offers, an old device may pick encryption that WebKit calls deprecated:
+    /// an iLO 4 can take triple DES. Unanswered, the question is a no, and the tab stays white
+    /// without a word. The connection's own host may, as it may use plain HTTP, and its certificate
+    /// is asked about all the same; nobody else on the page may.
+    func webView(_ webView: WKWebView, authenticationChallenge challenge: URLAuthenticationChallenge,
+                 shouldAllowDeprecatedTLS decisionHandler: @escaping (Bool) -> Void) {
+        decisionHandler(isExpected(challenge.protectionSpace.host))
+    }
+
     /// The answer arrives once, on the main thread, and the caller resumes the challenge with it.
     private func askAboutCertificate(in window: NSWindow, host: String, fingerprint: String,
                                      decision: @escaping (Bool) -> Void) {
