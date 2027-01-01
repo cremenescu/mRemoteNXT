@@ -646,7 +646,11 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 "OnePassword.Error.Stopped" = "Čtení bylo zastaveno.";
 "OnePassword.Error.Permission" = "Může to blokovat i macOS: Nastavení systému › Soukromí a zabezpečení › Soubory a složky, mRemoteNXT, „Data sdílená aplikací 1Password“.";
 "OnePassword.Picker.Title" = "Vyberte položku 1Password";
-"OnePassword.Picker.Search" = "Hledat podle názvu";
+"OnePassword.Picker.Search" = "Hledat podle názvu nebo webu";
+"OnePassword.Picker.Chosen" = "Nyní vybraná";
+"OnePassword.Picker.For" = "Pro %@";
+"OnePassword.Picker.NoneFor" = "Žádná položka nemá tohoto hostitele jako web ani v názvu.";
+"OnePassword.Picker.Others" = "Ostatní položky";
 "OnePassword.Picker.Empty" = "Žádné položky";
 "OnePassword.Picker.Pick" = "Vybrat";
 "Editor.Field.Source" = "Zdroj";

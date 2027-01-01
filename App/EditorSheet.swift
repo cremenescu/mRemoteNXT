@@ -892,8 +892,24 @@ struct EditorSheet: View {
                     model.markDirty()
                 }),
             inheritedFrom: node.inheritSource(inheritKey)?.name,
-            chain: chain(node, inheritKey, nil)) {
+            chain: chain(node, inheritKey, nil),
+            target: target(node, slot)) {
             onePasswordNotes(node, slot)
+        }
+    }
+
+    /// The machine the item logs on to.
+    private func target(_ node: MRNGNode, _ slot: ItemSlot) -> OnePasswordTarget {
+        switch slot {
+        case .connection:
+            guard !node.isContainer else { return OnePasswordTarget() }
+            // For a web page the whole address may have been written.
+            let host = node.hostname.contains("/") ? OnePasswordMatch.hostAndPort(of: node.hostname)?.host ?? ""
+                                                   : node.hostname
+            return OnePasswordTarget(host: host, port: node.port, username: node.username)
+        case .gateway:
+            let (host, port) = RDPFile.splitHostPort(node.gatewayHostname, defaultPort: 443)
+            return OnePasswordTarget(host: host, port: port, username: node.gatewayUsername)
         }
     }
 

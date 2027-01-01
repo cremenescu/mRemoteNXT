@@ -646,7 +646,11 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "OnePassword.Error.Stopped" = "Okuma durduruldu.";
 "OnePassword.Error.Permission" = "macOS da engelliyor olabilir: Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler, mRemoteNXT, 1Password'ün paylaştığı veriler.";
 "OnePassword.Picker.Title" = "Bir 1Password öğesi seçin";
-"OnePassword.Picker.Search" = "Ada göre ara";
+"OnePassword.Picker.Search" = "Ada veya web sitesine göre ara";
+"OnePassword.Picker.Chosen" = "Şu anda seçili";
+"OnePassword.Picker.For" = "%@ için";
+"OnePassword.Picker.NoneFor" = "Hiçbir öğenin web sitesinde veya adında bu sunucu yok.";
+"OnePassword.Picker.Others" = "Diğer öğeler";
 "OnePassword.Picker.Empty" = "Öğe yok";
 "OnePassword.Picker.Pick" = "Seç";
 "Editor.Field.Source" = "Kaynak";
