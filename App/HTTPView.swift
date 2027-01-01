@@ -186,19 +186,21 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
           window.__mrngAutofillInstalled = true;
           var USER = \(u), PASS = \(p);
           var hasUser = \(hasUser), hasPass = \(hasPass);
-          var filledPw = false, filledUser = false;
-          var attempts = 0, maxAttempts = 60; // ~18s at 300ms
+          var filledPw = false, filledUser = false, followed = false;
+          var iv = null, attempts = 0, maxAttempts = 60; // ~18s at 300ms
 
-          // The page and the frames in it that come from the same server: iLO has its sign-in form
-          // in one. A frame from anywhere else, even one that lets this page look inside, is not
-          // the connection's own and gets nothing.
+          // A frame from anywhere but this page's own server, even one that lets this page look
+          // inside, is not the connection's and gets nothing.
+          function own(d){
+            return d && d.defaultView && d.defaultView.origin === window.origin;
+          }
+          // The page and its own frames: iLO has its sign-in form in one.
           function documents(){
             var docs = [document];
             for (var i = 0; i < docs.length; i++) {
               var frames = docs[i].querySelectorAll('iframe, frame');
               for (var j = 0; j < frames.length; j++) {
-                var inner = frames[j].contentDocument;
-                if (inner && inner.defaultView && inner.defaultView.origin === window.origin) docs.push(inner);
+                if (own(frames[j].contentDocument)) docs.push(frames[j].contentDocument);
               }
             }
             return docs;
@@ -256,8 +258,8 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
             }
             return null;
           }
-          function tryFill(){
-            var pw = null, docs = documents();
+          function tryFill(only){
+            var pw = null, docs = only ? [only] : documents();
             for (var d = 0; d < docs.length && !pw; d++) {
               var allPw = docs[d].querySelectorAll('input[type="password"]');
               for (var i = 0; i < allPw.length; i++) { if (visible(allPw[i])) { pw = allPw[i]; break; } }
@@ -268,14 +270,34 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
               var uf = findUserField(pw);
               if (uf) { setVal(uf, USER); filledUser = true; }
             }
-            return filledPw && (!hasUser || filledUser);
+            if (!filledPw || (hasUser && !filledUser)) return false;
+            if (pw.ownerDocument !== document && !followed) { followed = true; follow(pw.ownerDocument); }
+            return true;
           }
-          if (tryFill()) return;
-          // Also what finds a form that turns up in a frame: the observer below sees the page alone.
-          var iv = setInterval(function(){
-            attempts++;
-            if (tryFill() || attempts >= maxAttempts) clearInterval(iv);
-          }, 300);
+          // When a session ends, iLO brings its sign-in page back in the frame and never loads the
+          // page around it again. That page alone, loaded anew in that frame, is filled in again.
+          function follow(filled){
+            var frame = filled.defaultView.frameElement, path = filled.location.pathname;
+            frame.addEventListener('load', function(){
+              var back = frame.contentDocument;
+              if (back === filled || !own(back) || back.location.pathname !== path) return;
+              filledPw = filledUser = false;
+              look(back);
+            });
+          }
+          // Keeps looking for a while, also for a form that turns up in a frame: the observer below
+          // sees the page alone.
+          function look(only){
+            clearInterval(iv);
+            if (tryFill(only)) return true;
+            attempts = 0;
+            iv = setInterval(function(){
+              attempts++;
+              if (tryFill(only) || attempts >= maxAttempts) clearInterval(iv);
+            }, 300);
+            return false;
+          }
+          if (look()) return;
           // MutationObserver for SPAs that mount the form lazily
           try {
             var mo = new MutationObserver(function(){ if (tryFill()) mo.disconnect(); });
