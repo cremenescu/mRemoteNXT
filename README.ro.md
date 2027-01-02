@@ -21,7 +21,7 @@ cu tab-uri si paneluri.
 > features lipsa si bug-uri care apar pe configuri exotice. Vezi
 > [Coming from mRemoteNG](docs/Coming-from-mRemoteNG.md) (in engleza).
 >
-> **Urmeaza 1.0**: 0.99.0-beta a iesit, iar dupa ea vine un release candidate.
+> **Urmeaza 1.0**: 0.99.1-beta a iesit, iar dupa ea vine un release candidate.
 > Planul, calendarul si cum poti ajuta sunt in
 > [The road to mRemoteNXT 1.0](https://github.com/cremenescu/mRemoteNXT/discussions/56) (in engleza).
 >
@@ -36,12 +36,12 @@ cu tab-uri si paneluri.
 
 | Versiune | Publicata | Descarcari |
 |---|---|---|
-| **v0.99.0-beta** (ultima) | 2026-12-31 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.99.0-beta/total?label=v0.99.0&color=44cc11) |
+| **v0.99.1-beta** (ultima) | 2027-01-02 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.99.1-beta/total?label=v0.99.1&color=44cc11) |
+| v0.99.0-beta | 2026-12-31 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.99.0-beta/total?label=v0.99.0&color=44cc11) |
 | v0.10.0-beta | 2026-12-04 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.10.0-beta/total?label=v0.10.0&color=44cc11) |
 | v0.9.1-beta | 2026-11-25 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.9.1-beta/total?label=v0.9.1&color=44cc11) |
 | v0.9.0-beta | 2026-11-24 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.9.0-beta/total?label=v0.9.0&color=44cc11) |
 | v0.8.15-alpha | 2026-10-25 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.8.15-alpha/total?label=v0.8.15&color=44cc11) |
-| v0.8.14-alpha | 2026-10-07 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.8.14-alpha/total?label=v0.8.14&color=44cc11) |
 | **Toate versiunile** | | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/total?label=total&color=44cc11) |
 
 <!-- downloads:end -->
