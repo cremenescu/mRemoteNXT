@@ -675,6 +675,11 @@ Lui faire confiance mémorise exactement ce certificat pour cet hôte. La questi
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "telnet est introuvable. macOS ne l'inclut plus ; installez-le avec Homebrew : brew install telnet. Puis reconnectez cet onglet.";
 
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Non connecté : ssh et sftp ne peuvent pas prendre « %@ » comme nom de serveur ou d'utilisateur.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Non connecté : ssh ne peut pas prendre « %@ » comme nom d'un hôte de rebond ou de son utilisateur.";
+
 /* RDP certificate verification */
 "Cert.GatewayTarget" = "la passerelle Bureau à distance %@";
 "Cert.NewTitle" = "Faire confiance au certificat de %@ (%@) ?";

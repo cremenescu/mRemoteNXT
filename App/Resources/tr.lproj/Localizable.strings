@@ -675,6 +675,11 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "telnet bulunamadı. macOS artık bunu içermiyor; Homebrew ile kurun: brew install telnet. Ardından bu sekmeyi yeniden bağlayın.";
 
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Bağlanılmadı: ssh ve sftp, “%@” değerini sunucu veya kullanıcı adı olarak alamaz.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Bağlanılmadı: ssh, “%@” değerini atlama sunucusunun veya kullanıcısının adı olarak alamaz.";
+
 /* RDP certificate verification */
 "Cert.GatewayTarget" = "Uzak Masaüstü Ağ Geçidi %@";
 "Cert.NewTitle" = "%@ (%@) sertifikasına güvenilsin mi?";

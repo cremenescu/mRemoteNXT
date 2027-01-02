@@ -675,6 +675,11 @@ Volbou Důvěřovat se zapamatuje přesně tento certifikát pro tohoto hostitel
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "telnet nebyl nalezen. macOS ho už neobsahuje; nainstalujte ho přes Homebrew: brew install telnet. Pak tuto kartu připojte znovu.";
 
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Nepřipojeno: ssh a sftp nemohou použít „%@“ jako název serveru ani jako jméno uživatele.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Nepřipojeno: ssh nemůže použít „%@“ jako název skokového serveru ani jako jméno jeho uživatele.";
+
 /* RDP certificate verification */
 "Cert.GatewayTarget" = "brány vzdálené plochy %@";
 "Cert.NewTitle" = "Důvěřovat certifikátu %@ (%@)?";

@@ -675,6 +675,11 @@ Confiar nele memoriza este certificado exato para este host. Você será pergunt
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "O telnet não foi encontrado. O macOS não o inclui mais; instale-o com o Homebrew: brew install telnet. Depois reconecte esta aba.";
 
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Não conectado: o ssh e o sftp não aceitam “%@” como nome de servidor ou de usuário.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Não conectado: o ssh não aceita “%@” como nome de um host intermediário ou do usuário dele.";
+
 /* RDP certificate verification */
 "Cert.GatewayTarget" = "Gateway de Área de Trabalho Remota %@";
 "Cert.NewTitle" = "Confiar no certificado de %@ (%@)?";
