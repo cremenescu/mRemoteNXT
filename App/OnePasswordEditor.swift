@@ -5,15 +5,27 @@
 import SwiftUI
 import MRNGCore
 
-/// The item picker: every item op lists, without secrets, searchable by name.
+/// What an item is chosen for. A folder has no host.
+struct OnePasswordTarget {
+    var host = ""
+    var port: Int?
+    var username = ""
+}
+
+/// The item picker: every item op lists, without secrets, searchable by name and website. The
+/// item chosen before is at the top, then those for the connection's host, the best one first;
+/// the first of all these is marked already.
 struct OnePasswordPicker: View {
     @Environment(\.dismiss) private var dismiss
+    let target: OnePasswordTarget
+    /// The item chosen before.
+    let current: OnePasswordReference?
     /// Called with the reference to write in the file.
     let onPick: (OnePasswordReference) -> Void
 
     @State private var accounts: [OnePasswordAccount] = []
     @State private var account = ""
-    @State private var items: [OnePasswordListedItem] = []
+    @State private var groups: [ItemGroup] = []
     @State private var state: LoadState = .loading
     @State private var query = ""
     @State private var selection: String?
@@ -23,6 +35,13 @@ struct OnePasswordPicker: View {
     private enum LoadState: Equatable {
         case loading, ready
         case failed(message: String, detail: String)
+    }
+
+    private struct ItemGroup: Identifiable {
+        /// The key of its title; none when all the items are in one group.
+        let title: String
+        let items: [OnePasswordListedItem]
+        var id: String { title }
     }
 
     var body: some View {
@@ -53,16 +72,14 @@ struct OnePasswordPicker: View {
                 Button(t("OnePassword.Picker.Pick")) { pick(selection) }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
-                    .disabled(!shown.contains { $0.id == selection })
+                    .disabled(!isMarkShown)
             }
             .padding(12)
         }
         .frame(minWidth: 520, idealWidth: 600, minHeight: 380, idealHeight: 480)
         .onAppear { searchFocused = true }
         .task(id: "\(account) \(attempt)") { await load() }
-        .onChange(of: query) { _, _ in
-            if !shown.contains(where: { $0.id == selection }) { selection = shown.first?.id }
-        }
+        .onChange(of: query) { _, _ in followSearch() }
     }
 
     @ViewBuilder private var content: some View {
@@ -83,21 +100,19 @@ struct OnePasswordPicker: View {
         case .ready where shown.isEmpty:
             Text(t("OnePassword.Picker.Empty")).foregroundStyle(.secondary)
         case .ready:
-            List(shown, selection: $selection) { item in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title).lineLimit(1)
-                        if !item.detail.isEmpty {
-                            Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            List(selection: $selection) {
+                ForEach(shown) { group in
+                    if group.title.isEmpty {
+                        ForEach(group.items) { row($0) }
+                    } else {
+                        Section(String(format: t(group.title), target.host)) {
+                            if group.items.isEmpty {
+                                Text(t("OnePassword.Picker.NoneFor")).foregroundStyle(.secondary).selectionDisabled()
+                            }
+                            ForEach(group.items) { row($0) }
                         }
                     }
-                    Spacer(minLength: 12)
-                    Text(item.vaultName).foregroundStyle(.secondary).lineLimit(1)
-                        .frame(width: 130, alignment: .leading)
-                    Text(Self.categoryName(item.category)).foregroundStyle(.secondary).lineLimit(1)
-                        .frame(width: 110, alignment: .leading)
                 }
-                .padding(.vertical, 2)
             }
             .contextMenu(forSelectionType: String.self) { _ in
             } primaryAction: { ids in
@@ -106,13 +121,73 @@ struct OnePasswordPicker: View {
         }
     }
 
-    private var shown: [OnePasswordListedItem] {
-        let words = query.split(separator: " ")
-        guard !words.isEmpty else { return items }
-        return items.filter { item in
-            let text = "\(item.title) \(item.detail) \(item.vaultName)"
-            return words.allSatisfy { text.localizedStandardContains($0) }
+    private func row(_ item: OnePasswordListedItem) -> some View {
+        // Items brought over from a browser are often called alike: the website tells them apart.
+        let detail = [item.detail, OnePasswordMatch.website(of: item, host: target.host)]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).lineLimit(1)
+                if !detail.isEmpty {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 12)
+            Text(item.vaultName).foregroundStyle(.secondary).lineLimit(1)
+                .frame(width: 130, alignment: .leading)
+            Text(Self.categoryName(item.category)).foregroundStyle(.secondary).lineLimit(1)
+                .frame(width: 110, alignment: .leading)
         }
+        .padding(.vertical, 2)
+    }
+
+    /// What the search leaves of the groups.
+    private var shown: [ItemGroup] {
+        let words = query.split(separator: " ")
+        guard !words.isEmpty else { return groups }
+        return groups.compactMap { group in
+            let found = group.items.filter { item in
+                let text = ([item.title, item.detail, item.vaultName] + item.urls).joined(separator: " ")
+                return words.allSatisfy { text.localizedStandardContains($0) }
+            }
+            return found.isEmpty ? nil : ItemGroup(title: group.title, items: found)
+        }
+    }
+
+    private var isMarkShown: Bool { shown.contains { $0.items.contains { $0.id == selection } } }
+
+    /// The mark goes to the first item when the search has hidden the one that had it.
+    private func followSearch() {
+        if !isMarkShown { selection = shown.first?.items.first?.id }
+    }
+
+    /// The account of the item chosen before: the one it names, or else the first.
+    private var currentAccount: String {
+        let named = current?.account ?? ""
+        return (accounts.first { [$0.id, $0.email, $0.url].contains(named) } ?? accounts.first)?.id ?? ""
+    }
+
+    private func list(_ items: [OnePasswordListedItem]) {
+        var forHost = OnePasswordMatch.suggestions(items, host: target.host, port: target.port,
+                                                   username: target.username)
+        var chosen: [OnePasswordListedItem] = []
+        if account.isEmpty || account == currentAccount, let one = items.first(where: { current?.names($0) == true }) {
+            if let at = forHost.firstIndex(where: { $0.id == one.id }) {
+                forHost.insert(forHost.remove(at: at), at: 0)
+            } else {
+                chosen = [one]
+            }
+        }
+        let first = chosen + forHost, listed = Set(first.map(\.id))
+        let others = items.filter { !listed.contains($0.id) }
+        groups = []
+        if !chosen.isEmpty { groups.append(ItemGroup(title: "OnePassword.Picker.Chosen", items: chosen)) }
+        // That there is none for the host is said as well.
+        if !target.host.isEmpty, !items.isEmpty { groups.append(ItemGroup(title: "OnePassword.Picker.For", items: forHost)) }
+        if !others.isEmpty { groups.append(ItemGroup(title: groups.isEmpty ? "" : "OnePassword.Picker.Others", items: others)) }
+        selection = first.first?.id
+        // Something may have been typed while op was reading.
+        if !query.isEmpty { followSearch() }
     }
 
     private func load() async {
@@ -123,11 +198,11 @@ struct OnePasswordPicker: View {
                 accounts = try await cli.accounts()
                 // Setting the account starts the load over, with it.
                 if accounts.count > 1, account.isEmpty {
-                    account = accounts[0].id
+                    account = currentAccount
                     return
                 }
             }
-            items = try await cli.items(account: account)
+            list(try await cli.items(account: account))
             state = .ready
         } catch {
             guard !Task.isCancelled else { return }
@@ -137,7 +212,7 @@ struct OnePasswordPicker: View {
     }
 
     private func pick(_ id: String?) {
-        guard let item = items.first(where: { $0.id == id }) else { return }
+        guard let item = groups.flatMap(\.items).first(where: { $0.id == id }) else { return }
         // The account is only worth writing when there is more than one to look in.
         let reference = OnePasswordReference(vault: item.vaultID, item: item.id,
                                              account: accounts.count > 1 ? account : "")
@@ -242,6 +317,7 @@ struct OnePasswordItemRow<Notes: View>: View {
     /// The folder the reference comes from, while the row inherits it.
     let inheritedFrom: String?
     let chain: InheritChain?
+    let target: OnePasswordTarget
     let notes: Notes
 
     @State private var choosing = false
@@ -249,10 +325,11 @@ struct OnePasswordItemRow<Notes: View>: View {
     @State private var checking: Task<Void, Never>?
 
     init(reference: Binding<String>, inheritedFrom: String?, chain: InheritChain?,
-         @ViewBuilder notes: () -> Notes) {
+         target: OnePasswordTarget, @ViewBuilder notes: () -> Notes) {
         _reference = reference
         self.inheritedFrom = inheritedFrom
         self.chain = chain
+        self.target = target
         self.notes = notes()
     }
 
@@ -305,7 +382,7 @@ struct OnePasswordItemRow<Notes: View>: View {
         .onChange(of: reference) { _, _ in stopCheck() }
         .onDisappear { stopCheck() }
         .sheet(isPresented: $choosing) {
-            OnePasswordPicker { reference = $0.text }
+            OnePasswordPicker(target: target, current: OnePasswordReference(reference)) { reference = $0.text }
         }
     }
 

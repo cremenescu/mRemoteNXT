@@ -134,6 +134,15 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
         completionHandler(.performDefaultHandling, nil)
     }
 
+    /// Out of what WebKit offers, an old device may pick encryption that WebKit calls deprecated:
+    /// an iLO 4 can take triple DES. Unanswered, the question is a no, and the tab stays white
+    /// without a word. The connection's own host may, as it may use plain HTTP, and its certificate
+    /// is asked about all the same; nobody else on the page may.
+    func webView(_ webView: WKWebView, authenticationChallenge challenge: URLAuthenticationChallenge,
+                 shouldAllowDeprecatedTLS decisionHandler: @escaping (Bool) -> Void) {
+        decisionHandler(isExpected(challenge.protectionSpace.host))
+    }
+
     /// The answer arrives once, on the main thread, and the caller resumes the challenge with it.
     private func askAboutCertificate(in window: NSWindow, host: String, fingerprint: String,
                                      decision: @escaping (Bool) -> Void) {
@@ -162,9 +171,9 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
         injectAutofill()
     }
 
-    /// Detects the first <input type="password"> and the nearest user field;
-    /// fills the values and dispatches input/change events so JS frameworks
-    /// (React/Vue) "see" the change. Does NOT auto-submit.
+    /// Detects the first <input type="password"> and the nearest user field, in the page or in
+    /// a frame of the same server; fills the values and dispatches input/change events so JS
+    /// frameworks (React/Vue) "see" the change. Does NOT auto-submit.
     private func injectAutofill() {
         guard !autofillUser.isEmpty || !autofillPass.isEmpty else { return }
         let u = jsString(autofillUser)
@@ -177,9 +186,25 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
           window.__mrngAutofillInstalled = true;
           var USER = \(u), PASS = \(p);
           var hasUser = \(hasUser), hasPass = \(hasPass);
-          var filledPw = false, filledUser = false;
-          var attempts = 0, maxAttempts = 60; // ~18s at 300ms
+          var filledPw = false, filledUser = false, followed = false;
+          var iv = null, attempts = 0, maxAttempts = 60; // ~18s at 300ms
 
+          // A frame from anywhere but this page's own server, even one that lets this page look
+          // inside, is not the connection's and gets nothing.
+          function own(d){
+            return d && d.defaultView && d.defaultView.origin === window.origin;
+          }
+          // The page and its own frames: iLO has its sign-in form in one.
+          function documents(){
+            var docs = [document];
+            for (var i = 0; i < docs.length; i++) {
+              var frames = docs[i].querySelectorAll('iframe, frame');
+              for (var j = 0; j < frames.length; j++) {
+                if (own(frames[j].contentDocument)) docs.push(frames[j].contentDocument);
+              }
+            }
+            return docs;
+          }
           function visible(el){
             if (!el) return false;
             if (el.disabled || el.readOnly) return false;
@@ -197,13 +222,14 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
               var setter = Object.getOwnPropertyDescriptor(proto, 'value');
               if (setter && setter.set) setter.set.call(el, v); else el.value = v;
             } catch(e){ el.value = v; }
-            el.dispatchEvent(new Event('input', {bubbles:true}));
-            el.dispatchEvent(new Event('change', {bubbles:true}));
-            el.dispatchEvent(new KeyboardEvent('keyup', {bubbles:true}));
+            var own = el.ownerDocument.defaultView;
+            el.dispatchEvent(new own.Event('input', {bubbles:true}));
+            el.dispatchEvent(new own.Event('change', {bubbles:true}));
+            el.dispatchEvent(new own.KeyboardEvent('keyup', {bubbles:true}));
           }
           function findUserField(pw){
-            // Strategy 1: visible input before pw (in the form, or in the document)
-            var scope = pw.form || document;
+            // Strategy 1: visible input before pw (in the form, or in its document)
+            var scope = pw.form || pw.ownerDocument;
             var inputs = Array.prototype.slice.call(scope.querySelectorAll('input'));
             var before = null;
             for (var i = 0; i < inputs.length; i++) {
@@ -232,23 +258,46 @@ final class HTTPSWebView: WKWebView, WKNavigationDelegate {
             }
             return null;
           }
-          function tryFill(){
-            attempts++;
-            var pw = null;
-            var allPw = document.querySelectorAll('input[type="password"]');
-            for (var i = 0; i < allPw.length; i++) { if (visible(allPw[i])) { pw = allPw[i]; break; } }
+          function tryFill(only){
+            var pw = null, docs = only ? [only] : documents();
+            for (var d = 0; d < docs.length && !pw; d++) {
+              var allPw = docs[d].querySelectorAll('input[type="password"]');
+              for (var i = 0; i < allPw.length; i++) { if (visible(allPw[i])) { pw = allPw[i]; break; } }
+            }
             if (!pw) return false;
             if (hasPass && !filledPw) { setVal(pw, PASS); filledPw = true; }
             if (hasUser && !filledUser) {
               var uf = findUserField(pw);
               if (uf) { setVal(uf, USER); filledUser = true; }
             }
-            return filledPw && (!hasUser || filledUser);
+            if (!filledPw || (hasUser && !filledUser)) return false;
+            if (pw.ownerDocument !== document && !followed) { followed = true; follow(pw.ownerDocument); }
+            return true;
           }
-          if (tryFill()) return;
-          var iv = setInterval(function(){
-            if (tryFill() || attempts >= maxAttempts) clearInterval(iv);
-          }, 300);
+          // When a session ends, iLO brings its sign-in page back in the frame and never loads the
+          // page around it again. That page alone, loaded anew in that frame, is filled in again.
+          function follow(filled){
+            var frame = filled.defaultView.frameElement, path = filled.location.pathname;
+            frame.addEventListener('load', function(){
+              var back = frame.contentDocument;
+              if (back === filled || !own(back) || back.location.pathname !== path) return;
+              filledPw = filledUser = false;
+              look(back);
+            });
+          }
+          // Keeps looking for a while, also for a form that turns up in a frame: the observer below
+          // sees the page alone.
+          function look(only){
+            clearInterval(iv);
+            if (tryFill(only)) return true;
+            attempts = 0;
+            iv = setInterval(function(){
+              attempts++;
+              if (tryFill(only) || attempts >= maxAttempts) clearInterval(iv);
+            }, 300);
+            return false;
+          }
+          if (look()) return;
           // MutationObserver for SPAs that mount the form lazily
           try {
             var mo = new MutationObserver(function(){ if (tryFill()) mo.disconnect(); });

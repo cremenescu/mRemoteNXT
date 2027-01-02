@@ -619,6 +619,10 @@ final class TerminalCoordinator: NSObject, LocalProcessTerminalViewDelegate {
     }
 }
 
+extension SSHArguments.BadName: @retroactive LocalizedError {
+    public var errorDescription: String? { String(format: t(isJumpHost ? "SSH.BadJumpHost" : "SSH.BadName"), shown) }
+}
+
 /// SwiftUI wrapper over SwiftTerm's LocalProcessTerminalView. Spawns the system
 /// ssh/telnet/sftp in a PTY embedded in the tab.
 struct TerminalContainer: NSViewRepresentable {
@@ -713,12 +717,22 @@ struct TerminalContainer: NSViewRepresentable {
         var afterSpawn: () -> Void = {}
     }
 
+    /// What runs in the session's tab. When one of its names cannot be given to ssh or sftp, that
+    /// is what the tab says, and it ends as with an ssh that did not connect.
     static func command(for session: Session) -> Launch {
+        do {
+            return try program(for: session)
+        } catch {
+            return Launch(executable: "/bin/sh",
+                          args: ["-c", #"printf '%s\n' "$1"; exit 255"#, "sh", error.localizedDescription])
+        }
+    }
+
+    private static func program(for session: Session) throws -> Launch {
         let node = session.node
         let host = node.hostname
         let port = node.port
         let user = session.username
-        let target = user.isEmpty ? host : "\(user)@\(host)"
 
         switch session.kind {
         case .ssh:
@@ -726,8 +740,8 @@ struct TerminalContainer: NSViewRepresentable {
             // itself once ssh asks for it — see armPasswordPrompt. sshpass used to do that
             // job from the outside and had to be installed separately; there is no reason to
             // shell out to a second process for a prompt this app can already see.
-            let sshArgs = ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
-                + knownHostsArgs() + [target]
+            let sshArgs = try ["-p", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
+                + knownHostsArgs() + SSHArguments.server(host, user: user)
             // A Quick Connect typed without a user: ask for one, as PuTTY does. Left to
             // itself ssh would log on as this Mac's account (or ~/.ssh/config's User),
             // which looks as if the app had filled it in. The answer goes to ssh as -l,
@@ -748,8 +762,8 @@ struct TerminalContainer: NSViewRepresentable {
         case .sftp:
             return Launch(executable: "/usr/bin/sftp",
                           // SFTP spells the port with an uppercase -P, but reads -J the same way.
-                          args: ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
-                            + knownHostsArgs() + [target])
+                          args: try ["-P", "\(port)"] + jumpArgs(session) + keyArgs(session) + keepAliveArgs()
+                            + knownHostsArgs() + SSHArguments.sftpServer(host, user: user))
         case .externalTool:
             // The connection's values reach the shell in the environment, never in the command
             // line, which only refers to them: see ToolCommand. The user name, the domain and
@@ -773,9 +787,9 @@ struct TerminalContainer: NSViewRepresentable {
     /// ssh dials the list left to right and tunnels each link through the one before it, so
     /// the order the model resolved them in is the order they go on the command line. No
     /// password appears here: those are answered on the terminal, one machine at a time.
-    static func jumpArgs(_ session: Session) -> [String] {
+    static func jumpArgs(_ session: Session) throws -> [String] {
         guard !session.hops.isEmpty else { return [] }
-        return ["-J", session.hops.map(\.spec).joined(separator: ",")] + jumpKeyArgs(session)
+        return try SSHArguments.jump(through: session.hops.map { ($0.user, $0.host, $0.port) }) + jumpKeyArgs(session)
     }
 
     /// Settings: ssh asks the server every 30 seconds whether it is still there, and gives up

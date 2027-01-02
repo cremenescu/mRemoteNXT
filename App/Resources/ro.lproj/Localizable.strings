@@ -648,7 +648,11 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 "OnePassword.Error.Stopped" = "Citirea a fost oprita.";
 "OnePassword.Error.Permission" = "Se poate sa-l opreasca si macOS: System Settings › Privacy & Security › Files & Folders, mRemoteNXT, „Data shared by 1Password”.";
 "OnePassword.Picker.Title" = "Alege un item 1Password";
-"OnePassword.Picker.Search" = "Cauta dupa nume";
+"OnePassword.Picker.Search" = "Cauta dupa nume sau website";
+"OnePassword.Picker.Chosen" = "Ales acum";
+"OnePassword.Picker.For" = "Pentru %@";
+"OnePassword.Picker.NoneFor" = "Niciun item nu are host-ul acesta ca website sau in nume.";
+"OnePassword.Picker.Others" = "Alti itemi";
 "OnePassword.Picker.Empty" = "Niciun item";
 "OnePassword.Picker.Pick" = "Alege";
 "Editor.Field.Source" = "Sursa";
@@ -672,6 +676,11 @@ Daca ai incredere, exact acest certificat este retinut pentru acest host. Vei fi
 
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "Nu am gasit telnet. macOS nu-l mai include; instaleaza-l cu Homebrew: brew install telnet. Apoi reconecteaza acest tab.";
+
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Nu m-am conectat: ssh si sftp nu pot lua „%@” drept nume de server sau de user.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Nu m-am conectat: ssh nu poate lua „%@” drept numele unui salt sau al userului lui.";
 
 /* RDP certificate verification */
 "RDP.Reason.CertificateRejected" = "Conexiunea a fost oprita pentru ca certificatul calculatorului nu era de incredere.";

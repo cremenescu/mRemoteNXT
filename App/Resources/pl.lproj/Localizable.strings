@@ -646,7 +646,11 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 "OnePassword.Error.Stopped" = "Odczyt został przerwany.";
 "OnePassword.Error.Permission" = "Może to też blokować macOS: Ustawienia systemowe › Prywatność i ochrona › Pliki i foldery, mRemoteNXT, dane udostępniane przez 1Password.";
 "OnePassword.Picker.Title" = "Wybierz element 1Password";
-"OnePassword.Picker.Search" = "Szukaj według nazwy";
+"OnePassword.Picker.Search" = "Szukaj według nazwy lub witryny";
+"OnePassword.Picker.Chosen" = "Obecnie wybrany";
+"OnePassword.Picker.For" = "Dla %@";
+"OnePassword.Picker.NoneFor" = "Żaden element nie ma tego hosta jako witryny ani w nazwie.";
+"OnePassword.Picker.Others" = "Inne elementy";
 "OnePassword.Picker.Empty" = "Brak elementów";
 "OnePassword.Picker.Pick" = "Wybierz";
 "Editor.Field.Source" = "Źródło";
@@ -670,6 +674,11 @@ Zaufanie zapamiętuje dokładnie ten certyfikat dla tego hosta. Zapytamy ponowni
 
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "Nie znaleziono programu telnet. macOS już go nie zawiera; zainstaluj go przez Homebrew: brew install telnet. Następnie połącz ponownie tę kartę.";
+
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Nie połączono: ssh i sftp nie mogą przyjąć „%@” jako nazwy serwera ani użytkownika.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Nie połączono: ssh nie może przyjąć „%@” jako nazwy hosta pośredniczącego ani jego użytkownika.";
 
 /* RDP certificate verification */
 "Cert.GatewayTarget" = "bramy usług pulpitu zdalnego %@";

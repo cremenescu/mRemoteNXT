@@ -646,7 +646,11 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 "OnePassword.Error.Stopped" = "Okuma durduruldu.";
 "OnePassword.Error.Permission" = "macOS da engelliyor olabilir: Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler, mRemoteNXT, 1Password'ün paylaştığı veriler.";
 "OnePassword.Picker.Title" = "Bir 1Password öğesi seçin";
-"OnePassword.Picker.Search" = "Ada göre ara";
+"OnePassword.Picker.Search" = "Ada veya web sitesine göre ara";
+"OnePassword.Picker.Chosen" = "Şu anda seçili";
+"OnePassword.Picker.For" = "%@ için";
+"OnePassword.Picker.NoneFor" = "Hiçbir öğenin web sitesinde veya adında bu sunucu yok.";
+"OnePassword.Picker.Others" = "Diğer öğeler";
 "OnePassword.Picker.Empty" = "Öğe yok";
 "OnePassword.Picker.Pick" = "Seç";
 "Editor.Field.Source" = "Kaynak";
@@ -670,6 +674,11 @@ Buna güvenmek, bu sunucu için tam olarak bu sertifikayı hatırlar. Değişirs
 
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "telnet bulunamadı. macOS artık bunu içermiyor; Homebrew ile kurun: brew install telnet. Ardından bu sekmeyi yeniden bağlayın.";
+
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Bağlanılmadı: ssh ve sftp, “%@” değerini sunucu veya kullanıcı adı olarak alamaz.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Bağlanılmadı: ssh, “%@” değerini atlama sunucusunun veya kullanıcısının adı olarak alamaz.";
 
 /* RDP certificate verification */
 "Cert.GatewayTarget" = "Uzak Masaüstü Ağ Geçidi %@";

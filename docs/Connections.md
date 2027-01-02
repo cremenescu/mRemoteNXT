@@ -45,6 +45,8 @@ This is mRemoteNG's inheritance, read and written in the same attributes, so a f
 
 An SSH connection can go through another SSH connection in the same file. Under **Connection**, pick it as **Jump host**: the list has first the ones already used as jump hosts, then every SSH connection in its folder, and typing finds one by name, address or folder. The editor shows the route. The app runs `ssh -J` through it. A jump host whose [1Password item](Credentials.md#1password) is an SSH key signs in with that key. A password is typed only for the machine it was saved for; a jump host with none saved asks for it in the tab.
 
+`ssh` passes the name of a jump host and of its user through a shell, so they can only have letters, digits and `@ . _ - + : /` in them. For a user of a Windows domain write `user@domain`. Anything else is not given to `ssh`, and the tab says which name it was.
+
 If the jump host is later removed from the file, the connection is made directly and the editor says so.
 
 ## Duplicating and deleting

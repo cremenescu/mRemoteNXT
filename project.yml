@@ -53,6 +53,13 @@ targets:
         # RDP/SSH to local servers fails at the TCP transport
         # (ERRCONNECT_CONNECT_TRANSPORT_FAILED).
         NSLocalNetworkUsageDescription: "mRemoteNXT connects to servers on your local network for RDP, VNC, SSH, Telnet, SFTP and HTTP sessions."
+        # A web tab opens what a browser opens. Without this, a page reached by its full name
+        # had to be HTTPS with a certificate and encryption good enough for App Transport
+        # Security: plain HTTP, or a certificate the user had just trusted, left the tab white,
+        # while the same page opened by its IP address. Web views only; what the app itself
+        # downloads (Sparkle) keeps to the system's rules.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
         # Sparkle auto-update. Feed (appcast) is hosted on cremenescu.ro; the DMG
         # enclosures point at GitHub Releases. SUPublicEDKey is the EdDSA public
         # key (private key lives only in the build machine's login keychain).
@@ -88,8 +95,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: ro.cremenescu.mRemoteNXT
         PRODUCT_NAME: mRemoteNXT
         ASSETCATALOG_COMPILER_APPICON_NAME: mRemoteNXT
-        MARKETING_VERSION: "0.99.0"
-        CURRENT_PROJECT_VERSION: "125"
+        MARKETING_VERSION: "0.99.1"
+        CURRENT_PROJECT_VERSION: "126"
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGNING_ALLOWED: YES
         ENABLE_HARDENED_RUNTIME: YES
@@ -194,8 +201,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ro.cremenescu.mRemoteNXT.RemoteClipboard
         PRODUCT_NAME: RemoteClipboard
-        MARKETING_VERSION: "0.99.0"
-        CURRENT_PROJECT_VERSION: "125"
+        MARKETING_VERSION: "0.99.1"
+        CURRENT_PROJECT_VERSION: "126"
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGNING_ALLOWED: YES
         ENABLE_HARDENED_RUNTIME: YES

@@ -648,7 +648,11 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 "OnePassword.Error.Stopped" = "The reading was stopped.";
 "OnePassword.Error.Permission" = "macOS may also be holding it back: System Settings › Privacy & Security › Files & Folders, mRemoteNXT, “Data shared by 1Password”.";
 "OnePassword.Picker.Title" = "Choose a 1Password item";
-"OnePassword.Picker.Search" = "Search by name";
+"OnePassword.Picker.Search" = "Search by name or website";
+"OnePassword.Picker.Chosen" = "Chosen now";
+"OnePassword.Picker.For" = "For %@";
+"OnePassword.Picker.NoneFor" = "No item has this host as its website or in its name.";
+"OnePassword.Picker.Others" = "Other items";
 "OnePassword.Picker.Empty" = "No items";
 "OnePassword.Picker.Pick" = "Choose";
 "Editor.Field.Source" = "Source";
@@ -672,6 +676,11 @@ Trusting it remembers this exact certificate for this host. You will be asked ag
 
 /* Telnet tab when no telnet program is installed */
 "Telnet.NotFound" = "telnet was not found. macOS no longer includes it; install it with Homebrew: brew install telnet. Then reconnect this tab.";
+
+/* SSH or SFTP tab of a connection whose server or user has a name that means something else to them */
+"SSH.BadName" = "Not connected: ssh and sftp cannot take “%@” as the name of a server or a user.";
+/* The same for a jump host, whose name goes through a shell and so can have less in it */
+"SSH.BadJumpHost" = "Not connected: ssh cannot take “%@” as the name of a jump host or of its user.";
 
 /* RDP certificate verification */
 "Cert.GatewayTarget" = "the Remote Desktop Gateway %@";
