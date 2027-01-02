@@ -22,7 +22,7 @@ and the tabs+panels layout.
 > features are missing and exotic configurations can hit bugs. See
 > [Coming from mRemoteNG](docs/Coming-from-mRemoteNG.md).
 >
-> **1.0 is on its way**: 0.99.0-beta is out, and a release candidate comes
+> **1.0 is on its way**: 0.99.1-beta is out, and a release candidate comes
 > next. The plan, the timeline and how to help are in
 > [The road to mRemoteNXT 1.0](https://github.com/cremenescu/mRemoteNXT/discussions/56).
 >
@@ -54,12 +54,12 @@ ranges, no real hosts.
 
 | Version | Released | Downloads |
 |---|---|---|
-| **v0.99.0-beta** (latest) | 2026-12-31 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.99.0-beta/total?label=v0.99.0&color=44cc11) |
+| **v0.99.1-beta** (latest) | 2027-01-02 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.99.1-beta/total?label=v0.99.1&color=44cc11) |
+| v0.99.0-beta | 2026-12-31 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.99.0-beta/total?label=v0.99.0&color=44cc11) |
 | v0.10.0-beta | 2026-12-04 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.10.0-beta/total?label=v0.10.0&color=44cc11) |
 | v0.9.1-beta | 2026-11-25 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.9.1-beta/total?label=v0.9.1&color=44cc11) |
 | v0.9.0-beta | 2026-11-24 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.9.0-beta/total?label=v0.9.0&color=44cc11) |
 | v0.8.15-alpha | 2026-10-25 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.8.15-alpha/total?label=v0.8.15&color=44cc11) |
-| v0.8.14-alpha | 2026-10-07 | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/v0.8.14-alpha/total?label=v0.8.14&color=44cc11) |
 | **All releases** | | ![](https://img.shields.io/github/downloads/cremenescu/mRemoteNXT/total?label=total&color=44cc11) |
 
 <!-- downloads:end -->
